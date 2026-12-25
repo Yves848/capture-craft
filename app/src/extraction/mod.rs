@@ -150,6 +150,12 @@ pub struct Atelier {
     simulation: Option<String>,
     edition: bool,
     livraison: Option<Livraison>,
+    /// Des corrections que rien n'a encore copiées ni exportées.
+    corrige: bool,
+    /// Le modèle tel qu'il s'est ouvert, ou enregistré.
+    garde: Modele,
+    /// Quitter perdrait un travail : la question est posée.
+    quitter: bool,
 }
 impl Atelier {
     fn nouveau(entrees: Vec<Entree>) -> Self {
@@ -182,7 +188,21 @@ impl Atelier {
             simulation: None,
             edition: false,
             livraison: None,
+            corrige: false,
+            garde: Modele::default(),
+            quitter: false,
         }
+    }
+    /// Quitter perdrait des corrections, ou un modèle.
+    pub fn a_perdre(&self) -> bool {
+        self.corrige || self.modele != self.garde
+    }
+    /// La question de quitter est à l'écran.
+    pub fn en_question(&self) -> bool {
+        self.quitter
+    }
+    pub fn demander_a_quitter(&mut self) {
+        self.quitter = true;
     }
     pub fn editeur(
         edition: &crate::modele::Edition,
@@ -482,6 +502,8 @@ impl Atelier {
         }
         self.historique.push_back((self.actif, etat.clone()));
         action(etat);
+        self.corrige = true;
+        self.quitter = false;
         self.doublons();
         self.avis.clear();
         self.simulation = None;
@@ -489,6 +511,10 @@ impl Atelier {
     fn annuler(&mut self) {
         if let Some((i, etat)) = self.historique.pop_back() {
             self.fiches[i].etat = etat;
+            // Une autre lecture peut garder les siennes.
+            self.corrige &=
+                !self.historique.is_empty() || self.fiches.iter().any(|f| !f.vues.is_empty());
+            self.quitter = false;
             self.doublons();
             self.choisir(i);
             self.simulation = None;
@@ -600,17 +626,15 @@ impl Atelier {
                     self.simulation = Some(v);
                 }
                 Destination::Copier => {
-                    self.avis =
-                        crate::plateforme::copier_texte(ui.ctx(), &String::from_utf8_lossy(&s))
-                            .map_or_else(|e| e, |_| t.copie.into())
+                    let copie =
+                        crate::plateforme::copier_texte(ui.ctx(), &String::from_utf8_lossy(&s));
+                    self.corrige &= copie.is_err();
+                    self.avis = copie.map_or_else(|e| e, |_| t.copie.into())
                 }
                 Destination::Fichier(p) => {
-                    self.avis = if crate::studio::disque::ecrire(&p, &s).is_ok() {
-                        t.ecrit
-                    } else {
-                        t.echec
-                    }
-                    .into()
+                    let ecrit = crate::studio::disque::ecrire(&p, &s).is_ok();
+                    self.corrige &= !ecrit;
+                    self.avis = if ecrit { t.ecrit } else { t.echec }.into()
                 }
             },
         }
@@ -680,6 +704,7 @@ impl Atelier {
                     .ok()
                     .and_then(|s| Modele::lire(&s))
                     .ok_or(t.invalide)?;
+                self.garde = self.modele.clone();
                 self.champ_actif(0);
                 self.edition = true;
                 self.simulation = None;
@@ -693,6 +718,7 @@ impl Atelier {
                 }
                 let contenu = serde_json::to_vec_pretty(&self.modele).map_err(|_| t.invalide)?;
                 crate::studio::disque::ecrire(p, &contenu).map_err(|_| t.echec.to_owned())?;
+                self.garde = self.modele.clone();
                 self.avis = t.ecrit.into();
             }
         }
@@ -700,5 +726,11 @@ impl Atelier {
     }
 }
 
+#[cfg(test)]
+impl Atelier {
+    pub fn changer_pour_l_essai(&mut self) {
+        self.changer_etat(|e| e.ecartee = true);
+    }
+}
 #[cfg(test)]
 mod tests;

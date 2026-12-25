@@ -21,7 +21,7 @@
 //! [`crate::bibliotheque::a_epingler`] rend d'un fichier.
 
 pub mod atelier;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -32,7 +32,7 @@ use eframe::egui::{
 };
 
 use crate::apparence;
-use crate::bibliotheque::Sortie;
+use crate::bibliotheque::{self, Entree, Sortie};
 use crate::capture::geometrie::reduire;
 use crate::capture::nos_fenetres::Ephemere;
 use crate::carte;
@@ -371,6 +371,16 @@ pub struct Epingle {
     pub demandes: Demandes,
 }
 
+/// Ce qu'on épingle sans passer par l'éditeur.
+pub enum AEpingler<'a> {
+    /// La capture d'une carte.
+    Capture(&'a Entree),
+    /// Une image PNG, ou un document.
+    Fichier(&'a Path),
+    /// L'image du presse-papiers.
+    Image(&'a ImageRvba),
+}
+
 impl Epingle {
     /// L'épingle de `image` — déjà aplatie. `pixels_par_point` : sa densité, quand elle ne
     /// dit pas la sienne. `zone` : où la centrer, en points d'egui ; sinon, `ecran`, la taille
@@ -439,6 +449,47 @@ impl Epingle {
             zone,
             ecran,
         )
+    }
+
+    /// L'épingle d'une image qu'aucun aperçu n'a montrée : le profil la contrôle d'abord, et
+    /// renvoie vers l'éditeur s'il exige un accord (ADR 0069).
+    pub fn controlee(
+        ctx: &egui::Context,
+        depuis: AEpingler<'_>,
+        configuration: &configuration::Partage,
+        pixels_par_point: f32,
+        zone: Option<Rect>,
+        ecran: Option<Vec2>,
+    ) -> Result<Epingle, String> {
+        let tampon = configuration.tampon(SortieDeLImage::Enregistrement);
+        let (sortie, document) = match depuis {
+            AEpingler::Capture(entree) => (
+                bibliotheque::sortie(entree, &tampon)?,
+                Some(entree.document.clone()),
+            ),
+            AEpingler::Fichier(chemin) => bibliotheque::a_epingler(chemin, &tampon)?,
+            AEpingler::Image(image) => {
+                crate::appli::partage::verifier_sortie(configuration, None, image)?;
+                return Ok(Epingle::new(
+                    ctx,
+                    image,
+                    None,
+                    None,
+                    pixels_par_point,
+                    zone,
+                    ecran,
+                ));
+            }
+        };
+        sortie.verifier(configuration)?;
+        Ok(Epingle::de_la_sortie(
+            ctx,
+            sortie,
+            document,
+            pixels_par_point,
+            zone,
+            ecran,
+        ))
     }
 
     /// L'épingle d'une zone annotée sur l'écran figé (ADR 0060), là où elle était : à sa
@@ -511,6 +562,7 @@ impl Epingle {
         if (echelle - self.echelle).abs() < f32::EPSILON {
             return false;
         }
+        plateforme::retenir_le_coin(&self.titre(), &mut self.suivi);
         self.echelle = echelle;
         self.forme_a_refaire = PASSES_DE_LA_FORME;
         self.indiquer((tr().commun.pourcent)((echelle * 100.0).round()));
@@ -737,7 +789,7 @@ impl Epingles {
         let mut encore = false;
         for epingle in &self.epingles {
             if visibles && !confidentiel {
-                atelier::montrer_palette(ctx, epingle);
+                encore |= atelier::montrer_palette(ctx, epingle);
             }
             let visibles = visibles && {
                 let e = verrou(epingle);
@@ -1064,6 +1116,52 @@ mod tests {
             assert_eq!(depuis_le_menu(etranger), None, "{etranger}");
         }
         assert_eq!(depuis_le_menu("capture-craft-epingle:3:taille-x"), None);
+    }
+
+    /// Une carte, un fichier ou le presse-papiers s'épinglent sans aperçu : le profil qui
+    /// bloque, ou Confidentiel, renvoie vers l'éditeur (ADR 0069). Sous un autre, rien ne
+    /// change.
+    #[test]
+    fn rien_ne_s_epingle_sans_le_controle_que_le_profil_exige() {
+        let ctx = egui::Context::default();
+        let racine = std::env::temp_dir().join(format!("ccraft-epingle-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&racine);
+        let image = ImageRvba::new(40, 30, vec![200; 40 * 30 * 4]).unwrap();
+        let entree = bibliotheque::Bibliotheque::a(racine.clone())
+            .ranger(
+                &image,
+                ccraft_coeur::Horodatage::new(2026, 12, 1, 14, 2, 11).unwrap(),
+                ccraft_coeur::Provenance {
+                    date: "2026-12-01T14:02:11+01:00".into(),
+                    application: Some("Code".into()),
+                    fenetre: None,
+                },
+                &configuration::Tampon::AUCUN,
+            )
+            .unwrap();
+        let ordinaire = ccraft_coeur::Configuration::default();
+        let mut bloquant = ordinaire.clone();
+        bloquant.profils.liste[bloquant.profils.actif]
+            .partage
+            .lecture = true;
+        let mut confidentiel = ordinaire.clone();
+        confidentiel.profils.actif = ccraft_coeur::CONFIDENTIEL;
+        for (reglages, permis) in [(ordinaire, true), (bloquant, false), (confidentiel, false)] {
+            let partage = configuration::Partage::depuis(Ok(racine.join("reglages.json")));
+            partage.appliquer(reglages).unwrap();
+            for depuis in [
+                AEpingler::Capture(&entree),
+                AEpingler::Fichier(&entree.visible),
+                AEpingler::Image(&image),
+            ] {
+                let faite = Epingle::controlee(&ctx, depuis, &partage, 1.0, None, None);
+                assert_eq!(faite.is_ok(), permis);
+                if let Err(e) = faite {
+                    assert_eq!(e, tr().partage.verification_requise);
+                }
+            }
+        }
+        let _ = std::fs::remove_dir_all(&racine);
     }
 
     /// Le menu coche la taille et l'opacité en cours, et l'allure telle qu'elle est ; il

@@ -66,9 +66,14 @@ impl Atelier {
             return Err(tr().recette.confidentiel.into());
         }
         let p = atelier::poser(ctx, c, coupe, self.bureau.nom.trim().to_owned());
+        verrou(&p).bureau.origine.clone_from(&self.a.chemin);
         self.bureau.choisir(&p);
         self.bureau.dernier = Some((p, self.selection));
         Ok(())
+    }
+    #[cfg(test)]
+    pub fn epingler_a_l_essai(&mut self, ctx: &egui::Context, c: &Partage) {
+        self.epingler(ctx, c).unwrap();
     }
     pub(super) fn epingles(&mut self, ui: &mut egui::Ui, c: &Partage) {
         let t = &tr().recette;
@@ -80,6 +85,7 @@ impl Atelier {
             ui.label(t.groupe);
             ui.add(
                 egui::TextEdit::singleline(&mut self.bureau.nom)
+                    .id_salt("nom-du-groupe")
                     .char_limit(64)
                     .desired_width(145.),
             );
@@ -231,7 +237,8 @@ impl Atelier {
             .add(
                 egui::Slider::new(&mut zoom, 0.1..=4.)
                     .text(t.taille)
-                    .suffix("×"),
+                    .suffix("×")
+                    .decimales(),
             )
             .changed();
         let mut palette = e.bureau.palette == Some(ctx.viewport_id());
@@ -278,6 +285,8 @@ impl Atelier {
                 }
             });
         if let Some(cible) = e.bureau.cible.clone() {
+            // Glissée à la main, elle a changé de décalage.
+            self.bureau.decalage = e.bureau.decalage;
             let mut placer = false;
             ui.horizontal_wrapped(|ui| {
                 for (prefixe, d) in crate::textes::AXES_RECETTE
@@ -288,7 +297,8 @@ impl Atelier {
                         .add(
                             egui::DragValue::new(d)
                                 .prefix(prefixe)
-                                .range(-65536.0..=65536.0),
+                                .range(-65536.0..=65536.0)
+                                .decimales(),
                         )
                         .changed();
                 }

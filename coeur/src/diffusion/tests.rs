@@ -139,3 +139,147 @@ fn des_espaces_en_tete_ne_deviennent_ni_code_ni_puce() {
         assert_eq!(description(c, "    - Panne  "), "\\- Panne");
     }
 }
+/// Corriger la première image d'un document : son texte alternatif, puis sa légende.
+fn corrige(s: &str, ancien: &str, nouveau: &str) -> String {
+    let r = references(s).unwrap().remove(0);
+    let (alt, legende) = (r.alt.clone(), r.legende(s).to_owned());
+    modifier(
+        s,
+        &[(
+            &r,
+            "billet-v2.png",
+            &alt.replace(ancien, nouveau),
+            &legende.replace(ancien, nouveau),
+        )],
+    )
+    .unwrap()
+}
+#[test]
+fn ce_que_personne_n_a_corrige_dans_une_legende_ressort_octet_pour_octet() {
+    for legende in [
+        "Réserver&nbsp;: prix",
+        "1\\. Réserver",
+        "Réserver, voir https://a.be/x_y?a=1&b=2",
+        "Étape 3 \u{2014} Réserver \\*avant\\* &amp; après, https://a.be/a_b",
+        "2 * 3 < 7 & #12, puis Réserver",
+    ] {
+        let s = format!("{legende}\n\n![a](billet.png)\n");
+        assert_eq!(
+            corrige(&s, "Réserver", "Choisir"),
+            s.replace("Réserver", "Choisir")
+                .replace("billet.png", "billet-v2.png")
+        );
+    }
+    // Ce qui est saisi s'affiche tel quel : seul l'ajout est échappé.
+    for (saisi, attendu) in [
+        ("*Payer*", "\\*Payer\\*&nbsp;: prix"),
+        ("# Payer", "\\# Payer&nbsp;: prix"),
+        (
+            "Payer sur https://c.be/a_b",
+            "Payer sur https://c.be/a_b&nbsp;: prix",
+        ),
+    ] {
+        assert_eq!(
+            corrige(
+                "Réserver&nbsp;: prix\n\n![a](billet.png)\n",
+                "Réserver",
+                saisi
+            ),
+            format!("{attendu}\n\n![a](billet-v2.png)\n")
+        );
+    }
+}
+#[test]
+fn un_texte_alternatif_garde_ses_entites_et_sa_mise_en_forme() {
+    for (balise, attendu) in [
+        (
+            "![Réserver&nbsp;: prix](billet.png)",
+            "![Choisir&nbsp;: prix](billet-v2.png)",
+        ),
+        (
+            "![Le **bouton** `x_y` Réserver](billet.png 'Un « titre »')",
+            "![Le **bouton** `x_y` Choisir](billet-v2.png 'Un « titre »')",
+        ),
+        (
+            "![Réserver\\_ici](<billet.png> \"a \\\"b\\\"\")",
+            "![Choisir\\_ici](billet-v2.png \"a \\\"b\\\"\")",
+        ),
+    ] {
+        assert_eq!(corrige(balise, "Réserver", "Choisir"), attendu);
+    }
+}
+/// Les écritures valides d'une image : une seule plage à remplacer, un seul texte lu.
+#[test]
+fn chaque_ecriture_d_une_image_donne_une_reference_juste() {
+    for (s, alt, attendu) in [
+        (
+            "![r][]\n\n[r]: billet.png\n",
+            "r",
+            "![r](billet-v2.png)\n\n[r]: billet.png\n",
+        ),
+        (
+            "![r]\n\n[r]: billet.png\n",
+            "r",
+            "![r](billet-v2.png)\n\n[r]: billet.png\n",
+        ),
+        (
+            "![t][r]\n\n[r]: billet.png\n",
+            "t",
+            "![t](billet-v2.png)\n\n[r]: billet.png\n",
+        ),
+        (
+            "![Bouton\nRéserver](billet.png)\n",
+            "Bouton Réserver",
+            "![Bouton\nRéserver](billet-v2.png)\n",
+        ),
+        (
+            "![Bouton  \nRéserver](billet.png)\n",
+            "Bouton Réserver",
+            "![Bouton  \nRéserver](billet-v2.png)\n",
+        ),
+        (
+            "> ![Bouton\n> Réserver](billet.png)\n",
+            "Bouton Réserver",
+            "> ![Bouton\n> Réserver](billet-v2.png)\n",
+        ),
+    ] {
+        assert_eq!(references(s).unwrap()[0].alt, alt, "{s:?}");
+        assert_eq!(corrige(s, "\u{0}", ""), attendu);
+    }
+}
+#[test]
+fn une_image_dans_une_note_de_bas_de_page_est_une_reference() {
+    let s = "texte[^1]\n\n[^1]: ![a](billet.png)\n";
+    assert_eq!(references(s).unwrap().len(), 1);
+    assert_eq!(
+        corrige(s, "\u{0}", ""),
+        "texte[^1]\n\n[^1]: ![a](billet-v2.png)\n"
+    );
+    // Un appel de note dans la légende ne la rend pas étrangère à l'image.
+    let s = "Réserver[^1].\n\n![a](billet.png)\n\n[^1]: note\n";
+    assert_eq!(references(s).unwrap()[0].legende(s), "Réserver[^1].");
+    assert_eq!(
+        corrige(s, "Réserver", "Choisir"),
+        "Choisir[^1].\n\n![a](billet-v2.png)\n\n[^1]: note\n"
+    );
+}
+/// Relu par un lecteur Markdown, le document corrigé ne diffère que par l'adresse.
+#[test]
+fn un_lien_remplace_ne_change_rien_d_autre_a_la_lecture() {
+    let lire = |s: &str| {
+        pulldown_cmark::TextMergeStream::new(lecteur(s))
+            .map(|e| format!("{e:?}").replace("billet-v2.png", "billet.png"))
+            .collect::<Vec<_>>()
+    };
+    for s in [
+        "| a | b |\n|---|---|\n| ![x \\| y](billet.png) | c |\n",
+        "- ![a](billet.png \"t\")\n- [![b](billet.png)](https://a.be/x_y)\n",
+        "![a (b) [c] d](billet.png) et ![e](billet.png)\n",
+        "Légende\n\n![a\\]b &lt;c&gt; `d`](billet.png)\n",
+        "1. Un\n\n   ![deux ~~trois~~ **quatre**](billet.png)\n",
+        "![a](\n  billet.png\n  \"b\"\n)\n",
+        "> Légende\n>\n> ![a \\* b](billet.png)\n",
+    ] {
+        assert_eq!(lire(&corrige(s, "\u{0}", "")), lire(s), "{s:?}");
+    }
+}

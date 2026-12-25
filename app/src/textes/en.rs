@@ -92,6 +92,7 @@ pub static TEXTES: Textes = Textes {
         lot: "Files to create",
         conserver: "Removal is blocked if a file has changed or a new document uses the image.",
         aucun_lien: "The file was created but the library link could not be saved.",
+        liens_gardes: "Batch withdrawn, but the library still lists its files.",
         erreur_favoris: "Could not load or save favorites.",
         dossier_choisi: "Allowed folder",
         ancien: "Current link",
@@ -213,6 +214,22 @@ pub static TEXTES: Textes = Textes {
         retirer: "Remove last mask",
         perdu: "Presentation paused. Check the window and masks before resuming.",
         quitter: "Close and clear",
+        a_perdre: |etapes, demo| {
+            let mut dit = match etapes {
+                0 => String::new(),
+                1 => "One step is not saved: “Create draft” keeps it.".into(),
+                n => format!("{n} steps are not saved: “Create draft” keeps them."),
+            };
+            if demo {
+                if !dit.is_empty() {
+                    dit.push(' ');
+                }
+                dit.push_str("The demo is not exported: start with “Open in Short demo”.");
+            }
+            dit
+        },
+        rester: "Continue",
+        fermer_la_palette: "Close the toolbar",
         autre: "Change source",
         palette: "Floating toolbar",
         ranger: "Collapse",
@@ -458,6 +475,7 @@ pub static TEXTES: Textes = Textes {
         reprendre: "Resume",
         active: "Capturing",
         attente: "Starting in",
+        prochaine: "Next shot in",
 
         preparer: "Set up",
         regles: "Trigger",
@@ -523,6 +541,7 @@ pub static TEXTES: Textes = Textes {
         confidentiel: "Sequence capture is unavailable in the Confidential profile.",
         retour: "Library",
         abandon: "Close and clear",
+        a_perdre: "This series is not exported. Keep a frame, the sequence or the demo before closing.",
         indicateur: "Capture stops if the window can no longer be identified or seen.",
 
         temps: "Time since start",
@@ -638,7 +657,7 @@ pub static TEXTES: Textes = Textes {
             "Pixel identity at the same scale.",
             "Position and size of the four edges.",
             "Variable content, stable frame.",
-            "Allow movement of identical content.",
+            "Allow movement of identical content at the same scale.",
             "Maximum difference per RGBA channel.",
             "Excluded from checks. Still visible in evidence.",
             "Redacted in both images and evidence.",
@@ -745,12 +764,12 @@ pub static TEXTES: Textes = Textes {
         prive: "References and history are unavailable for a confidential capture.",
         introuvable: "Missing or altered test files. Check the reference files.",
         enregistre: "Test saved with both flattened images.",
-        rejouer_zone: "Capture the test area again",
+        rejouer_zone: "Capture the same area again",
 
         comparer: "Compare",
         autre: "Compare with a file…",
         coller: "Compare with clipboard",
-        reprendre: "Compare with new selection",
+        reprendre: "Compare with new capture",
         depot: "How do you want to use this image?",
         assembler: "Combine",
         ouvrir: "Open",
@@ -767,6 +786,12 @@ pub static TEXTES: Textes = Textes {
         suivant: "Next",
         legende: "Ignored areas remain visible. Review masks on each capture separately.",
         incompatible: "Different dimensions. Check the crop or try auto alignment.",
+        cadrage: |[l, h], [lb, hb]| {
+            format!(
+                "Different crops: at the same scale, After is {lb} × {hb} px instead of {l} × {h}. Capture the same area again, or compare side by side."
+            )
+        },
+        sans_ressemblance: "The images are not similar enough to be aligned. Capture the same area again, or compare side by side.",
         attente: "Comparing images…",
         verdicts: [
             "Identical",
@@ -774,6 +799,7 @@ pub static TEXTES: Textes = Textes {
             "Regression",
             "Unable to compare",
         ],
+        differences: "Differences",
         erreurs: [
             "Incompatible dimensions",
             "Threshold out of range",
@@ -784,6 +810,8 @@ pub static TEXTES: Textes = Textes {
             "Strict regions require native pixels at the same scale",
             "Too many distinct regions",
             "Image too large",
+            "Different crops",
+            "The densities are not in a one-to-two ratio. Capture again at the same scale, or compare side by side.",
         ],
         exporter: "Export PNG report…",
         exporte: "Report exported",
@@ -794,7 +822,10 @@ pub static TEXTES: Textes = Textes {
         position: "Wipe position",
         opacite: "Opacity",
         invalide: "Settings changed. Reopen the comparison.",
-        bilan: |n, d, p, taux| format!("{n} regions   ·   {d} / {p} pixels   ·   {taux:.4}%"),
+        bilan: |n, d, p, taux| {
+            let regions = if n == 1 { "region" } else { "regions" };
+            format!("{n} {regions}   ·   {d} / {p} pixels   ·   {taux:.4}%")
+        },
         deplacement: |x, y, p| format!("Offset ({x}, {y})   ·   {p} unmatched pixels"),
         densite: |n| format!("{n:.0} dpi"),
         dimensions: |l, h| format!("{l} × {h} px"),
@@ -807,6 +838,8 @@ pub static TEXTES: Textes = Textes {
         verification_requise: "This profile requires a check. Open the capture in the editor to review it before sharing.",
         sans_archive: "In memory · No archive",
         impossible: "Cannot start protected annotation. No capture was saved.",
+        tampon_confidentiel: "Confidential capture: a stamp would be written to disk. Nothing was added.",
+        tampon_bloque: "This profile blocks this stamp. Open the share preview to see the alert. Nothing was added.",
         fermeture: "Discard the in-memory capture?",
         ignorer: "Discard",
 
@@ -933,6 +966,8 @@ pub static TEXTES: Textes = Textes {
         avec_le_filigrane: "with the watermark",
         sans_filigrane: |raison| format!("without a watermark: {raison}"),
         decimal: |v| format!("{v:.1}"),
+        centiemes: |v| format!("{v:.2}"),
+        virgule: ".",
         lire_un_decimal: |texte| texte.trim().parse().ok(),
         pourcent: |v| format!("{v}%"),
         suffixe_pourcent: "%",
@@ -1163,6 +1198,9 @@ pub static TEXTES: Textes = Textes {
                  lost."
             )
         },
+        capture_non_enregistree: |nom| {
+            format!("The capture “{nom}” isn't saved anywhere. If you don't save, it will be lost.")
+        },
         taille_d_affichage: "Display size of the image: at 100%, one pixel of the image takes \
                              one pixel of the screen",
         aide_du_zoom: |command| {
@@ -1182,10 +1220,10 @@ pub static TEXTES: Textes = Textes {
         depose_pour_ouvrir: "Drop to open this capture",
         ton_texte: "Your text",
         aide_de_la_saisie: "Enter: confirm · Shift+Enter: new line · Esc: cancel",
-        image_trop_grande: |l, h, max| {
+        image_reduite: |l, h, pas| {
             format!(
-                "Image of {l} × {h} pixels: larger than this screen can display ({max} pixels \
-                 per side at most)"
+                "Image of {l} × {h} pixels: shown {pas} times smaller to save memory. It is \
+                 saved in full."
             )
         },
         bibliotheque_ne_s_ouvre_pas: "The library won't open",
@@ -1287,6 +1325,7 @@ pub static TEXTES: Textes = Textes {
         },
         non_capture: |e| format!("not captured — {e}"),
         ecran_inconnu: "unknown screen",
+        selection_jamais_ouverte: "The selection could not open. Your screen is back: try again.",
         selection_introuvable: |nom| {
             format!("{nom}: the selection window couldn't be found to place it above the menu bar")
         },
@@ -1791,6 +1830,7 @@ pub static TEXTES: Textes = Textes {
             "" => "Hyprland already uses it for something else".into(),
             par => format!("Hyprland already uses it for “{par}”"),
         },
+        deja_ouverte: "Capture-Craft is already open, and the other one answers",
         reglage_hyprland: "To give it to Capture-Craft: add the line hl.unbind(\"PRINT\") to \
                            ~/.config/hypr/bindings.lua",
         reglage_pas_un_dictionnaire: "AppleSymbolicHotKeys isn't a dictionary",
@@ -2028,6 +2068,21 @@ pub static TEXTES: Textes = Textes {
         },
         fil_arrete: "Reading stopped without returning anything.",
     },
+    incident: Incident {
+        titre: "Capture-Craft has stopped",
+        relancee: |journal| {
+            format!(
+                "Capture-Craft stopped unexpectedly and restarted. Unsaved annotations are lost; \
+                 filed captures are intact. Details: {journal}"
+            )
+        },
+        arretee: |journal| {
+            format!(
+                "Capture-Craft stopped several times in a row and will not restart itself. Open it again \
+                 to get the shortcut back. Details: {journal}"
+            )
+        },
+    },
     mise_a_jour: MiseAJour {
         titre: "Updates",
         detail: "New versions come from the project's releases, on gitlab.yg-devworks.com.",
@@ -2168,25 +2223,63 @@ pub static TEXTES: Textes = Textes {
         chercher: "Searching for targets locally…",
         aucune_cible: "No reliable match. Check the position.",
         renomme: "The label may have changed.",
+        position: "Position",
+        libelle_change: |ancien, nouveau| format!("Label changed: “{ancien}” is now “{nouveau}”."),
+        libelle_perdu: |ancien| format!("“{ancien}” can no longer be read in the new screenshot."),
+        ecrire_libelle: |nouveau| format!("Write “{nouveau}”"),
+        garder_libelle: |ancien| format!("Keep “{ancien}”"),
+        libelle_garde: |ancien| format!("“{ancien}” stays in this text."),
+        revenir_au_choix: "Change this choice",
+        libelle_a_decider: |ancien| {
+            format!("Decide about “{ancien}” first: your text still uses it.")
+        },
         coupure: "Clipped object or object outside the crop.",
         chevauche: "Possible overlap with another object.",
         original_seul: "Original objects cannot be recovered from a flattened image.",
         taille_change: "Dimensions changed. Check the crop and every object.",
         prive: "The confidential screenshot stays in memory. Guides cannot store it.",
-        correction: "Correct this occurrence",
         consigne: "Instruction",
         echelle: "Annotation scale",
+        echelle_a_verifier: "No pixel density confirms it. Check the size of the annotations.",
         lot: "Refresh sequence",
         suspendre: "Pause",
         reprendre: "Resume sequence",
         passer: "Skip step",
         arreter: "Stop sequence",
+        abandonner_la_prise: "The new capture of a step has not been accepted yet. Discard it?",
+        abandonner: "Discard capture",
+        a_la_fermeture: "The new capture of a step has not been accepted yet. “Create revision” keeps it.",
         masque: "Review mask",
         lentille: "Lens",
+        reste_a_verifier: |n| match n {
+            1 => "1 object left to check.".into(),
+            n => format!("{n} objects left to check."),
+        },
         retour: "Undo move",
         vue: "New capture",
         choix_zone: "Select a different area",
         pas_de_lecture: "Check the screenshot before any export.",
+        etats_formes: [
+            "In place",
+            "Moved",
+            "Ambiguous",
+            "Missing",
+            "Nothing to match",
+            "Not searched",
+        ],
+        bilan_formes: [
+            "In place",
+            "Moved",
+            "Ambiguous",
+            "Missing",
+            "Nothing to match",
+            "Not searched",
+        ],
+        forme_sans_indice: "“Nothing to match” means the shape covers a flat area, with no text or detail to recognize. Check its position yourself.",
+        forme_non_cherchee: "“Not searched” means the shape is outside the crop, under a mask, or beyond the search limit. Check its position yourself.",
+        apparues: "New elements",
+        apparues_aide: "Not in the previous screenshot. They stay visible until you simplify them.",
+        usages: "Steps and languages showing this screenshot:",
     },
     lecture_guide: LectureGuide {
         langues: "Language editions",
@@ -2195,14 +2288,50 @@ pub static TEXTES: Textes = Textes {
         instruction: "Instruction",
         sous_titre: "Image caption",
         alternative_traduction: "Screen reader description",
-        autre_image: "Different layout · use another step",
+        autre_image: "Different image for this language",
+        choisir_image: "Choose a capture…",
+        autre_etape: "Step shown",
+        image_de_l_etape: "This step’s image",
+        image_propre: |nom| {
+            format!("This language shows “{nom}”. The others keep the step’s image.")
+        },
+        image_commune: "Go back to the step’s image",
+        image_d_une_etape: "This language shows another step’s image.",
         neutre: "Check any remaining labels, amounts and dates. Choose a different image if the layout changes.",
+        lecture_en_cours: "Looking for remaining text…",
+        sans_texte: "No text remains in the image. It works for every language.",
+        rien_de_lu: "No text recognized in the image. Some may be missed: check labels, amounts and dates.",
+        textes_restants: |textes, n| {
+            let suite = match n - textes.len() {
+                0 => String::new(),
+                r => format!(" and {r} more"),
+            };
+            format!(
+                "Text still readable in the image: “{}”{suite}. Some may be missed. If readers need it, choose a different image for this language.",
+                textes.join("”, “")
+            )
+        },
+        masques_avant_lecture: "Review this image’s masks first.",
         choisir_langue: "Preview and export language",
         originale: "Original text",
         manque_traduction: "Select a complete, reviewed edition to export this guide.",
+        langue_attend: |code, etapes| {
+            let noms: Vec<_> = etapes.iter().map(ToString::to_string).collect();
+            match noms.split_last() {
+                Some((n, [])) => format!("{code} is waiting for step {n}."),
+                Some((n, debut)) => {
+                    format!("{code} is waiting for steps {} and {n}.", debut.join(", "))
+                }
+                None => String::new(),
+            }
+        },
+        langue_absente: "Each step needs a reviewed translation.",
         relu: "Translation approved",
         confirmer_traduction: "Approve text and image",
         enlever: "Remove translation",
+        enlever_question: "Erase this language’s text for this step?",
+        enlever_oui: "Erase text",
+        enlever_non: "Keep text",
         sensible: "Potential sensitive data. Remove it before saving.",
         revoir: "Translation missing or awaiting review",
         brouillon: "Save a revision before translating this step.",
@@ -2234,6 +2363,11 @@ pub static TEXTES: Textes = Textes {
         charge: "Loading",
         aucun: "No reliable answer. Describe what you see.",
         controle: "Confirm the suggestion. A click alone does not establish a result.",
+        texte_dans_la_zone: "It is inside the strict area.",
+        texte_hors_zone: "It is outside the strict area. It may come from another application.",
+        texte_sans_zone: "It may come from another application. Check where it is in the image, or draw a strict area.",
+        texte_repris: "Text added. The answer is still unverified: state what you observed yourself.",
+        adopter: "Use this message",
         manque: "This choice points to a missing step.",
         impasse: "This path has no exit.",
         inaccessible: "No path reaches this step.",
@@ -2260,6 +2394,22 @@ pub static TEXTES: Textes = Textes {
         verifier: "Check a window…",
         confirmer: "Check once",
         portee: "The entire selected window will be captured once. Comparison stays in memory.",
+        sans_fenetre: "No window available.",
+        empechements: [
+            "The window is covered, at least in part. Uncover it and try again.",
+            "The window has moved since you agreed. Choose it again.",
+            "The window has changed size since you agreed. Choose it again.",
+            "The display scale has changed since you agreed. Choose the window again.",
+            "The window was closed. Reopen it and try again.",
+            "The window title has changed since you agreed. Choose it again.",
+            "The system did not provide an image of this window.",
+        ],
+        sans_reference: "The result image is missing from this version of the guide.",
+        reference_masquee: "A mask covers part of the result image, so it cannot be compared.",
+        autre_taille: |[a, b], [c, d]| {
+            format!("Different sizes: {a} × {b} px in the guide, {c} × {d} px for this window.")
+        },
+        rien_a_comparer: "The areas kept in the guide leave nothing to compare.",
         impossible: "Unable to check. Enter your answer manually.",
         different: "Unknown result. Enter your answer manually.",
         correspond: "The image matches the expected result.",
@@ -2268,7 +2418,91 @@ pub static TEXTES: Textes = Textes {
         rectifier: "Correct my answer",
     },
     defilement: Defilement {
-        unite: "MiB",
+        a_perdre: "The scrolling capture is not saved anywhere. “Open in editor” keeps it.",
+        mise_a_jour: "The update is installing in the meantime. The home window will show it afterwards.",
+        acquises: |n| {
+            if n == 1 {
+                format!("{n} view captured")
+            } else {
+                format!("{n} views captured")
+            }
+        },
+        direction: |x, y| {
+            let cote = ["left", "right"][usize::from(x > 0)];
+            let sens = ["up", "down"][usize::from(y > 0)];
+            match (x, y) {
+                (_, 0) => format!("Scroll {cote}."),
+                (0, _) => format!("Scroll {sens}."),
+                _ => format!("Scroll {cote}, then {sens}."),
+            }
+        },
+        sans_trou: "Nothing is missing between the captured views.",
+        colonne_estimee: |n| {
+            format!("Fixed column estimated at {n} px. Set the header and footer yourself.")
+        },
+        entete_estime: |haut, bas| {
+            format!(
+                "Fixed header estimated at {haut} px, footer at {bas} px. Set the column yourself."
+            )
+        },
+        ne_defile_pas: "This area does not scroll in this direction. Change the axis, or scroll it yourself.",
+        sans_fin: "Time limit reached while content keeps arriving. The page may be endless: keep what is captured, or resume.",
+        deja: "Already joined",
+        nouvelle: "New view",
+        a_verifier: "View to check, outlined on the map.",
+        bloc_droite: "The right break cuts through content. Check the neighbouring page.",
+        panneau_devant: "The Capture-Craft panel covers the drawn area. Move it aside, then resume.",
+        derangee: "The window moved, or another one covers it. Clear it, then click “Resume”.",
+        autre_fenetre: "The window changed size or title, or was closed. Put it back as it was, or abandon and draw the area again.",
+        mesures: |l, h, mpx, mio| {
+            format!("{l} × {h} px · Image {mpx} / 32 MP · Memory {mio} / 192 MiB")
+        },
+        image_proche: "Close to 32 MP, the limit of the editor and the full PNG. Finish here, or split into pages.",
+        image_pleine: "Over 32 MP: too large for the editor and the full PNG. Split into pages, or undo the last capture.",
+        memoire_proche: "The memory for views is almost full. Finish this capture, then start another.",
+        vue_trop_grande: "The drawn area is over 12 MP. Start again with a smaller area.",
+        trop_de_zones: "This image has too many regions to read. Read it in several parts.",
+        perdue: "The join stopped and the capture is lost. Start it again.",
+        garder_complete: |l, h| format!("Keep the complete part ({l} × {h} px)"),
+        partie_gardee: "Only the complete part is kept. “Resume” brings the rest back.",
+        tout_revoir: "Back to the whole capture",
+        refus_vide: "Capture a view first.",
+        refus_attente: "A view awaits your decision. Keep the verified part, or retry the join.",
+        refus_trou: "An area is missing. Capture it, or keep the complete part.",
+        revenir: "This view does not touch anything yet. Keep going toward the last reliable view.",
+        vue_de_cote: "Area added. The view set aside is still waiting: keep going toward it.",
+        hors_de_l_image: "A view is waiting aside: it is not in the image.",
+        bouge: "The content never stops moving, like a video. Stop it, or start again with a still area.",
+        raccord_en_cours: "Joining…",
+        interrompu: "Export stopped. Nothing was left in the folder.",
+        reste: |nom| format!("The temporary folder “{nom}” could not be removed. Delete it."),
+        protege: "This folder is write-protected. Choose another location.",
+        disque_plein: "The disk is full. Free some space, or choose another location.",
+        ecriture: |e| format!("Unable to write: {e}"),
+        avancement: |n, total| format!("{n} / {total} pages written"),
+        png_trop_grand: |mpx| {
+            format!(
+                "Full PNG closed: the image is {mpx} MP, and the limit is 32 MP. “Numbered images” and “Paginated PDF” remain possible."
+            )
+        },
+        page_trop_grande: "A page is over 32 MP. Reduce its width or height.",
+        trop_de_morceaux: "More than 4,096 pages. Increase their width or height.",
+        pdf_trop_lourd: "The PDF is over 160 MiB. Choose “Numbered images”.",
+        introuvable: |q| format!("Nothing found for “{q}”."),
+        autres_lignes: |n| {
+            if n == 1 {
+                "One more line. Refine the search.".into()
+            } else {
+                format!("{n} more lines. Refine the search.")
+            }
+        },
+        prive: "Confidential capture: it cannot be exported as pages.",
+        verifier: "This profile requires a check that page export does not perform.",
+        depuis_l_editeur: "Close the pages, then copy or save the capture from the editor.",
+        depuis_la_prise: "Close the pages, then choose “Open in editor”.",
+        reglages_changes: "The settings changed. Close the pages, then open them again.",
+        filigrane_prise: "The watermark is applied from the editor. Close the pages, open the capture in the editor, then split it from there.",
+        filigrane_illisible: "The chosen watermark cannot be read. Fix it in the settings, then open the pages again.",
 
         titre: "Scrolling",
         aide: "Draw the scrolling area inside one window.",
@@ -2287,11 +2521,11 @@ pub static TEXTES: Textes = Textes {
         stable: "Unchanged view",
         retour: "Previously captured area",
         ajout: "Area added",
-        manque: "No overlap. Scroll back and capture an intermediate view.",
+        manque: "No overlap: this view is set aside. Click “Resume”, then go back toward the last reliable view. It will join by itself.",
         doute: "Several joins possible. Find a distinctive feature.",
-        change: "Content changed. Inspect both views before continuing.",
-        trou: "Missing area. Revisit the empty part of the map.",
-        budget: "Memory limit reached. Finish the verified part or reduce the area.",
+        change: "The content changed. Click “Undo last capture”, then “Resume”.",
+        trou: "Missing area, hatched on the map.",
+        budget: "The memory for views is full (192 MiB): this view does not fit. Keep the verified part, then open it or split it into pages.",
         taille: "Incompatible dimensions or density. Select the area again.",
         cible: "Select an area in one visible window and allow capture of that window.",
         attente: "Waiting for a stable view",
@@ -2303,12 +2537,12 @@ pub static TEXTES: Textes = Textes {
         bas: "Footer",
         garder: "Keep fixed bands once",
         estimer: "Estimate boundaries",
+        aide_estimer: "Starting sideways gives the column. Starting down gives the header and footer.",
         horizontal: "Horizontal",
         vertical: "Vertical",
         carte: "Capture map",
         fiable: "Last reliable view",
         conflit: "View to check",
-        memoire: "Tile memory",
         pages: "Split and paginate…",
         paginer: "Pages and images",
         png: "Full PNG",
@@ -2321,7 +2555,7 @@ pub static TEXTES: Textes = Textes {
         page: "Page",
         repeter: "Bands to repeat in pixels",
         exporter: "Export to a new folder…",
-        existe: "Directory exists or could not be written.",
+        existe: "A “capture-pages” folder is already there. Rename it, or choose another location.",
         ecrit: "Export complete",
         fermer: "Close",
         interrompre: "Cancel",
@@ -2332,7 +2566,7 @@ pub static TEXTES: Textes = Textes {
         vide: "No text recognized",
         arreter: "Stop reading",
         complet: "Reading complete",
-        bloc: "A break still cuts through content. Check the next page.",
+        bloc: "The bottom break cuts through content. Check the next page.",
     },
     montage: Montage {
         valider: "I checked this illustration",
@@ -2496,6 +2730,7 @@ pub static TEXTES: Textes = Textes {
         densite: "Capture scale",
         systeme: "Source system",
         indetermine: "Unknown",
+        ou: "or",
         partiel: "Incomplete or masked area",
         prive: "Confidential · In-memory checks. Rule saving and palette export disabled.",
         pipette: "Click to sample one pixel or drag an area for the average and palette.",
@@ -2582,13 +2817,24 @@ pub static TEXTES: Textes = Textes {
         haut: "Top",
         a_droite: "Right",
         bas: "Bottom",
-        centre: "Center",
-        espacement: "Spacing",
+        centre: "Horizontal center",
+        espacement: "Horizontal spacing",
+        centre_haut: "Vertical center",
+        espacement_haut: "Vertical spacing",
         methode: "Sample",
         source: "Source",
         alerte: "Action failed. Check the file and permissions.",
         ecrit: "Copy saved",
         confirmation: "Discard changes",
+        regles_perdues: "Some rules are not saved. “Save a copy” keeps them.",
+        cotes_perdues: "Some dimensions changed. “Return to editor” keeps them.",
+        contexte_absent: "System, theme or state of the capture not given",
+        revue_ailleurs: |nom| {
+            format!(
+                "Review of “{nom}”. That capture is no longer open: open it again to see its points."
+            )
+        },
+        revue_deja_la: "This review is already in that folder. Choose another one.",
         detecter: "Suggest components",
         apercu: "Preview",
         varie: "Varying contrast at the marked points",
@@ -2695,6 +2941,8 @@ pub static TEXTES: Textes = Textes {
         resultats: "Rows included",
         apercu: "Output preview",
         doute: "Select a value to compare it to the image.",
+        corrections_perdues: "Your corrections are neither copied nor exported.",
+        modele_perdu: "Your template is not saved.",
         valeur: "Value",
         horodatage: "Timestamp",
         niveau: "Level",
@@ -2741,9 +2989,38 @@ pub static TEXTES: Textes = Textes {
         charte: "Brand",
         modele: "Template",
         importer: "Import palette",
+        palette_coupee: "The brand keeps five colors. The remaining ones in this palette are left out.",
+        parentes: "Compositions in this project",
+        meme_charte: "Same brand",
+        autre_charte: "Different brand",
+        reprendre_charte: "Use this brand",
+        logos: "Brand logos",
         ouvrir: "Open",
         sauver: "Save as…",
-        sauver_modele: "Create template without content",
+        sauver_modele: "Export template without content…",
+        modeles: "This project’s templates",
+        aucun_modele: "No templates yet. Save the open layout to reuse it in another composition.",
+        sans_categorie: "Uncategorized",
+        categorie: "Category",
+        modele_utiliser: "New composition",
+        modele_modifier: "Edit",
+        modele_classer: "Name and category",
+        modele_ranger: "Save as template",
+        modele_enregistrer: "Save template",
+        modele_renoncer: "Cancel",
+        modele_sans_contenu: "The layout and brand are kept. Images, text, addresses, and history are left out.",
+        modele_en_attente: "Save or discard the open composition first.",
+        modele_illisible: "This version cannot read this file. It is left as is.",
+        modele_change: "This template changed in another window. Nothing was written. Reopen it, or save your version under another name.",
+        modele_pris: "A template in this project already has this name. Nothing was replaced.",
+        modele_nom: "Start with an unaccented letter, then letters, digits, - or _, 56 at most. Windows reserves CON, NUL, COM1, and similar names.",
+        modele_projet: "Windows reserves this project name. Change it to save templates.",
+        modele_occupe: "Another window is saving a template. Try again.",
+        modele_bibliotheque: "The library was not found. Templates are stored there.",
+        modele_disque: "The templates folder cannot be read or written. No template was changed.",
+        modele_prive: "Confidential profile. Templates cannot be saved or changed. You can still use one.",
+        revision: |n| format!("revision {n}"),
+        modele_ouvert: |nom, n| format!("Open template: {nom}, revision {n}"),
         sortir: "Close",
         fermer: "Discard changes",
         annuler: "Undo",
@@ -2754,6 +3031,7 @@ pub static TEXTES: Textes = Textes {
         universel: "Language-independent content",
         masquer: "Visible",
         verrouiller: "Lock",
+        verrou_partage: "Locked in every variant. Untick “This variant only” to unlock it.",
         habillage: "Frame",
         aucun: "None",
         navigateur: "Browser",
@@ -2778,7 +3056,9 @@ pub static TEXTES: Textes = Textes {
         grouper: "Group",
         degrouper: "Ungroup",
         aligner: "Align left",
-        distribuer: "Distribute",
+        distribuer: "Distribute horizontally",
+        aligner_haut: "Align top",
+        distribuer_haut: "Distribute vertically",
         centrer: "Center",
         copier: "Duplicate",
         retirer: "Remove",
@@ -2788,6 +3068,8 @@ pub static TEXTES: Textes = Textes {
         lien: "Show detail links",
         alternative: "Alternative text",
         ajuster: "Suggest a fitting size",
+        aucune_disposition: "The text doesn't fit any layout, even at the brand's minimum size. Shorten it, change its line breaks or enlarge the format.",
+        place_fixe: "The text doesn't fit its frame, and no layout moves it. Enlarge the frame or shorten the text.",
         accepter: "Accept",
         rejeter: "Reject",
         source: "Missing or unreadable source",
@@ -2809,14 +3091,32 @@ pub static TEXTES: Textes = Textes {
         pret: "Ready",
         inchange: "Unchanged",
         ecrit: "Saved",
+        liens_refuses: "Saved, but the library did not record the link of every capture: cleanup may suggest them. Save under another name to retry.",
         echec: "Failed",
         arrete: "Interrupted",
         prive: "Confidential · In-memory composition. Saving and export disabled.",
-        non_enregistre: "An in-memory source must be saved before saving a linked project.",
+        non_enregistre: "A screenshot is only in memory. Save it, then save the composition.",
+        regle_du_nom: "Letters without accents, digits, hyphen or underscore. Start with a letter.",
+        enregistrer_la_source: "Save the screenshot",
+        source_liee: "Screenshot saved and linked. The composition can now be saved.",
+        source_non_enregistree: "The screenshot is not saved. The composition stays open.",
+        a_la_fermeture: "This composition is not saved. “Save as…” keeps it, closing again discards it.",
+        autre_capture: "Another screenshot is waiting. Save the composition if you keep it, then close Studio.",
         taille: "Actual size",
         adapter: "Fit",
         titre_min: "Minimum type size",
-        rechercher: "Find target",
+        tracer: "Draw the target",
+        tracer_aide: "Draw the area to magnify on the capture.",
+        cible_avant: "Previous target",
+        cible_apres: "New image",
+        cible_reprendre: "Place target here",
+        cible_perdue: "No similar enough area in the new image. Draw the target.",
+        cible_de: |langue| format!("Target in {langue}"),
+        cible_proposee: "Suggestion",
+        cible_introuvable: "No similar enough area in this language’s capture. Draw the target.",
+        cible_absente: "No target in this language yet.",
+        cible_sans_capture: "Choose the capture for this language first.",
+        detail_a_verifier: "Its frame stays empty until the target is checked.",
         nom: "Name",
         autres: "Other formats",
         choix: "Select",
@@ -2918,6 +3218,19 @@ pub static TEXTES: Textes = Textes {
         analyser: "Analyze renders",
         par_image: "Search by image",
         externe: "Choose local PNG",
+        requete: "Search image",
+        requete_aide: "It stays where it is and does not enter the library. Captures are sorted from closest to furthest.",
+        requete_aucune: "No close capture. Select one to compare it anyway.",
+        requete_changee: "The search image changed on disk. Choose it again.",
+        lointaine: "Little resemblance",
+        en_attente: "Not applied yet",
+        saisie_gardee: "Your input is not applied yet. Organize keeps it.",
+        saisie_sans_capture: "This capture is no longer in the library.",
+        saisie_a_la_fermeture: "Some Organize input is not applied yet. Apply it, or close again to discard it.",
+        saisie_privee_a_la_fermeture: "Some Organize input is not applied. In Confidential mode, it will be lost.",
+        fermer_sans_appliquer: "Close without applying",
+        reprendre: "Resume",
+        abandonner: "Discard",
         differente: "A tiny change may matter. Documents and their uses remain distinct.",
         empiler: "Stack selection",
         separer: "Remove from stack",
@@ -2943,15 +3256,33 @@ pub static TEXTES: Textes = Textes {
         protection: "Preview unavailable or protection changed",
         nettoyer: "Storage and cleanup",
         espace: "Measured size in bytes",
-        fichiers: "files",
-        partages: "hard links",
+        fichiers: |n| format!("{n} file{}", if n == 1 { "" } else { "s" }),
+        partages: |n| format!("{n} hard link{}", if n == 1 { "" } else { "s" }),
         attention: "Only known uses are checked. Sensitive originals may remain in the trash. Space may not be freed.",
         corbeille: "Confirm moving to trash",
         arrivee: "Move to",
+        regles_en_conflit: |names| format!("Conflicting rules, nothing organized: {names}."),
+        regle_sans_effet: "A sorting rule couldn't be applied to this capture.",
 
         sauver: "Apply changes",
-
-        verrou: "This capture is open, protected or in use.",
+        a_confirmer: "Check the preview, then confirm.",
+        tout_type: "Any type",
+        epinglee: "Pinned on screen. The pin keeps its image, but the capture goes to the trash.",
+        reprise: "The original is gone, as after an interrupted removal. Confirming throws away what is left.",
+        motif_ouverte: "Open in the editor. Close it first.",
+        motif_utilisee: "Used by a document. See Versions and uses.",
+        motif_lien: "Broken link: a document that used it can't be found. See Versions and uses.",
+        motif_version: "A version is kept. See Versions and uses.",
+        motif_favorite: "Favorite. Remove the favorite in Organize.",
+        motif_pile: "In a stack. Remove it in Similar images.",
+        motif_voisin: "A document with the same name sits next to the image.",
+        motif_douteuse: "Original replaced or document unreadable.",
+        motif_illisible: "One of its files can't be read.",
+        motif_bibliotheque: "The library couldn't be read in full.",
+        detacher: "Remove this link",
+        detacher_aide: "Document not found. If it was moved, or its drive is unplugged, it may still use this capture.",
+        detacher_confirmer: "Confirm removal",
+        liberer: "Stop keeping",
         analyse: "Analyzing",
 
         selection: "Visible selection only",
@@ -3053,6 +3384,29 @@ pub static TEXTES: Textes = Textes {
         aucun_objet: "No matching objects",
     },
     maquette: Maquette {
+        haut: "Top",
+        milieu: "Middle",
+        bas: "Bottom",
+        sur: "Align to",
+        premiere: "The first edit",
+        repere: |texte, x, y| format!("“{texte}” · {x}, {y}"),
+        voisins: |cote, hauteur| {
+            let n = |n: Option<u32>| n.map_or("–".into(), |n| format!("{n} px"));
+            format!("Nearest neighbours · ↔ {} · ↕ {}", n(cote), n(hauteur))
+        },
+        a_revoir: "to review",
+        rattachee: "The document or its masks changed. Review and approve each variant.",
+        touchees: |n| {
+            if n == 1 {
+                "One edit touches a protected area. Move it or turn it off.".into()
+            } else {
+                format!("{n} edits touch a protected area. Move them or turn them off.")
+            }
+        },
+        pertinente: "Still to do · one place found",
+        ambigue: "Several possible places. Pick the right one.",
+        liste: "List of edits, correct as needed",
+        liste_proposee: "Restore the suggested list",
         titre: "Retouch a copy",
         observer: "Observed",
         proposer: "Proposed",
@@ -3091,7 +3445,7 @@ pub static TEXTES: Textes = Textes {
         gauche: "Left",
         centre: "Center",
         droite: "Right",
-        aligner: "Align to first",
+        aligner: "Align and distribute",
         repartir: "Distribute row",
         alerte: "Review the result before approving this variant.",
         valider: "Approve variant",
@@ -3110,20 +3464,29 @@ pub static TEXTES: Textes = Textes {
         texture: "Ambiguous background. Adjust the selection or choose solid fill.",
         deborde: "Empty, sensitive, oversized or unsupported text. Adjust the area or the label.",
         chevauche: "Edits overlap. Check their positions.",
+        recouvre: "An edit overlaps an item left in place. Check its position.",
         accepter: "Accept this overlap",
         confidentiel: "Privacy or sharing settings prevent writing.",
         controle_manuel: "Visual check only. Test behavior separately.",
-        explication: "Comment notes",
-        notes: "Ticket title and description",
+        explication: "Comment to review and correct",
+        notes: "Ticket title and description, correct as needed",
 
         reprendre: "Reapply on new screenshot",
         suite: "Separate new mockup",
-        deja: "Already matches · edit skipped",
-        incertain: "Confirm target",
+        deja: "Already done, according to the check. Tick it if you still see it.",
+        incertain: "Target not found. Set its place, or leave it out.",
         masques: "I reviewed the masks on the new screenshot",
         garder: "Reapply this edit",
 
-        original: "Back to first mockup",
+        original: "Back to previous mockup",
+        vers_la_suite: "Go to new mockup",
+        retiree: |nom| format!("Variant “{nom}” removed. Undo brings it back."),
+        a_un_document: |nom| {
+            format!(
+                "This image has a document that holds its masks. Open “{nom}” instead, right next to it."
+            )
+        },
+        originaux: "The “.originaux” folder keeps screenshots without their masks. Choose the visible image from the library.",
         suivi: "Compare another screenshot…",
         auto: "Global alignment",
         absent: "Unverified",
@@ -3137,7 +3500,6 @@ pub static TEXTES: Textes = Textes {
         controle_titre: "Comments and check",
         aucun: "No components found. Draw a manual selection.",
         entrer: "Use recognized text",
-        distance: "Horizontal gap",
         reference: "Compare to variant",
         format: "Local folder · no upload to GitLab",
         analyse_erreur: "Calculation stopped. Run detection again.",
@@ -3154,12 +3516,68 @@ pub static TEXTES: Textes = Textes {
         lot_pause: "Pause batch",
         lot_suite: "Resume batch",
         lot_aide: "Originals and earlier revisions stay unchanged. These steps will be saved in a new draft.",
+        lot_deja: "Shapes already placed",
+        lot_exceptions: "Edited by hand",
+        lot_incompatibles: "Under a mask or outside the crop",
+        lot_reglages: "This step keeps its own settings. The batch settings are not applied to it.",
+        lot_appliquer: "Apply batch settings",
+        lot_garder: "Keep step settings",
+        lot_rouvrir: "Reopen",
+        lot_en_cours: "In progress",
+        lot_abandonner: "Abandon batch",
+        lot_question: |n| match n {
+            0 => "Abandon the batch? The shapes of the open step will be lost.".into(),
+            1 => "Abandon the batch? The shapes of the processed step will be lost.".into(),
+            n => format!("Abandon the batch? The shapes of the {n} processed steps will be lost."),
+        },
+        lot_oui: "Yes, abandon everything",
+        lot_non: "Continue the batch",
+        source_absente: |etape| {
+            format!(
+                "{etape}: its screenshot is missing or unreadable. Put the file back, then retry."
+            )
+        },
+        cibles_liberees: |n| {
+            match n {
+            1 => "One shape this step no longer points at is simplified again. “Undo” restores its detail.".into(),
+            n => format!("{n} shapes this step no longer points at are simplified again. “Undo” restores their detail."),
+        }
+        },
+        style_a_detecter: "Settings applied. Run “Detect elements” to place shapes.",
+        style_sans_effet: "The shapes stay the same: this preset only differs by the detail level or the elements to suggest, which are used by detection. To benefit from it, remove the shapes and run detection again. The illustration needs a new approval.",
+        style_dupliquer: "Duplicate preset",
+        style_supprimer: "Delete preset",
+        style_question: |nom| {
+            format!("Delete the “{nom}” preset? Existing illustrations keep their shapes.")
+        },
+        style_oui: "Yes, delete",
+        style_non: "Keep it",
+        style_enregistrer: "Save preset",
+        style_remplacer: "Replace with current settings",
+        style_enregistre: "Preset saved.",
+        svg_prive: "A confidential screenshot stays in memory: it cannot be exported as SVG.",
+        svg_filigrane: "The profile adds a watermark, which SVG cannot draw. PNG remains available.",
+        svg_reduit: "The profile scales images down to 1×, which SVG cannot do. PNG remains available.",
+        svg_papier: "SVG only draws shapes on solid paper. Check “Solid paper without screenshot”, or keep the PNG.",
+        svg_a_valider: "Approve the illustration before exporting it as SVG.",
+        svg_invalide: "This document cannot be drawn as SVG. PNG remains available.",
+        svg_cote: "dimension line",
+        svg_masque: "mask that is not an opaque rectangle",
+        svg_elements: |noms| {
+            format!("SVG cannot draw these elements: {noms}. Remove them, or keep the PNG.")
+        },
+        quitter: "Quit without applying",
+        quitter_question: "Quit without applying? Your changes will be lost.",
+        quitter_oui: "Yes, quit",
+        quitter_non: "Stay",
         proposition: "Try this position",
         trouver: "Locate moved shapes",
 
         titre: "Simplify screenshot",
         originale: "Protected screenshot",
         simplifiee: "Illustration",
+        commune_vue: "Shared illustration",
+        variante_vue: "Step variant",
         autonome: "Solid paper without screenshot",
         avis: "Decorative shapes are removable. Use a mask in the editor to hide information.",
         choisir: "Select",
@@ -3181,6 +3599,7 @@ pub static TEXTES: Textes = Textes {
         entetes: "Keep headers",
         cibles: "Keep annotation targets",
         conflit: "A target is protected by a mask and remains hidden.",
+        sans_forme: "An annotation points at no shape. To keep what it shows, select the shape and restore its detail.",
         tracer: "Draw an area. In Select mode, use Shift to select multiple shapes and drag the bottom right corner to resize.",
         objets: "Shapes",
         conserver: "Restore detail",
@@ -3201,12 +3620,14 @@ pub static TEXTES: Textes = Textes {
         svg: "Export SVG…",
         pret: "Illustration approved",
         revoir: "Review the illustration before sharing.",
-        svg_refus: "SVG needs solid paper, no frame or watermark, and only opaque rectangular masks as annotations. PNG remains available.",
         termine: "SVG saved",
         echec: "Unable to write. Check the folder and choose an unused name.",
         retour: "Apply to editor",
         styles: "Presets",
         associer: "Link to active profile",
+        style_change: |nom| format!("The “{nom}” preset has changed since this illustration."),
+        style_actuel: "Switch to the current version",
+        style_garder: "Keep the original settings",
         charger: "Apply preset",
         nom: "Preset name",
         lot: "Simplify series",
@@ -3216,7 +3637,7 @@ pub static TEXTES: Textes = Textes {
     procedure: Procedure {
         pause_action: "Pause",
         proposer: "Read control name",
-        libelles: "format|csv|export|download|open|save|cancel|file|edit|copy|paste|next|back|close|ok|exporter|télécharger|ouvrir|enregistrer|valider|annuler|fichier|éditer|copier|coller|suivant|retour|fermer",
+        libelles: "format|csv|export|download|open|save|cancel|file|edit|copy|paste|next|back|close|ok|exporter|télécharger|ouvrir|enregistrer|valider|annuler|fichier|éditer|copier|coller|suivant|retour|fermer|édition|affichage|insertion|outils|fenêtre|aide|view|insert|tools|window|help",
         aucun: "Uncertain label. Enter the instruction manually.",
         choix: "Click “{}”.",
         menu: "Possible menu and option",
@@ -3233,8 +3654,12 @@ pub static TEXTES: Textes = Textes {
         reprendre: "Resume",
         retirer: "Remove last shot",
         abandonner: "Discard procedure",
+        a_confirmer: "Discard these captures? Nothing has saved them yet.",
+        garder: "Keep captures",
+        a_la_fermeture: "These captures are not saved. “Create steps” keeps them, closing again discards them.",
         hors_perimetre: "Window covered, missing or changed. Select the window again.",
         indisponible: "Window capture unavailable. Add steps manually.",
+        sans_reponse: "The window did not return its image. Move it entirely onto one screen, then try again.",
         manuel: "Add manually",
         geste: "Gestures",
         groupes: "Suggest groups",
@@ -3246,11 +3671,18 @@ pub static TEXTES: Textes = Textes {
         clic: "Click the indicated control.",
         glisser: "Drag the item to the target.",
         affecter: "Create steps",
-        sans_suivi: "This system does not report clicks in other windows. Take a single shot or add an existing image.",
+        sans_suivi: "Choose a window and capture it, then mark the action on its image. Clicks in other apps are not tracked. Typed values may appear in screenshots.",
         prendre: "Capture this window",
         terminer: "Finish selection",
         meme_image: "Possible duplicate",
         perimetre: "Allowed windows",
+        sans_image: "Missing image. Provide one for this step, or remove it.",
+        fournir: "Provide an image",
+        images_manquantes: |n| match n {
+            1 => "One step has no image.".into(),
+            n => format!("{n} steps have no image."),
+        },
+        menus: "file|edit|view|insert|format|tools|window|help|fichier|édition|affichage|insertion|outils|fenêtre|aide",
     },
     mode_operatoire: ModeOperatoire {
         rapprocher: "Compare with a README…",
@@ -3266,17 +3698,21 @@ pub static TEXTES: Textes = Textes {
         refuser: "Use new version",
         conserver: "Use author’s text",
         texte_perime: "The guide changed. Compare the README again before approving.",
+        numero_perime: "The number changed. Save a draft to redraw it.",
+        renvoi_suivi: "Updated references",
+        renvoi_a_verifier: "References to check",
+        etape_retiree: "step removed",
 
         guides: "Guides and versions",
-        guide_invalide: "Incomplete or altered guide. Check the files for this revision.",
+        guide_invalide: "Incomplete or altered guide. Check the files for this version.",
         prive: "Guides are unavailable in Confidential mode.",
         validee: "Approved version",
         brouillon: "Draft",
-        ouvrir: "Open a revision…",
+        ouvrir: "Open a version…",
         sauver: "Save draft",
         approuver: "Create approved version",
-        revision_requise: "Check each step and create an approved revision before exporting.",
-        enregistre: "New revision saved in your private guides.",
+        revision_requise: "Check each step and create an approved version before exporting.",
+        enregistre: "New version saved in your private guides.",
         dupliquer: "Duplicate this step",
         ajouter: "Add a screenshot…",
         rattacher: "Relink…",
@@ -3285,13 +3721,13 @@ pub static TEXTES: Textes = Textes {
         revoir: "Reopen step",
         filtre: "Pending only",
         suivante: "Next  F6",
-        ouvrir_confirmer: "Replace the current work with this revision? Unsaved edits will be lost.",
-        confirmer: "Open revision",
+        ouvrir_confirmer: "Replace the current work with this version? Unsaved edits will be lost.",
+        confirmer: "Open version",
         absence: "Missing or ambiguous source",
-        modifiee: "Source changed since this revision",
+        modifiee: "Source changed since this version",
         apercu_guide: "Preview guide",
         termine: "Back to steps",
-        aucune: "No revisions yet",
+        aucune: "No versions yet",
         agrandir: "Inspect rendered image",
         progression: "Pending",
         etats: [
@@ -3325,5 +3761,20 @@ pub static TEXTES: Textes = Textes {
         exporte: "Guide exported",
         echec: |e| format!("The guide wasn't exported — {e}"),
         interrompu: "the export stopped without returning anything",
+        liens_refuses: |n| {
+            if n == 1 {
+                "The library did not record the link of one capture: cleanup may suggest it. Save a draft to try again.".into()
+            } else {
+                format!(
+                    "The library did not record the links of {n} captures: cleanup may suggest them. Save a draft to try again."
+                )
+            }
+        },
+        fermeture_apres_l_ecriture: "Still writing. The window will close afterwards.",
+        a_perdre_guide: "Some changes to this guide are not in any version. “Save draft” keeps them.",
+        a_perdre_illustrations: "The illustrations of the batch are not applied to the guide. “Finish batch” keeps them.",
+        a_perdre_correction: "The edit of a step is not saved. “Save draft” keeps it.",
+        a_perdre_prive: "Some changes to this guide are not saved anywhere. In Confidential mode, they will be lost.",
+        fermer_sans_enregistrer: "Close without saving",
     },
 };

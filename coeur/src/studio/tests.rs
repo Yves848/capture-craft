@@ -196,3 +196,160 @@ fn les_habillages_fonds_carrousels_et_ressources_restent_independants() {
     s.formats[0].largeur = u32::MAX;
     assert!(!s.valide());
 }
+/// Un fichier d'avant ne porte qu'un verrou et un cadre, sans place retenue : il se rend comme
+/// avant, l'élément à son cadre et les autres rangés sans lui.
+#[test]
+fn un_verrou_d_avant_garde_son_cadre() {
+    let (mut p, _) = scene();
+    let s = &mut p.actuel;
+    let k = s.cles().remove(0);
+    let seul = {
+        let mut s = s.clone();
+        s.pages[0].blocs.pop();
+        s.places(&k).unwrap()[0].1
+    };
+    let titre = &mut s.pages[0].blocs[1];
+    titre.verrou = true;
+    titre.cadre = RectPx {
+        x: 5000,
+        y: 0,
+        largeur: 2500,
+        hauteur: 1000,
+    };
+    let places: Vec<_> = s.places(&k).unwrap().iter().map(|e| e.1).collect();
+    let attendu = RectPx {
+        x: 320,
+        y: 0,
+        largeur: 160,
+        hauteur: 36,
+    };
+    assert_eq!(places, [seul, attendu]);
+}
+
+/// Deux projets de la bibliothèque ne partagent jamais leurs modèles, quel que soit leur nom,
+/// et aucun ne se confond avec l'absence de projet. Le nom reste celui que le Studio et les
+/// fichiers déjà enregistrés connaissent quand il convient.
+#[test]
+fn chaque_projet_de_la_bibliotheque_a_son_nom_dans_le_studio() {
+    for connu in ["Acme", "Site-2", "refonte_web"] {
+        assert_eq!(projet_du_studio(connu), connu);
+    }
+    let noms = [
+        "Client A", "Client-A", "Client B", "Été", "Ete", "2024", "客户", "顧客", "local", "Fin. ",
+        "con", "../..",
+    ];
+    let long = "Refonte du site ".repeat(9);
+    let mut vus = BTreeSet::from(["local".to_owned()]);
+    for nom in noms.into_iter().chain([long.as_str()]) {
+        let n = projet_du_studio(nom);
+        assert!(nom_rangeable(&n), "{nom} → {n}");
+        assert!(vus.insert(n.to_lowercase()), "{nom} → {n}");
+    }
+    assert!(projet_du_studio("Client A").starts_with("Client-A-"));
+    assert!(projet_du_studio("Client Été").starts_with("Client-Ete-"));
+    // macOS et Windows ne font qu'un dossier de ces deux-là.
+    let meme = ["Client Été", "CLIENT ÉTÉ"].map(|n| projet_du_studio(n).to_lowercase());
+    assert_eq!(meme[0], meme[1]);
+}
+/// L'empreinte ne passe pour aucune donnée privée : **Mesurer** refuserait le projet.
+#[test]
+fn aucun_nom_de_projet_ne_passe_pour_une_donnee_privee() {
+    for n in 0..3000 {
+        let nom = projet_du_studio(&format!("Client été {n}"));
+        assert!(!crate::maquette::Operation::texte_sensible(&nom), "{nom}");
+    }
+}
+/// Le nom d'un modèle devient un nom de fichier sur les trois systèmes.
+#[test]
+fn un_nom_de_modele_ne_sort_pas_de_son_dossier() {
+    for bon in ["annonce", "Annonce-2", "x", &"a".repeat(56)] {
+        assert!(nom_rangeable(bon), "{bon}");
+    }
+    for refuse in [
+        "",
+        " ",
+        ".",
+        "..",
+        "../x",
+        "a/b",
+        "a\\b",
+        "C:",
+        "a.json",
+        ".cache",
+        "été",
+        "1er",
+        "CON",
+        "nul",
+        "Com1",
+        "lpt9",
+        "a\n",
+        &"a".repeat(57),
+    ] {
+        assert!(!nom_rangeable(refuse), "{refuse}");
+    }
+}
+/// La vignette se dessine de la mise en page seule : rien de la capture ni du texte n'y entre,
+/// même quand la composition les porte encore, et deux chartes s'y distinguent.
+#[test]
+fn la_vignette_d_un_modele_ne_montre_que_sa_mise_en_page() {
+    let (p, i) = scene();
+    let s = &p.actuel;
+    let k = &s.cles()[0];
+    let capture = [40, 86, 142, 255];
+    let porte = |image: &ImageRvba, c: [u8; 4]| image.octets().chunks(4).any(|p| p == c);
+    assert!(porte(&s.rendre(k, &i).unwrap().image, capture));
+    let v = s.vignette([104, 78]).unwrap();
+    assert!(v.largeur() <= 104 && v.hauteur() <= 78, "{}", v.largeur());
+    assert!(!porte(&v, capture));
+    let vide = s.modele().actuel;
+    assert_eq!(vide.vignette([104, 78]).unwrap().octets(), v.octets());
+    let [_, _, encre, surface, accent] = s.charte.couleurs.map(|c| [c.r, c.v, c.b, c.a]);
+    for (quoi, c) in [("titre", encre), ("capture", surface), ("liseré", accent)] {
+        assert!(porte(&v, c), "{quoi}");
+    }
+    let mut autre = vide.clone();
+    autre.charte.couleurs[2] = Couleur::opaque(200, 20, 20);
+    assert!(porte(
+        &autre.vignette([104, 78]).unwrap(),
+        [200, 20, 20, 255]
+    ));
+    // Un emplacement au ras du bord reste dans la vignette, dans les formats extrêmes aussi.
+    for (l, h) in [
+        (1920, 1080),
+        (1080, 1350),
+        (8192, 64),
+        (64, 8192),
+        (1001, 777),
+    ] {
+        let mut s = Projet::default().actuel;
+        s.formats = vec![Format::nouveau("f", l, h)];
+        s.ajouter(0, Nature::Forme, None);
+        s.pages[0].blocs[0].cadre = RectPx {
+            x: 3750,
+            y: 3750,
+            largeur: 6250,
+            hauteur: 6250,
+        };
+        let v = s.vignette([104, 78]).unwrap();
+        let fin = v.pixel(v.largeur() - 3, v.hauteur() / 2 + 8);
+        assert_eq!(fin, accent, "{l} × {h}");
+    }
+}
+/// Une composition tirée d'un modèle en garde la charte, le nom et la révision, et rien de ce
+/// que l'exemple contenait. Le modèle reste tel quel.
+#[test]
+fn une_composition_neuve_retient_son_modele_et_sa_revision() {
+    let (mut p, i) = scene();
+    valider(&mut p.actuel, &i);
+    p.actuel.modele = "annonce".into();
+    p.actuel.revision_modele = 4;
+    let avant = p.actuel.clone();
+    let n = p.actuel.depuis_le_modele("Acme");
+    let s = &n.actuel;
+    assert_eq!((s.projet.as_str(), s.nom.as_str()), ("Acme", "visuel"));
+    assert_eq!((s.modele.as_str(), s.revision_modele), ("annonce", 4));
+    assert_eq!(s.charte, avant.charte);
+    assert!(n.passe.is_empty() && s.ressources.is_empty() && s.variantes.is_empty());
+    assert!(s.pages[0].blocs.iter().all(|b| b.contenus.is_empty()));
+    assert_eq!(p.actuel, avant);
+}

@@ -14,6 +14,7 @@ use eframe::egui::{self, Pos2, ViewportCommand, ViewportId};
 
 use super::{
     Chaine, Etat, Preparation, Rangee, Suite, ce_qui_detoure, fenetre_de_la_zone, provenance_de,
+    retenir_la_zone, zone_en_points,
 };
 use crate::appli::Appli;
 use crate::appli::sur_l_ecran::{Depart, Encadrement, Issue};
@@ -104,6 +105,7 @@ impl APrendre {
         volante.document.annotations = annotations;
         volante.document.reperes = reperes;
         volante.document.valider().map_err(|e| e.to_string())?;
+        retenir_la_zone(&self.preparation, 0, zone, choisie, &volante.document);
         Ok(volante)
     }
 }
@@ -254,6 +256,10 @@ impl Chaine {
         if annotation.focaliser > 0 {
             annotation.focaliser -= 1;
             plateforme::donner_le_clavier(ctx, fenetre);
+            // La fenêtre est celle de la sélection : redessinée avant de recevoir la vue de la
+            // session, elle garderait l'image de la sélection jusqu'au premier mouvement de la
+            // souris. On la redemande donc une fois la vue en place.
+            ctx.request_repaint_of(fenetre);
             Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
             ctx.request_repaint();
         }
@@ -348,7 +354,9 @@ impl Chaine {
                     && let Ok((volante, ..)) = &finie
                 {
                     let copie = self.configuration.tampon(SortieDeLImage::Copie);
-                    let faite = volante.sortie(&tampon).and_then(|s| s.copier(ctx, &copie));
+                    let faite = volante
+                        .sortie(&tampon)
+                        .and_then(|s| s.copier_controlee(ctx, &self.configuration));
                     dire.push(pile::message_de_la_copie(faite, &copie).texte);
                 }
                 verrou(&annotation.partage)
@@ -390,20 +398,29 @@ impl Chaine {
         if issue == Issue::Epingler
             && let Ok((_, zone, emprise)) = finie
         {
-            match a_sa_place(&ecran, largeur, zone, emprise) {
-                None => self.epingler_la_capture(ctx, &entree, &ecran),
-                Some(coin) => match bibliotheque::sortie(&entree, &tampon) {
-                    Ok(sortie) => {
-                        let densite = Chaine::densite_de_l_ecran(ctx);
-                        let document = entree.document.clone();
-                        let epingle = Epingle::a_sa_place(ctx, sortie, document, densite, coin);
-                        self.poser_l_epingle(ctx, epingle);
-                    }
-                    Err(e) => {
-                        self.signaler((tr().epingle.ne_s_epingle_pas)(&e));
-                        self.montrer_l_accueil(ctx);
-                    }
-                },
+            // Accordée dans l'aperçu si le profil l'exige : elle ne se contrôle pas deux fois,
+            // un accord donné sous un profil qui demande « toujours » serait refusé.
+            match bibliotheque::sortie(&entree, &tampon) {
+                Ok(sortie) => {
+                    let densite = Chaine::densite_de_l_ecran(ctx);
+                    let document = entree.document.clone();
+                    let epingle = match a_sa_place(&ecran, largeur, zone, emprise) {
+                        Some(coin) => Epingle::a_sa_place(ctx, sortie, document, densite, coin),
+                        None => Epingle::de_la_sortie(
+                            ctx,
+                            sortie,
+                            Some(document),
+                            densite,
+                            zone_en_points(&ecran),
+                            None,
+                        ),
+                    };
+                    self.poser_l_epingle(ctx, epingle);
+                }
+                Err(e) => {
+                    self.signaler((tr().epingle.ne_s_epingle_pas)(&e));
+                    self.montrer_l_accueil(ctx);
+                }
             }
         }
     }
@@ -422,8 +439,9 @@ mod tests {
     use super::*;
     use crate::bibliotheque::Bibliotheque;
     use crate::capture::factice::Factice;
-    use crate::chaine::{preparer, ranger_la_zone, rogner};
+    use crate::chaine::{preparer, ranger_la_zone, rogner, toute_l_image};
     use crate::configuration::Tampon;
+    use crate::selection::DerniereZone;
 
     /// Sur l'écran B : 1 600 × 1 200 pixels, deux par point, à 1 280 points du premier.
     const B: usize = 1;
@@ -462,6 +480,25 @@ mod tests {
         document.rognage = Some(zone);
         document.annotations = dessins;
         (chargee.detacher(&document).unwrap(), zone)
+    }
+
+    /// 97.2 : annotée sur l'écran, une capture se reprend elle aussi au même endroit — celui
+    /// qu'elle a gardé, si l'on a changé sa zone.
+    #[test]
+    fn une_capture_annotee_sur_l_ecran_sait_d_ou_elle_vient() {
+        let zone = RectPx {
+            x: 33,
+            y: 21,
+            largeur: 87,
+            hauteur: 59,
+        };
+        let entier = toute_l_image(&preparation().ecrans[0]);
+        let prise = prendre(0, entier, None);
+        let volante = prise.volante(detacher(&prise, zone, Vec::new())).unwrap();
+        assert_eq!(
+            DerniereZone::connue(&volante.document.origine),
+            Some(DerniereZone::de(prise.fige(), zone))
+        );
     }
 
     /// Tous les fichiers sous `racine`.

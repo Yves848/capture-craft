@@ -18,6 +18,8 @@ mod bibliotheque;
 mod catalogue;
 mod comparer;
 mod diffusion;
+#[path = "../../commun/disque.rs"]
+mod disque;
 mod extraire;
 mod guide;
 mod illustrer;
@@ -124,7 +126,7 @@ USAGE
     ccraft diffusion deposer SOURCE DOCUMENT.md --texte DESCRIPTION [--confirmer VISA]
     ccraft diffusion ticket SOURCE DOSSIER --texte DESCRIPTION --cible gitlab|github|jira [--complement]
     ccraft diffusion examiner AVANT APRES DOSSIER [--ocr LANGUE] [--details]
-    ccraft diffusion actualiser AVANT APRES DOSSIER --choix NUMEROS [--confirmer VISA]
+    ccraft diffusion actualiser AVANT APRES DOSSIER --choix NUMEROS [--texte DESCRIPTION] [--confirmer VISA]
     ccraft diffusion historique DOSSIER
     ccraft diffusion annuler DOSSIER LOT [--confirmer VISA]
         Exports locaux et révisions. Voir ccraft aide diffusion.
@@ -187,12 +189,9 @@ USAGE
         masques, rognage, cadre — tel que cette version de ccraft le lit. « configuration » :
         celui du fichier de configuration, filigrane compris.
 
-    ccraft aide bibliotheque
-    ccraft aide diffusion
-    ccraft aide relecture
-    ccraft aide raccourcir
-    ccraft aide extraction
-        Les commandes de la bibliothèque et la lecture locale des captures.
+    ccraft aide bibliotheque | comparer | diffusion | extraction | guide | inspecter
+                | maquette | raccourcir | relecture | studio
+        Le manuel d'une commande : ses fichiers, ses contrôles et ses refus.
 
     ccraft --version
 
@@ -204,11 +203,71 @@ CODES DE RETOUR
     3  régression visuelle (comparer) ou révision requise (guide)
 ";
 
-/// Les formats, tels que cette version les lit : la documentation du dépôt, embarquée à la
-/// compilation. Un agent lit ainsi le format du `ccraft` qu'il a sous la main, et non une
-/// copie qui serait restée à une autre version (ADR 0027).
-const REFERENCE_DOCUMENT: &str = include_str!("../../docs/format-document.md");
-const REFERENCE_CONFIGURATION: &str = include_str!("../../docs/format-configuration.md");
+/// Les formats et les manuels des commandes, tels que cette version les suit : la documentation
+/// du dépôt, embarquée à la compilation. Un agent lit ainsi ce que fait le `ccraft` qu'il a sous
+/// la main, et non une copie qui serait restée à une autre version (ADR 0027).
+const SUJETS: &[(&[&str], &str, &str)] = &[
+    (
+        &["document"],
+        "format-document.md",
+        include_str!("../../docs/format-document.md"),
+    ),
+    (
+        &["configuration"],
+        "format-configuration.md",
+        include_str!("../../docs/format-configuration.md"),
+    ),
+    (
+        &["bibliotheque"],
+        "bibliotheque.md",
+        include_str!("../../docs/bibliotheque.md"),
+    ),
+    (
+        &["comparer"],
+        "comparaison.md",
+        include_str!("../../docs/comparaison.md"),
+    ),
+    (
+        &["diffusion"],
+        "diffusion.md",
+        include_str!("../../docs/diffusion.md"),
+    ),
+    (
+        &["extraction", "extraire"],
+        "extraction.md",
+        include_str!("../../docs/extraction.md"),
+    ),
+    (
+        &["guide"],
+        "guides.md",
+        include_str!("../../docs/guides.md"),
+    ),
+    (
+        &["inspecter"],
+        "mesures.md",
+        include_str!("../../docs/mesures.md"),
+    ),
+    (
+        &["maquette"],
+        "maquettes.md",
+        include_str!("../../docs/maquettes.md"),
+    ),
+    (
+        &["raccourcir"],
+        "raccourcir.md",
+        include_str!("../../docs/raccourcir.md"),
+    ),
+    (
+        &["relecture"],
+        "relecture.md",
+        include_str!("../../docs/relecture.md"),
+    ),
+    (
+        &["studio"],
+        "studio.md",
+        include_str!("../../docs/studio.md"),
+    ),
+];
 
 /// Un échec, et le code de retour qui lui correspond.
 enum Echec {
@@ -418,32 +477,19 @@ fn executer(arguments: &[String]) -> Result<Option<Value>, Echec> {
 /// `ccraft` elle vient, et où mènent ses liens : écrite pour le dépôt, elle désigne les ADR
 /// par des chemins relatifs à son dossier `docs/`.
 fn aide(suite: &[String]) -> Result<String, Echec> {
-    let (fichier, texte) = match suite {
-        [] => return Ok(AIDE.to_owned()),
-        [sujet] if sujet == "diffusion" => {
-            ("diffusion.md", include_str!("../../docs/diffusion.md"))
-        }
-        [sujet] if sujet == "relecture" => {
-            ("relecture.md", include_str!("../../docs/relecture.md"))
-        }
-        [sujet] if sujet == "raccourcir" => {
-            ("raccourcir.md", include_str!("../../docs/raccourcir.md"))
-        }
-        [sujet] if sujet == "extraction" => {
-            ("extraction.md", include_str!("../../docs/extraction.md"))
-        }
-        [sujet] if sujet == "bibliotheque" => (
-            "bibliotheque.md",
-            include_str!("../../docs/bibliotheque.md"),
-        ),
-        [sujet] if sujet == "document" => ("format-document.md", REFERENCE_DOCUMENT),
-        [sujet] if sujet == "configuration" => ("format-configuration.md", REFERENCE_CONFIGURATION),
-        _ => {
-            return Err(Echec::Usage(format!(
-                "l'aide prend un sujet, « document », « configuration », « bibliotheque », « raccourcir », « relecture », « diffusion » ou « extraction » — reçu : {}",
-                suite.join(" ")
-            )));
-        }
+    if suite.is_empty() {
+        return Ok(AIDE.to_owned());
+    }
+    let manuel = SUJETS
+        .iter()
+        .find(|(noms, ..)| matches!(suite, [sujet] if noms.contains(&sujet.as_str())));
+    let Some((_, fichier, texte)) = manuel else {
+        let noms: Vec<_> = SUJETS.iter().map(|(noms, ..)| noms[0]).collect();
+        return Err(Echec::Usage(format!(
+            "l'aide prend un sujet parmi {} — reçu : {}",
+            noms.join(", "),
+            suite.join(" ")
+        )));
     };
     Ok(format!(
         "<!-- ccraft {} : docs/{fichier}, tel que cette version le lit. Ses liens relatifs \
@@ -509,17 +555,8 @@ fn ecrire(chemin: &Path, octets: &[u8], ecraser: bool) -> Result<(), Echec> {
         .expect("un chemin absolu à venir a un nom")
         .to_string_lossy();
     let provisoire = chemin.with_file_name(format!(".{nom}.ccraft-{}", std::process::id()));
-    let resultat = (|| {
-        let mut fichier = fs::File::create(&provisoire)?;
-        fichier.write_all(octets)?;
-        fichier.sync_all()?;
-        fs::rename(&provisoire, chemin)
-    })();
-    if let Err(e) = resultat {
-        let _ = fs::remove_file(&provisoire);
-        return Err(Echec::Refus(format!("{} : {e}", chemin.display())));
-    }
-    Ok(())
+    disque::poser(&provisoire, chemin, octets)
+        .map_err(|e| Echec::Refus(format!("{} : {e}", chemin.display())))
 }
 
 /// Le chemin de `cible` vu depuis le dossier `depuis`, séparé par des `/` — la forme que
@@ -1564,11 +1601,9 @@ fn ecrire_le_dossier(dossier: &Path, fichiers: &[(&str, &[u8])]) -> Result<(), E
     fs::create_dir(&provisoire).map_err(|e| Echec::Refus(e.to_string()))?;
     let resultat = (|| {
         for (nom, octets) in fichiers {
-            let mut fichier = fs::File::create(provisoire.join(nom))?;
-            fichier.write_all(octets)?;
-            fichier.sync_all()?;
+            disque::ecrire(&provisoire.join(nom), octets)?;
         }
-        fs::rename(&provisoire, dossier)
+        disque::renommer(&provisoire, dossier)
     })();
     if let Err(e) = resultat {
         let _ = fs::remove_dir_all(&provisoire);

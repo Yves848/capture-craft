@@ -1,4 +1,5 @@
 use super::*;
+use crate::composants::banc::Fenetre;
 use std::fs;
 #[test]
 fn le_numero_laisse_le_detail_lisible_et_reste_sur_la_vue() {
@@ -76,4 +77,27 @@ fn la_zone_se_place_dans_les_pixels_meme_au_zoom() {
         [0, 0, 21, 11]
     );
     assert_eq!(toile::pixels(im, r, r.max, r.max), [599, 363, 1, 1]);
+}
+#[test]
+fn le_titre_se_tape_sous_un_message_qui_s_efface() {
+    let dir = std::env::temp_dir().join(disque::identifiant());
+    let c = Partage::depuis(Ok(dir.join("c.json")));
+    let d = dossier();
+    let mut a = Atelier {
+        generation: c.generation(),
+        ouverture: None,
+        etat: Interface {
+            verifiees: vec![false; d.vues.len()],
+            message: tr().relecture.conflit.into(),
+            ..Default::default()
+        },
+        dossier: Some(d),
+    };
+    a.dossier.as_mut().unwrap().titre = "court".into();
+    let mut f = Fenetre::nouvelle();
+    f.cliquer("court", |ui| a.afficher(ui, &c));
+    f.touche(egui::Key::End, |ui| a.afficher(ui, &c));
+    f.taper("-abc", |ui| a.afficher(ui, &c));
+    assert_eq!(a.dossier.as_ref().unwrap().titre, "court-abc");
+    assert!(a.etat.message.is_empty());
 }

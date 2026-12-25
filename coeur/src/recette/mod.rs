@@ -262,6 +262,23 @@ fn etat(d: u32, t: u8) -> Etat {
         Etat::Ecart
     }
 }
+/// Un écart de couleur au milieu d'un aplat, dans les deux vues : le lissage
+/// des bords, qui change avec la densité, ne peut pas l'expliquer.
+fn ecart_en_aplat(a: &ImageRvba, b: &ImageRvba, zone: Zone) -> bool {
+    let r = zone.cadre;
+    let plat = |i: &ImageRvba, x: u32, y: u32| {
+        let c = i.pixel(x, y);
+        (y.saturating_sub(1)..(y + 2).min(i.hauteur())).all(|v| {
+            (x.saturating_sub(1)..(x + 2).min(i.largeur()))
+                .all(|u| delta(i.pixel(u, v), c) <= zone.tolerance)
+        })
+    };
+    (r.y..r.y + r.hauteur).any(|y| {
+        (r.x..r.x + r.largeur).any(|x| {
+            delta(a.pixel(x, y), b.pixel(x, y)) > zone.tolerance && plat(a, x, y) && plat(b, x, y)
+        })
+    })
+}
 fn mesurer(a: &ImageRvba, b: &ImageRvba, zone: Zone, plan: &Plan) -> Mesure {
     let r = zone.cadre;
     let mut m = Mesure {
@@ -272,7 +289,10 @@ fn mesurer(a: &ImageRvba, b: &ImageRvba, zone: Zone, plan: &Plan) -> Mesure {
         etat: Etat::Conforme,
         motif: None,
     };
-    if zone.regle == Regle::Stricte && plan.echelles[0] != plan.echelles[1] {
+    // Deux densités ne donnent jamais les mêmes pixels, même sans changement :
+    // une règle qui exige l'identité n'a pas de verdict (ADR 0079).
+    let densites = plan.echelles[0] != plan.echelles[1];
+    if densites && matches!(zone.regle, Regle::Stricte | Regle::Mobile) {
         m.motif = Some(Motif::Echelle);
         m.etat = Etat::NonVerifie;
         m.observe = None;
@@ -287,7 +307,13 @@ fn mesurer(a: &ImageRvba, b: &ImageRvba, zone: Zone, plan: &Plan) -> Mesure {
     }
     match zone.regle {
         Regle::Stricte => m.etat = etat(m.canal.into(), 0),
-        Regle::Couleur => m.etat = etat(m.canal.into(), zone.tolerance),
+        Regle::Couleur => {
+            m.etat = etat(m.canal.into(), zone.tolerance);
+            if densites && m.etat == Etat::Ecart && !ecart_en_aplat(a, b, zone) {
+                m.motif = Some(Motif::Echelle);
+                m.etat = Etat::NonVerifie;
+            }
+        }
         Regle::Geometrie | Regle::Dynamique | Regle::Mobile => {
             m.observe = composants::retrouver(a, b, r, plan);
             if let Some(s) = m.observe {

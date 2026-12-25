@@ -27,6 +27,11 @@ fn motif(a: Alerte) -> &'static str {
     }
 }
 impl Atelier {
+    /// Vrai si sortir perdrait un travail : la question se pose.
+    fn retenir_la_sortie(&mut self) -> bool {
+        self.quitter = self.a_perdre();
+        self.quitter
+    }
     fn entete(&mut self, ui: &mut egui::Ui) -> bool {
         let t = &tr().extraction;
         let mut ouvert = true;
@@ -40,9 +45,19 @@ impl Atelier {
             }
             ui.separator();
             if ui.button(tr().commun.fermer).clicked() {
-                ouvert = false
+                ouvert = self.retenir_la_sortie()
             }
         });
+        if self.quitter {
+            let modele = self.modele != self.garde;
+            let dit = match (self.corrige, modele) {
+                (true, true) => format!("{} {}", t.corrections_perdues, t.modele_perdu),
+                (_, true) => t.modele_perdu.to_owned(),
+                _ => t.corrections_perdues.to_owned(),
+            };
+            let (oui, non) = (tr().synthese.abandon, tr().direct.rester);
+            ouvert &= !crate::composants::question(ui, &mut self.quitter, &dit, oui, non);
+        }
         ui.separator();
         ui.horizontal_wrapped(|ui| {
             let n = self.fiches.len();
@@ -241,9 +256,11 @@ impl Atelier {
             return;
         }
         let entree = if self.mode == Mode::Journaux && x == 3 {
-            egui::TextEdit::multiline(&mut self.valeur).desired_rows(3)
+            egui::TextEdit::multiline(&mut self.valeur)
+                .id_salt("valeur-de-la-case")
+                .desired_rows(3)
         } else {
-            egui::TextEdit::singleline(&mut self.valeur)
+            egui::TextEdit::singleline(&mut self.valeur).id_salt("valeur-de-la-case")
         };
         let rep = ui.add(entree.desired_width(f32::INFINITY));
         let appliquer = rep.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
@@ -531,6 +548,7 @@ impl Atelier {
         }
         self.generation = Some(c.generation());
         self.suivre(ui.ctx(), c);
+        let demande = self.quitter.then(|| self.modele.clone());
         if let Some((choix, Some(f))) =
             dialogues::suivre(&mut self.dialogue, ui.ctx(), Place::Fenetre)
             && let Err(e) = self.fichiers(choix, &f, ui.ctx())
@@ -546,7 +564,7 @@ impl Atelier {
         }
         let t = &tr().extraction;
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) && !ui.ctx().egui_wants_keyboard_input() {
-            if self.simulation.take().is_none() {
+            if self.simulation.take().is_none() && !self.retenir_la_sortie() {
                 return false;
             }
         }
@@ -614,6 +632,8 @@ impl Atelier {
         }
         ui.separator();
         self.pied(ui);
+        // La question portait sur un autre modèle : elle se repose.
+        self.quitter &= demande.is_none_or(|m| m == self.modele);
         true
     }
 }

@@ -167,7 +167,7 @@ fn executer(options: Options) -> Result<(Value, u8), Echec> {
         {
             return Err(Echec::Usage("--rapport attend un fichier PNG".into()));
         }
-        let pixels = comparaison::rapport(&a, &b, &regles, &bilan)?;
+        let pixels = comparaison::rapport(&a, &b, &regles, &bilan, false)?;
         let png = encoder_png(&pixels)?;
         // Création exclusive, y compris si un lien ou une autre commande
         // occupe le nom après l'analyse. Aucune option de remplacement.
@@ -175,7 +175,7 @@ fn executer(options: Options) -> Result<(Value, u8), Echec> {
             .write(true)
             .create_new(true)
             .open(&fichier)?;
-        if let Err(e) = f.write_all(&png).and_then(|_| f.sync_all()) {
+        if let Err(e) = f.write_all(&png).and_then(|_| crate::disque::forcer(&f)) {
             drop(f);
             let _ = fs::remove_file(&fichier);
             return Err(e.into());

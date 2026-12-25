@@ -1,13 +1,63 @@
 use super::*;
 use chrono::{DateTime, Local};
 use std::io;
-fn raison(p: Proximite) -> &'static str {
+pub(super) fn raison(p: Proximite) -> &'static str {
     let t = &tr().classement;
     match p {
         Proximite::Octets => t.octets,
         Proximite::Pixels => t.pixels,
         Proximite::Similaire => t.similaire,
         Proximite::Rafale => t.rafale,
+    }
+}
+/// Pourquoi une capture reste, et où lever ce qui la retient.
+pub(in crate::gestionnaire) fn motif(m: Motif) -> &'static str {
+    let t = &tr().classement;
+    match m {
+        Motif::Ouverte => t.motif_ouverte,
+        Motif::Utilisee => t.motif_utilisee,
+        Motif::LienRompu => t.motif_lien,
+        Motif::VersionGardee => t.motif_version,
+        Motif::Favorite => t.motif_favorite,
+        Motif::EnPile => t.motif_pile,
+        Motif::Voisin => t.motif_voisin,
+        Motif::Douteuse => t.motif_douteuse,
+        Motif::Illisible => t.motif_illisible,
+        Motif::Bibliotheque => t.motif_bibliotheque,
+    }
+}
+/// Les types d'annotation, sous le nom que leur donne le document.
+pub(super) const TYPES: [&str; 12] = [
+    "fleche",
+    "ligne",
+    "rectangle",
+    "ellipse",
+    "crayon",
+    "surligneur",
+    "texte",
+    "masque",
+    "etape",
+    "projecteur",
+    "loupe",
+    "tampon",
+];
+/// Le nom de l'outil qui pose ce type. Un type que cette version ne connaît pas garde le sien.
+pub(super) fn nom_du_type(nom: &str) -> &str {
+    let t = &tr().outils;
+    match nom {
+        "fleche" => t.fleche,
+        "ligne" => t.ligne,
+        "rectangle" => t.rectangle,
+        "ellipse" => t.ellipse,
+        "crayon" => t.crayon,
+        "surligneur" => t.surligneur,
+        "texte" => t.texte,
+        "masque" => t.masque,
+        "etape" => t.numero,
+        "projecteur" => t.projecteur,
+        "loupe" => t.loupe,
+        "tampon" => t.tampon,
+        autre => autre,
     }
 }
 fn instant(f: &Fiche) -> Option<i64> {
@@ -35,7 +85,7 @@ impl Gestionnaire {
                 .zip(instant(base))
                 .is_some_and(|(x, y)| x.abs_diff(y) <= 8)
                 && f.application() == base.application();
-            if distance <= 120 || rafale {
+            if distance <= requete::PROCHE || rafale {
                 proches.push((
                     distance,
                     f.visible.clone(),
@@ -45,7 +95,7 @@ impl Gestionnaire {
             }
         }
         proches.sort_by_key(|x| x.0);
-        proches.truncate(80);
+        proches.truncate(requete::VERIFIEES);
         let mut controle = vec![(
             base.visible.clone(),
             apercus::signature_protegee(&base.visible),
@@ -71,7 +121,7 @@ impl Gestionnaire {
                     let p = if exact {
                         let Some((pb, ib)) = lire(&v) else { continue };
                         comparer((&pa, &ia), (&pb, &ib))
-                    } else if rafale && d > 120 {
+                    } else if rafale && d > requete::PROCHE {
                         Proximite::Rafale
                     } else {
                         Proximite::Similaire
@@ -92,6 +142,7 @@ impl Gestionnaire {
                 None,
             ))
         }
+        self.requete(ui);
         let Some(inv) = &self.inventaire else { return };
         let ids: Vec<_> = self
             .choisies
@@ -214,7 +265,9 @@ impl Gestionnaire {
             ui.weak(format!(
                 "{} · {}",
                 v.id.get(..10).unwrap_or_default(),
-                v.types.join(", ")
+                (v.types.iter().map(|n| nom_du_type(n)))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ));
             if v.masques == f.releve.masques {
                 if ui.small_button(t.apercu).clicked() {
@@ -222,6 +275,14 @@ impl Gestionnaire {
                 }
             } else {
                 ui.weak(t.protection);
+            }
+            if let Ok(Some(image)) = catalogue::version_gardee(self.bibliotheque.racine(), &s, v)
+                && ui.small_button(t.liberer).clicked()
+            {
+                if let Err(e) = self.corbeille.jeter(&image) {
+                    self.signaler((tr().bibliotheque.corbeille_incomplete)(&e))
+                }
+                self.relire();
             }
         }
         ui.separator();
@@ -240,7 +301,15 @@ impl Gestionnaire {
             ui.weak(u.version.get(..10).unwrap_or_default());
             if !u.document.is_file() {
                 ui.strong(t.rompu);
+                // Seulement si rien n'est à cette place : un document qu'on ne peut pas lire
+                // utilise encore la capture.
+                if matches!(u.document.try_exists(), Ok(false)) {
+                    self.detacher(ui, &f.cle, u);
+                }
                 continue;
+            }
+            if self.classement.a_detacher.as_ref() == Some(u) {
+                self.classement.a_detacher = None;
             }
             if ui.button(t.ouvrir).clicked()
                 && let Err(e) = plateforme::montrer_dans_le_dossier(&u.document)
@@ -278,6 +347,26 @@ impl Gestionnaire {
                     ));
                     ui.close();
                 }
+            }
+        });
+    }
+    /// Retirer un lien rompu, en deux temps : le document peut n'être que déplacé.
+    fn detacher(&mut self, ui: &mut egui::Ui, cle: &str, usage: &Usage) {
+        let t = &tr().classement;
+        if self.classement.a_detacher.as_ref() != Some(usage) {
+            if ui.button(t.detacher).clicked() {
+                self.classement.a_detacher = Some(usage.clone())
+            }
+            return;
+        }
+        ui.label(t.detacher_aide);
+        ui.horizontal_wrapped(|ui| {
+            if ui.button(t.detacher_confirmer).clicked() {
+                self.classement.a_detacher = None;
+                self.modifier_registre(|r| r.suivi(cle).usages.retain(|u| u != usage));
+            }
+            if ui.button(t.annuler).clicked() {
+                self.classement.a_detacher = None;
             }
         });
     }
@@ -331,9 +420,12 @@ impl Gestionnaire {
                 .and_then(|f| catalogue::bilan(r, &inv.registre, &f))
                 .ok()
                 .map(|mut b| {
-                    b.bloque |= inv.registre_illisible
-                        || !inv.echecs.is_empty()
-                        || Some(v) == self.ouverte.as_ref();
+                    if inv.registre_illisible || !inv.echecs.is_empty() {
+                        b.motifs.push(Motif::Bibliotheque);
+                    }
+                    if Some(v) == self.ouverte.as_ref() && !b.motifs.contains(&Motif::Ouverte) {
+                        b.motifs.insert(0, Motif::Ouverte);
+                    }
                     b
                 });
             self.classement.bilans.push((v.clone(), bilan));
@@ -354,21 +446,21 @@ impl Gestionnaire {
             self.signaler(tr().classement.conflit);
             return;
         }
-        let mut interruption = false;
+        let mut arret = None;
         for (v, bilan) in std::mem::take(&mut self.classement.bilans) {
             let cle = catalogue::cle(r, &v).unwrap_or_default();
-            let Some(b) = bilan.filter(|b| !b.bloque && self.ouverte.as_ref() != Some(&v)) else {
+            let Some(b) = bilan.filter(|b| !b.bloque() && self.ouverte.as_ref() != Some(&v)) else {
                 self.classement.messages.push((cle, false));
                 continue;
             };
             let resultat = Fichiers::de(r, &v).and_then(|f| {
                 catalogue::modifier(r, |reg| {
                     let maintenant = catalogue::bilan(r, reg, &f)?;
-                    if maintenant != b || maintenant.bloque {
+                    if maintenant != b || maintenant.bloque() {
                         return Err(io::ErrorKind::AlreadyExists.into());
                     }
                     let _garde = catalogue::garder(r, &f)?;
-                    // Les quatre chemins sont toujours dans l'ordre de l'ADR 0014.
+                    // Les chemins sont toujours dans l'ordre de l'ADR 0014.
                     for p in &b.chemins {
                         if p.try_exists()? {
                             self.corbeille.jeter(p).map_err(io::Error::other)?
@@ -379,14 +471,19 @@ impl Gestionnaire {
                 })
             });
             self.classement.messages.push((cle, resultat.is_ok()));
-            if resultat.is_err() {
-                interruption = true;
+            if let Err(e) = resultat {
+                arret = Some(e);
                 break;
             }
         }
         self.preparee = None;
-        if interruption {
-            self.signaler(tr().classement.conflit)
+        match arret {
+            // Refusée par la corbeille du système : le dire, avec sa raison.
+            Some(e) if e.kind() == io::ErrorKind::Other => {
+                self.signaler((tr().bibliotheque.corbeille_interrompue)(&e.to_string()))
+            }
+            Some(_) => self.signaler(tr().classement.conflit),
+            None => {}
         }
         self.relire();
         self.mesurer_espace();
@@ -406,13 +503,11 @@ impl Gestionnaire {
         }
         for (nom, v) in &p.montants {
             ui.label(format!(
-                "{} · {} · {} {} · {} {}",
+                "{} · {} · {} · {}",
                 if nom.is_empty() { t.sans } else { nom },
                 v.octets,
-                v.fichiers,
-                t.fichiers,
-                v.partages,
-                t.partages
+                (t.fichiers)(v.fichiers),
+                (t.partages)(v.partages)
             ));
             if v.incomplet {
                 ui.weak(t.partiels);
@@ -431,8 +526,9 @@ impl Gestionnaire {
             ui.strong(catalogue::cle(self.bibliotheque.racine(), v).unwrap_or_default());
             if let Some(b) = b {
                 ui.label(format!(
-                    "{} · {} {}",
-                    b.volume.octets, b.volume.fichiers, t.fichiers
+                    "{} · {}",
+                    b.volume.octets,
+                    (t.fichiers)(b.volume.fichiers)
                 ));
                 for p in b.chemins.iter().filter(|p| p.is_file()) {
                     ui.weak(
@@ -442,10 +538,17 @@ impl Gestionnaire {
                             .to_string(),
                     );
                 }
-                if b.bloque {
-                    ui.label(t.verrou);
-                } else {
+                for m in &b.motifs {
+                    ui.label(motif(*m));
+                }
+                if !b.bloque() && crate::epingle::atelier::epinglee(&self.ctx, v) {
+                    ui.label(t.epinglee);
+                }
+                if !b.bloque() {
                     autorise += 1;
+                    if b.reprise {
+                        ui.label(t.reprise);
+                    }
                 }
             } else {
                 ui.label(t.refus);

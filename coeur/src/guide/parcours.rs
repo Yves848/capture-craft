@@ -87,6 +87,22 @@ impl Parcours {
         }
         r
     }
+    /// L'image de l'étape `id` a été redessinée sans changer de contenu : ce qui la montre
+    /// garde son lien.
+    pub fn suivre_le_rendu(&mut self, id: &str, avant: &str, apres: &str) {
+        let choix = self.choix.iter_mut().filter_map(|c| c.image.as_mut());
+        let traductions = self.traductions.values_mut();
+        for r in self
+            .image
+            .iter_mut()
+            .chain(choix)
+            .chain(traductions.filter_map(|t| t.illustration.as_mut()))
+        {
+            if r.etape == id && r.rendu == avant {
+                r.rendu = apres.into();
+            }
+        }
+    }
     pub fn references(&self) -> impl Iterator<Item = &Reference> {
         self.image
             .iter()
@@ -292,6 +308,29 @@ mod tests {
             vers: vers.map(str::to_owned),
             image: None,
         }
+    }
+    /// Un numéro que la 1.0.2 ne relevait pas fermait tout le guide, le jour où on l'a relevé. Il
+    /// s'ouvre, la traduction est à revoir, et rien de sensible ne s'écrit de nouveau.
+    #[test]
+    fn un_guide_s_ouvre_meme_si_un_texte_se_releve_depuis() {
+        use super::super::langues::Traduction;
+        let mut g = notice();
+        let t = Traduction {
+            consigne: "Appelez le 02/123.45.67".into(),
+            ..Default::default()
+        };
+        g.etapes[0].parcours.traductions.insert("fr".into(), t);
+        let mut lu = Guide::lire(&serde_json::to_string(&g).unwrap()).unwrap();
+        let info = lu.etapes[0].clone();
+        let t = lu.etapes[0].parcours.traductions.get_mut("fr").unwrap();
+        assert!(t.sensible() && !t.valide("fr", &info));
+        assert!(lu.ecrire().is_err());
+        t_corrigee(&mut lu);
+        assert!(lu.ecrire().is_ok());
+    }
+    fn t_corrigee(g: &mut Guide) {
+        let t = g.etapes[0].parcours.traductions.get_mut("fr").unwrap();
+        t.consigne = "Appelez l’accueil".into();
     }
     #[test]
     fn un_parcours_avec_reprise_se_relie_apres_deplacement_et_refuse_les_impasses() {

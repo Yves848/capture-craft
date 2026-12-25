@@ -88,6 +88,7 @@ impl Atelier {
             if ui
                 .add(
                     egui::TextEdit::singleline(&mut nom)
+                        .id_salt("nom-du-montage")
                         .char_limit(80)
                         .desired_width(172.)
                         .hint_text(t.nommer),
@@ -308,6 +309,7 @@ impl Atelier {
         if ui
             .add(
                 egui::TextEdit::singleline(&mut legende)
+                    .id_salt("legende-de-l-image")
                     .char_limit(100)
                     .desired_width(ui.available_width())
                     .hint_text(t.legende),

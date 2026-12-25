@@ -23,7 +23,7 @@ fn lire(args: &[String]) -> Option<Options<'_>> {
         "examiner" => (3, "details ocr"),
         "actualiser" => (
             3,
-            "choix rattacher nom style ancien nouveau confirmer details",
+            "choix rattacher nom style ancien nouveau texte confirmer details",
         ),
         "historique" => (1, "details"),
         "annuler" => (2, "confirmer details"),
@@ -86,7 +86,20 @@ fn ocr(im: &Image, lang: &str) -> Bilan<Vec<ccraft_coeur::LigneLue>> {
         1.,
     ))
 }
-fn traiter(o: Options<'_>) -> Bilan<Value> {
+/// Un refus, et les usages qu'il vise quand le lot en compte plusieurs.
+struct Echec {
+    refus: Refus,
+    usages: Vec<usize>,
+}
+impl From<Refus> for Echec {
+    fn from(refus: Refus) -> Self {
+        Self {
+            refus,
+            usages: vec![],
+        }
+    }
+}
+fn traiter(o: Options<'_>) -> Result<Value, Echec> {
     let prive = std::env::var_os("CAPTURE_CRAFT_CONFIGURATION")
         .filter(|p| !p.is_empty())
         .map(|p| PathBuf::from(p).with_file_name("diffusion"))
@@ -115,14 +128,14 @@ fn traiter(o: Options<'_>) -> Bilan<Value> {
             "simple" => Style::Simple,
             "compact" => Style::Compact,
             "cadre" => Style::Cadre,
-            _ => return Err(Refus::Choix),
+            _ => return Err(Refus::Choix.into()),
         },
         cible: match v("cible") {
             None => Cible::Markdown,
             Some("gitlab") => Cible::GitLab,
             Some("github") => Cible::GitHub,
             Some("jira") => Cible::Jira,
-            _ => return Err(Refus::Choix),
+            _ => return Err(Refus::Choix.into()),
         },
     };
     let source = Image::ouvrir(base)?;
@@ -152,7 +165,7 @@ fn traiter(o: Options<'_>) -> Bilan<Value> {
         let mut inv = disque::chercher(Path::new(f[2]), &source.pixels, &apres.pixels, &prive)?;
         if o.commande == "examiner" {
             let mots = v("ocr")
-                .map(|l| Ok((ocr(&source, l)?, ocr(&apres, l)?)))
+                .map(|l| Ok::<_, Refus>((ocr(&source, l)?, ocr(&apres, l)?)))
                 .transpose()?;
             let usages = inv
                 .usages
@@ -183,7 +196,29 @@ fn traiter(o: Options<'_>) -> Bilan<Value> {
         let choix = numeros(v("choix").ok_or(Refus::Choix)?, inv.usages.len())?;
         let attaches = numeros(v("rattacher").unwrap_or(""), inv.usages.len())?;
         if !attaches.is_subset(&choix) {
-            return Err(Refus::Choix);
+            return Err(Refus::Choix.into());
+        }
+        // Une image sans texte alternatif : --texte le donne. Sans lui, dire laquelle.
+        let muets: Vec<usize> = choix
+            .iter()
+            .copied()
+            .filter(|i| inv.usages[i - 1].alt.trim().is_empty())
+            .collect();
+        match v("texte") {
+            Some(_) if muets.is_empty() => return Err(Refus::Choix.into()),
+            Some(t) => {
+                texte(t)?;
+                for i in &muets {
+                    inv.usages[i - 1].alt = t.to_owned();
+                }
+            }
+            None if !muets.is_empty() => {
+                return Err(Echec {
+                    refus: Refus::Texte,
+                    usages: muets,
+                });
+            }
+            None => {}
         }
         let mut change = false;
         for i in choix {
@@ -196,7 +231,7 @@ fn traiter(o: Options<'_>) -> Bilan<Value> {
                 for champ in [&u.alt, &u.legende] {
                     let n = champ.matches(a).count();
                     if champ.len() - n * a.len() + n * b.len() > 4096 {
-                        return Err(Refus::Limite);
+                        return Err(Refus::Limite.into());
                     }
                     change |= n != 0;
                 }
@@ -205,7 +240,7 @@ fn traiter(o: Options<'_>) -> Bilan<Value> {
             }
         }
         if !change && v("ancien").is_some() {
-            return Err(Refus::Texte);
+            return Err(Refus::Texte.into());
         }
         let plan = disque::preparer(
             &inv,
@@ -243,10 +278,13 @@ fn traiter(o: Options<'_>) -> Bilan<Value> {
 pub(super) fn lancer(args: &[String]) -> ExitCode {
     let (code, r) = match lire(args).map(traiter) {
         Some(Ok(r)) => (0, r),
-        Some(Err(e)) => (
-            if e == Refus::Accord { 3 } else { 1 },
-            json!({"ecrit":false,"refus":format!("{e:?}")}),
-        ),
+        Some(Err(Echec { refus, usages })) => {
+            let mut r = json!({"ecrit":false,"refus":format!("{refus:?}")});
+            if !usages.is_empty() {
+                r["usages"] = json!(usages);
+            }
+            (if refus == Refus::Accord { 3 } else { 1 }, r)
+        }
         None => (2, json!({"ecrit":false,"refus":"syntaxe"})),
     };
     println!("{r}");

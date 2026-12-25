@@ -3,7 +3,7 @@
 Les versions d’essai de **Démo courte** correspondent au commit `7ee2d86`.
 Dans la **Bibliothèque**, ouvrir **Saisir l’instant** puis **Essayer la démo
 courte**. Le scénario intégré ne nécessite aucune permission de capture.
-Voir la [prise en main](../essai/A-ESSAYER.md) et le [manuel](demo-courte.md).
+Voir la [prise en main](../essai/NOTES-PAR-VERSION.md) et le [manuel](demo-courte.md).
 
 ## Parcours à essayer
 

@@ -517,11 +517,14 @@ impl Travail {
                             let candidats = p.dico.candidats(&z.donnee);
                             ui.menu_button(t.lier, |ui| {
                                 for (k, e) in p.dico.entites().iter().enumerate() {
-                                    if !z.manuelle
-                                        && e.nature != z.donnee.nature
-                                        && !(z.donnee.nature == Nature::Nom
-                                            && e.nature == Nature::Courriel)
-                                    {
+                                    // Un identifiant peut être celui d'une personne.
+                                    let personne =
+                                        matches!(e.nature, Nature::Nom | Nature::Courriel)
+                                            && matches!(
+                                                z.donnee.nature,
+                                                Nature::Nom | Nature::Identifiant
+                                            );
+                                    if !z.manuelle && e.nature != z.donnee.nature && !personne {
                                         continue;
                                     }
                                     if e.nature == Nature::Secret {
@@ -578,6 +581,7 @@ impl Travail {
                 modifie |= ui
                     .add(
                         egui::TextEdit::singleline(&mut p.roles[j])
+                            .id_salt(("role", j))
                             .hint_text(t.personnalise)
                             .char_limit(48),
                     )
@@ -600,6 +604,7 @@ fn champ(ui: &mut egui::Ui, nom: &str, champ: &mut Champ, p: &Politique, finalis
         && ui
             .add(
                 egui::TextEdit::singleline(&mut champ.brut)
+                    .id_salt(("exemple", nom))
                     .desired_width(f32::INFINITY)
                     .char_limit(2048),
             )

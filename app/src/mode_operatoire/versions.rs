@@ -3,14 +3,21 @@
 use super::*;
 use crate::{
     bibliotheque::{Inventaire, TexteLu},
+    catalogue::{Fichiers, rattacher},
     configuration::Partage,
     fichiers,
 };
 use ccraft_coeur::{
-    Document, SortieDeLImage, decoder_png, empreinte_sha256, encoder_png,
-    guide::{self, Capture, Etat, Guide, Motif},
+    Document, SortieDeLImage,
+    classement::Usage,
+    decoder_png, empreinte_sha256, encoder_png,
+    guide::{
+        self, Capture, Etat, Guide, Motif,
+        langues::{Ecran, ImageLue},
+    },
 };
 use chrono::Local;
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub(super) fn identifiant() -> String {
@@ -27,6 +34,8 @@ pub(super) fn identifiant() -> String {
 pub(super) struct Suivi {
     pub info: guide::Etape,
     pub incident: Option<Motif>,
+    /// L'image porte le numéro de l'étape : il suit son rang.
+    pub numerotee: bool,
 }
 
 impl Etape {
@@ -39,6 +48,7 @@ impl Etape {
             legende: String::new(),
             suivi: None,
             variante: None,
+            ecrans: Default::default(),
         }
     }
 
@@ -53,15 +63,37 @@ impl Etape {
     }
 
     pub(super) fn etat(&self) -> Etat {
-        self.suivi
+        let etat = self
+            .suivi
             .as_ref()
-            .map_or(Etat::NonVerifiee, |s| s.info.analyser(s.incident).0)
+            .map_or(Etat::NonVerifiee, |s| s.info.analyser(s.incident).0);
+        match etat {
+            Etat::Validee | Etat::Inchangee if self.a_redessiner().is_some() => Etat::ARevoir,
+            etat => etat,
+        }
     }
 }
 
 pub(super) struct Version {
     pub dossier: PathBuf,
     pub guide: Guide,
+    /// Les liens que la bibliothèque a refusés, la version étant écrite.
+    pub liens: Vec<(PathBuf, Fichiers, Usage)>,
+}
+impl Version {
+    /// Le registre s'écrivait peut-être au même instant : quelques essais brefs, jamais sur le
+    /// fil de l'interface.
+    pub(super) fn relier(mut self) -> Self {
+        for _ in 0..10 {
+            self.liens
+                .retain(|(r, f, usage)| rattacher(r, f, usage.clone()).is_err());
+            if self.liens.is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        self
+    }
 }
 
 #[derive(Default)]
@@ -73,6 +105,8 @@ pub(super) struct Atelier {
     pub procedure: Option<super::procedure::Session>,
     pub version: Option<Version>,
     pub serie: super::actualiser::Serie,
+    /// Ce qui perdrait la prise de la série, demandé et pas encore confirmé.
+    pub abandon: Option<super::retenue::Abandon>,
     pub fusion: Option<guide::fusion::Fusion>,
     pub comparer_texte: bool,
     pub dialogue_texte: Option<crate::dialogues::Dialogue<()>>,
@@ -85,6 +119,10 @@ pub(super) struct Atelier {
     pub fermer_examen: bool,
     pub montrer: Option<String>,
     pub apercu: bool,
+    /// La hauteur des boutons du bas, à la passe d'avant.
+    pub pied: f32,
+    /// Les images du guide en entier, pour les relire.
+    pub entieres: Option<Apercus>,
     pub langue: Option<String>,
     pub remplacement: Option<PathBuf>,
     pub prive: bool,
@@ -99,6 +137,24 @@ fn racine(configuration: &Partage) -> Result<PathBuf, String> {
 fn lire(dossier: &Path) -> Result<Guide, String> {
     let texte = fs::read_to_string(dossier.join(guide::MANIFESTE)).map_err(|e| e.to_string())?;
     Guide::lire(&texte).map_err(|_| tr().mode_operatoire.guide_invalide.to_string())
+}
+
+/// La version d'où vient le README que l'auteur a retouché : la dernière validée de la
+/// lignée, seule une version validée s'exporte. Un brouillon gardé depuis a déjà les
+/// nouvelles consignes et le nouvel ordre ; pris pour base, il rendrait les anciennes à
+/// l'auteur comme si elles étaient ses retouches, et sous d'autres étapes.
+pub(super) fn exportee(v: &Version) -> Option<Guide> {
+    let racine = v.dossier.parent()?;
+    let mut g = v.guide.clone();
+    let mut vues = std::collections::BTreeSet::new();
+    while !g.valide() {
+        let parent = g.parent.clone().filter(|p| vues.insert(p.clone()))?;
+        g = lire(&racine.join(format!("revision-{parent}"))).ok()?;
+        if g.id != v.guide.id {
+            return None;
+        }
+    }
+    Some(g)
 }
 
 pub(super) fn catalogue(configuration: &Partage) -> Result<Vec<(PathBuf, String)>, String> {
@@ -241,6 +297,46 @@ pub(super) fn representation(
     }
 }
 
+/// Les fichiers d'une image propre à une langue. Choisie dans la bibliothèque, elle reste en
+/// mémoire jusqu'à la prochaine révision, qui la range avec les siennes : une capture retouchée
+/// entre-temps ne change pas ce que l'auteur a validé.
+#[derive(Clone, Debug)]
+pub(super) struct Propre {
+    pub fiche: Fiche,
+    images: Option<std::sync::Arc<Images>>,
+}
+impl Propre {
+    pub fn choisir(f: &Fiche, c: &Partage) -> Result<(Self, Ecran), String> {
+        let images = Images::lire(f, None, c)?;
+        let capture = Capture::nouvelle(images.doc.as_ref(), &images.originale, &images.rendu);
+        let propre = Self {
+            fiche: f.clone(),
+            images: Some(std::sync::Arc::new(images)),
+        };
+        let ecran = Ecran {
+            nom: f.nom.clone(),
+            capture,
+            masque_verifie: None,
+        };
+        Ok((propre, ecran))
+    }
+    fn rangee(dir: &Path, e: &Ecran) -> Self {
+        let origine = Some(e.capture.origine.clone());
+        Self {
+            fiche: representation(dir, &e.nom, e.capture.document.is_some(), origine),
+            images: None,
+        }
+    }
+    fn lire(&self, e: &Ecran, c: &Partage) -> Result<std::sync::Arc<Images>, String> {
+        match &self.images {
+            Some(i) if e.capture.verifier(i.doc.as_ref(), &i.originale, &i.rendu) => Ok(i.clone()),
+            Some(_) => Err(tr().mode_operatoire.guide_invalide.into()),
+            None => Images::lire(&self.fiche, Some(&e.capture), c).map(std::sync::Arc::new),
+        }
+    }
+}
+
+#[derive(Debug)]
 struct Images {
     doc: Option<Document>,
     originale: Vec<u8>,
@@ -248,7 +344,12 @@ struct Images {
 }
 
 impl Images {
-    fn lire(f: &Fiche, suivi: Option<&Suivi>, configuration: &Partage) -> Result<Self, String> {
+    /// `attendue` : ce que la révision en a gardé. Sans elle, l'image se rend de nouveau.
+    fn lire(
+        f: &Fiche,
+        attendue: Option<&Capture>,
+        configuration: &Partage,
+    ) -> Result<Self, String> {
         let t = &tr().mode_operatoire;
         let (doc, originale) = if f.avec_document {
             let ouvert = fichiers::ouvrir(&f.document)?;
@@ -257,16 +358,16 @@ impl Images {
                 std::sync::Arc::unwrap_or_clone(ouvert.png),
             )
         } else {
-            let p = if suivi.is_some() {
+            let p = if attendue.is_some() {
                 &f.originale
             } else {
                 &f.visible
             };
             (None, fs::read(p).map_err(|e| e.to_string())?)
         };
-        let rendu = if let Some(s) = suivi {
+        let rendu = if let Some(capture) = attendue {
             let png = fs::read(&f.visible).map_err(|e| e.to_string())?;
-            if !s.info.capture.verifier(doc.as_ref(), &originale, &png) {
+            if !capture.verifier(doc.as_ref(), &originale, &png) {
                 return Err(t.guide_invalide.into());
             }
             png
@@ -301,6 +402,20 @@ impl Images {
             disque::ecrire(&dir.join("rendu.png"), &self.rendu)
         };
         faire().map_err(|e| e.to_string())
+    }
+    fn redessiner(&mut self, avant: u32, apres: u32, c: &Partage) -> Result<(), String> {
+        let Some(doc) = &mut self.doc else {
+            return Ok(());
+        };
+        numeros::redessiner(doc, avant, apres);
+        let origine = ccraft_coeur::OrigineChargee::charger(&doc.origine, &self.originale)
+            .map_err(|e| e.to_string())?;
+        let image = c
+            .tampon(SortieDeLImage::Enregistrement)
+            .aplatir(&origine, doc)
+            .map_err(|e| e.to_string())?;
+        self.rendu = encoder_png(&image).map_err(|e| e.to_string())?;
+        Ok(())
     }
     fn verifier_sortie(&self, c: &Partage) -> Result<(), String> {
         let image = decoder_png(&self.rendu).map_err(|e| e.to_string())?.image;
@@ -346,11 +461,12 @@ pub(super) fn sauver(
             .map_err(|e| e.to_string())?;
     }
     let mut operation = || {
+        let mut redessinees = Vec::new();
         for etape in etapes {
             if !guide::identifiant_valide(&etape.id) {
                 return Err(t.guide_invalide.to_string());
             }
-            let images = if let Some(p) = &etape.variante {
+            let mut images = if let Some(p) = &etape.variante {
                 if p.prive || valider {
                     return Err(t.prive.into());
                 }
@@ -364,7 +480,8 @@ pub(super) fn sauver(
                     rendu: encoder_png(&image).map_err(|e| e.to_string())?,
                 }
             } else {
-                Images::lire(&etape.fiche, etape.suivi.as_ref(), c)?
+                let gardee = etape.suivi.as_ref().map(|s| &s.info.capture);
+                Images::lire(&etape.fiche, gardee, c)?
             };
             let mut info = if let Some(s) = &etape.suivi {
                 let mut info = s.info.clone();
@@ -394,15 +511,31 @@ pub(super) fn sauver(
                     conflit: false,
                     parcours: etape.parcours.clone(),
                     ajout: None,
-                    zone: etape
-                        .variante
-                        .as_ref()
-                        .and_then(|p| p.zone.as_ref())
-                        .and_then(|z| serde_json::to_value(z).ok()),
+                    zone: match (&etape.variante, &images.doc) {
+                        (Some(p), _) => p.zone.clone(),
+                        (None, Some(d)) => crate::selection::DerniereZone::connue(&d.origine),
+                        (None, None) => None,
+                    }
+                    .and_then(|z| serde_json::to_value(z).ok()),
                 }
             };
+            info.nom = etape.nom.clone();
             info.legende = etape.legende.clone();
             info.parcours = etape.parcours.clone();
+            if let Some((avant, apres)) = etape.a_redessiner() {
+                if valider {
+                    return Err(t.revision_requise.into());
+                }
+                images.redessiner(avant, apres, c)?;
+                let ancien = std::mem::replace(
+                    &mut info.capture,
+                    Capture::nouvelle(images.doc.as_ref(), &images.originale, &images.rendu),
+                );
+                if info.etat != Etat::NonVerifiee {
+                    info.rouvrir();
+                }
+                redessinees.push((info.id.clone(), ancien.rendu, info.capture.rendu.clone()));
+            }
             if valider {
                 if info.analyser(None).1.is_some() || !source_intacte(&info) {
                     return Err(t.revision_requise.into());
@@ -410,7 +543,25 @@ pub(super) fn sauver(
                 images.verifier_sortie(c)?;
             }
             images.ecrire(&temporaire.join(&info.id))?;
+            for (code, traduction) in &info.parcours.traductions {
+                let Some(ecran) = &traduction.ecran else {
+                    continue;
+                };
+                let propre = etape.ecrans.get(code).ok_or(t.guide_invalide)?;
+                let images = propre.lire(ecran, c)?;
+                if valider {
+                    images.verifier_sortie(c)?;
+                }
+                images.ecrire(&temporaire.join(ImageLue::propre(&info, code, ecran).dossier))?;
+            }
             guide.etapes.push(info);
+        }
+        // La même image, à son numéro près : le résultat qui la montre la retrouve. Son
+        // étape a changé, elle se relit donc aussi.
+        for (id, avant, apres) in &redessinees {
+            for e in &mut guide.etapes {
+                e.parcours.suivre_le_rendu(id, avant, apres);
+            }
         }
         if valider && (!guide.approuver() || !super::markdown::intact(&guide)) {
             return Err(t.revision_requise.into());
@@ -427,9 +578,16 @@ pub(super) fn sauver(
         let _ = fs::remove_dir_all(&temporaire);
         return Err(e);
     }
+    let mut liens = vec![];
     for (n, e) in guide.etapes.iter().enumerate() {
         if let Some((r, f)) = bibliotheque::localiser(&e.source) {
-            let usage = ccraft_coeur::classement::Usage {
+            // La révision est écrite, avec sa copie de l'image. Une capture abîmée depuis n'a
+            // plus de version à relier : l'échec annoncé ferait croire le brouillon perdu.
+            let lisible = f.stamp().and_then(|s| f.lecture(&s));
+            if !lisible.is_ok_and(|r| !r.erreur) {
+                continue;
+            }
+            let usage = Usage {
                 document: dossier.join(guide::MANIFESTE),
                 lieu: (n + 1).to_string(),
                 genre: ccraft_coeur::classement::Lien::Guide,
@@ -440,16 +598,23 @@ pub(super) fn sauver(
                     .unwrap_or_else(|| e.capture.origine.clone()),
                 approuve: None,
             };
-            crate::catalogue::rattacher(&r, &f, usage).map_err(|e| e.to_string())?;
+            if rattacher(&r, &f, usage.clone()).is_err() {
+                liens.push((r, f, usage));
+            }
         }
     }
-    Ok(Version { guide, dossier })
+    Ok(Version {
+        guide,
+        dossier,
+        liens,
+    })
 }
 
 impl Dialogue {
     pub(super) fn ouvrir_version(&mut self, v: Version, inventaire: &Inventaire) {
         self.atelier.langue = None;
         self.titre = v.guide.titre.clone();
+        let validee = v.guide.valide();
         self.etapes = v
             .guide
             .etapes
@@ -457,22 +622,39 @@ impl Dialogue {
             .cloned()
             .map(|mut info| {
                 let f = fiche(&v.dossier.join(&info.id), &info);
-                let incident = if f.signature.is_none()
-                    || !f.originale.is_file()
-                    || (f.avec_document && !f.document.is_file())
-                {
+                let absente = |f: &Fiche| {
+                    f.signature.is_none()
+                        || !f.originale.is_file()
+                        || (f.avec_document && !f.document.is_file())
+                };
+                let mut ecrans = BTreeMap::new();
+                for (code, t) in &info.parcours.traductions {
+                    if let Some(e) = &t.ecran {
+                        let dir = v.dossier.join(ImageLue::propre(&info, code, e).dossier);
+                        ecrans.insert(code.clone(), Propre::rangee(&dir, e));
+                    }
+                }
+                let incident = if absente(&f) || ecrans.values().any(|e| absente(&e.fiche)) {
                     Some(Motif::InstantaneInvalide)
                 } else {
                     retrouver(&mut info, inventaire)
                 };
+                if validee && incident.is_none() {
+                    info.reprendre();
+                }
                 Etape {
                     id: info.id.clone(),
                     parcours: info.parcours.clone(),
                     nom: info.nom.clone(),
                     legende: info.legende.clone(),
+                    suivi: Some(Suivi {
+                        numerotee: numeros::numerotee(&info, &f.document),
+                        info,
+                        incident,
+                    }),
                     fiche: f,
-                    suivi: Some(Suivi { info, incident }),
                     variante: None,
+                    ecrans,
                 }
             })
             .collect();
@@ -481,7 +663,13 @@ impl Dialogue {
             version: Some(v),
             ..Default::default()
         };
+        // Un brouillon d'avant la renumérotation peut porter des numéros croisés. Une
+        // version validée reste telle qu'on l'a validée.
+        if !validee {
+            self.renumeroter();
+        }
         self.echec = None;
+        self.noter_ce_qui_est_garde();
     }
 
     pub(super) fn ouvrir_dossier(
@@ -494,7 +682,15 @@ impl Dialogue {
             return Err(tr().mode_operatoire.prive.into());
         }
         let guide = lire(&dossier)?;
-        self.ouvrir_version(Version { dossier, guide }, inventaire);
+        let liens = vec![];
+        self.ouvrir_version(
+            Version {
+                dossier,
+                guide,
+                liens,
+            },
+            inventaire,
+        );
         Ok(())
     }
 
@@ -517,12 +713,16 @@ impl Dialogue {
         let travail = std::thread::Builder::new()
             .name("revision-guide".into())
             .spawn(move || {
-                let _ = tx.send(sauver(&c, id, parent, titre, &etapes, fusion, valider));
+                let ecrite = sauver(&c, id, parent, titre, &etapes, fusion, valider);
+                let _ = tx.send(ecrite.map(Version::relier));
                 ctx.request_repaint_of(hote);
             });
         match travail {
             Ok(_) => self.atelier.enregistrement = Some(rx),
-            Err(e) => self.echec = Some(e.to_string()),
+            Err(e) => {
+                self.rester();
+                self.echec = Some(e.to_string())
+            }
         }
     }
 
@@ -542,12 +742,24 @@ impl Dialogue {
         match resultat {
             Ok(v) if !self.atelier.prive => {
                 let serie = std::mem::take(&mut self.atelier.serie);
+                let fermait = self.ferme_la_fenetre();
+                let refuses = v.liens.len();
                 self.ouvrir_version(v, inventaire);
                 self.atelier.serie = serie;
                 self.atelier.message = Some(tr().mode_operatoire.enregistre.into());
+                if refuses > 0 {
+                    // La version est écrite ; la fenêtre reste, pour le dire.
+                    self.echec = Some((tr().mode_operatoire.liens_refuses)(refuses));
+                } else if fermait {
+                    self.reprendre_la_fermeture();
+                }
             }
-            Ok(_) => self.echec = Some(tr().mode_operatoire.prive.into()),
+            Ok(_) => {
+                self.rester();
+                self.echec = Some(tr().mode_operatoire.prive.into())
+            }
             Err(e) => {
+                self.rester();
                 self.atelier.serie = Default::default();
                 self.echec = Some(e)
             }
@@ -582,9 +794,13 @@ impl Dialogue {
     }
 }
 
-pub(super) fn images_validees(etapes: &[Etape], c: &Partage) -> Result<Vec<Vec<u8>>, String> {
+/// Les rendus du guide, contrôlés, par le dossier où la révision les range.
+pub(super) fn images_validees(
+    etapes: &[Etape],
+    c: &Partage,
+) -> Result<BTreeMap<String, Vec<u8>>, String> {
     let generation = c.generation();
-    let mut png = Vec::new();
+    let mut png = BTreeMap::new();
     for e in etapes {
         let s = e
             .suivi
@@ -596,9 +812,18 @@ pub(super) fn images_validees(etapes: &[Etape], c: &Partage) -> Result<Vec<Vec<u
         {
             return Err(tr().mode_operatoire.revision_requise.into());
         }
-        let images = Images::lire(&e.fiche, Some(s), c)?;
+        let images = Images::lire(&e.fiche, Some(&s.info.capture), c)?;
         images.verifier_sortie(c)?;
-        png.push(images.rendu);
+        png.insert(s.info.id.clone(), images.rendu);
+        for (code, t) in &e.parcours.traductions {
+            if let Some(ecran) = &t.ecran {
+                let propre = (e.ecrans.get(code)).ok_or(tr().mode_operatoire.guide_invalide)?;
+                let images = propre.lire(ecran, c)?;
+                images.verifier_sortie(c)?;
+                let lue = ImageLue::propre(&s.info, code, ecran);
+                png.insert(lue.dossier, images.rendu.clone());
+            }
+        }
     }
     if c.generation() != generation || c.profils().confidentiel() {
         return Err(tr().partage.revoir.into());

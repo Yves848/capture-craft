@@ -724,9 +724,18 @@ impl Vignette {
         elements
     }
 
+    /// Ce qui s'épingle d'elle, et l'écran où elle est : une capture rangée. Rien d'une
+    /// capture faite pour le presse-papiers n'est sur le disque, et une lecture n'a pas
+    /// d'image.
+    pub fn a_epingler(&self) -> Option<(Entree, Ecran)> {
+        let entree = self.capture()?.entree()?;
+        Some((entree.clone(), self.ecran.clone()))
+    }
+
     /// Ce qu'*Enregistrer sous…* écrit (issue #60) : le nom de l'image visible, ses octets —
     /// l'image aplatie, filigrane de l'enregistrement compris, relue s'il a changé —, et ce
-    /// filigrane. `None` pour une zone lue : elle n'a pas d'image.
+    /// filigrane. Le profil la contrôle d'abord. `None` pour une zone lue : elle n'a pas
+    /// d'image.
     fn a_enregistrer(
         &mut self,
         ctx: &egui::Context,
@@ -737,6 +746,9 @@ impl Vignette {
             return Some(Err(e));
         }
         let sortie = &self.capture()?.sortie;
+        if let Err(e) = sortie.verifier(configuration) {
+            return Some(Err(e));
+        }
         let nom = sortie
             .fichier
             .file_name()
@@ -912,8 +924,8 @@ pub struct Suite {
     pub copier: Option<Carte>,
     /// Ce qu'il faut ouvrir dans l'éditeur.
     pub annoter: Option<AAnnoter>,
-    /// Les captures à épingler, et l'écran de leur carte, où l'épingle se pose.
-    pub epingler: Vec<(Entree, Ecran)>,
+    /// Les cartes à épingler. Elles restent dans la pile jusqu'à [`Pile::epinglee`].
+    pub epingler: Vec<Carte>,
     /// La carte dont l'image est à enregistrer sous un nom choisi (issue #60).
     pub enregistrer: Option<Carte>,
     /// La carte dont la capture faite pour le presse-papiers est à ranger (issue #73).
@@ -998,8 +1010,14 @@ impl Pile {
         !fermees.is_empty()
     }
 
-    /// Retire ces cartes sans les garder : une carte épinglée ne s'est pas fermée, l'épingle
-    /// l'a remplacée.
+    /// L'épingle a remplacé cette carte, qui se retire sans se garder pour être rouverte.
+    /// Seulement une fois l'épingle posée : refusée, elle ne doit pas emporter la capture.
+    pub fn epinglee(&mut self, carte: &Carte) -> bool {
+        let numero = verrou(carte).numero;
+        self.retirer(&[numero])
+    }
+
+    /// Retire ces cartes sans les garder pour être rouvertes.
     fn retirer(&mut self, numeros: &[u64]) -> bool {
         let avant = self.cartes.len();
         self.cartes
@@ -1086,8 +1104,7 @@ impl Pile {
 
     /// Lit ce que les cartes ont demandé depuis la dernière passe, et ferme celles qui doivent
     /// l'être : celle qu'on ferme, celle dont un glisser a déposé la capture si `reglage` le
-    /// demande — elle seule —, la plus récente sur Échap, toutes sur *Tout fermer*. Une carte
-    /// épinglée se retire sans se garder pour être rouverte : l'épingle la remplace. La carte
+    /// demande — elle seule —, la plus récente sur Échap, toutes sur *Tout fermer*. La carte
     /// d'une capture faite pour le presse-papiers se retire une fois son délai écoulé, ou
     /// quand l'éditeur la prend (issue #73).
     pub fn suivre(&mut self, reglage: ReglageDeLaVignette) -> Suite {
@@ -1127,13 +1144,8 @@ impl Pile {
             if demandes.ranger && vignette.la_volante().is_some() {
                 suite.ranger = Some(Arc::clone(carte));
             }
-            if demandes.epingler
-                && let Some(entree) = vignette.capture().and_then(Capture::entree)
-            {
-                a_retirer.push(vignette.numero);
-                suite
-                    .epingler
-                    .push((entree.clone(), vignette.ecran.clone()));
+            if demandes.epingler && vignette.a_epingler().is_some() {
+                suite.epingler.push(Arc::clone(carte));
             }
             tout |= demandes.tout_fermer;
             copier |= demandes.copier;
@@ -1281,6 +1293,8 @@ pub struct EnregistrerSous {
     carte: Carte,
     png: Vec<u8>,
     tampon: Tampon,
+    /// Les réglages sous lesquels le profil a laissé sortir cette image.
+    generation: u64,
 }
 
 /// *Enregistrer sous…* (issue #60) : le dialogue qui demande où écrire l'image de la carte —
@@ -1295,11 +1309,15 @@ pub fn enregistrer_sous(
     if vignette.dialogue_ouvert {
         return None;
     }
+    let generation = configuration.generation();
     match vignette.a_enregistrer(ctx, configuration)? {
         Err(e) => {
             vignette.message = Some(Message::signaler((tr().vignette.impossible_d_enregistrer)(
                 &e,
             )));
+            // Comme après une copie refusée, la carte reste : elle porte peut-être la seule
+            // image de cette capture.
+            vignette.minuterie = None;
             ctx.request_repaint_of(vignette.identifiant());
             None
         }
@@ -1314,6 +1332,7 @@ pub fn enregistrer_sous(
                 carte: Arc::clone(carte),
                 png,
                 tampon,
+                generation,
             };
             Some(Dialogue::nouveau(demande, suite))
         }
@@ -1322,17 +1341,35 @@ pub fn enregistrer_sous(
 
 impl Pile {
     /// Écrit l'image d'une carte en `choisi` — `None` : on y a renoncé —, et le dit sur la
-    /// carte. Rend l'échec que la carte, fermée depuis, ne peut plus dire.
+    /// carte. Le profil la contrôle de nouveau s'il a pu changer. Rend l'échec que la carte,
+    /// fermée depuis, ne peut plus dire.
     pub fn enregistrer_en(
         &self,
         ctx: &egui::Context,
+        configuration: &configuration::Partage,
         suite: EnregistrerSous,
         choisi: Option<PathBuf>,
     ) -> Option<String> {
-        let message = choisi.map(|chemin| ecrire_l_image(&chemin, &suite.png, &suite.tampon));
         let mut vignette = verrou(&suite.carte);
+        let message = choisi.map(|chemin| {
+            // Les réglages ont changé pendant qu'on choisissait : l'image se refait et se
+            // contrôle sous ceux d'à présent, l'accord d'avant ne vaut plus.
+            if configuration.generation() != suite.generation
+                && let Some(a_present) = vignette.a_enregistrer(ctx, configuration)
+            {
+                return match a_present {
+                    Ok((_, png, tampon)) => ecrire_l_image(&chemin, &png, &tampon),
+                    Err(e) => Message::signaler((tr().vignette.impossible_d_enregistrer)(&e)),
+                };
+            }
+            ecrire_l_image(&chemin, &suite.png, &suite.tampon)
+        });
         vignette.dialogue_ouvert = false;
-        vignette.minuterie = vignette.minuterie.map(|_| Instant::now());
+        // Un échec garde la carte ; sinon, son délai repart.
+        vignette.minuterie = vignette
+            .minuterie
+            .filter(|_| !message.as_ref().is_some_and(|m| m.erreur))
+            .map(|_| Instant::now());
         let message = message?;
         if message.erreur && !self.cartes.iter().any(|c| Arc::ptr_eq(c, &suite.carte)) {
             return Some(message.texte);
@@ -1766,15 +1803,19 @@ mod tests {
             .clone();
         verrou(&carte(&pile, 2)).demandes.epingler = true;
         let suite = pile.suivre(reste);
-        assert!(suite.changee);
         assert_eq!(
             suite
                 .epingler
                 .iter()
-                .map(|(e, ecran)| (e.clone(), ecran.rang))
+                .map(|c| verrou(c).a_epingler().map(|(e, ecran)| (e, ecran.rang)))
                 .collect::<Vec<_>>(),
-            vec![(entree, 0)]
+            vec![Some((entree, 0))]
         );
+        // Tant que l'épingle n'est pas posée, la carte garde la capture : un refus du profil
+        // s'y lit.
+        assert!(!suite.changee);
+        assert_eq!(numeros(&pile), vec![0, 2]);
+        assert!(pile.epinglee(&suite.epingler[0]));
         assert_eq!(numeros(&pile), vec![0], "épinglée, sa carte se ferme");
         pile.poser(
             Vignette::new(
@@ -2413,7 +2454,10 @@ mod tests {
 
         essai::repondre(None);
         let (suite, choisi) = suivre(&mut dialogue, &ctx, Place::Seul).unwrap();
-        assert!(pile.enregistrer_en(&ctx, suite, choisi).is_none());
+        assert!(
+            pile.enregistrer_en(&ctx, &configuration, suite, choisi)
+                .is_none()
+        );
         assert!(!pile.suivre(reglage).changee, "son délai repart");
         vieillir(&carte, 60);
         assert!(pile.suivre(reglage).changee);
@@ -2435,9 +2479,84 @@ mod tests {
             pile.vider();
             essai::repondre(Some(&racine.join(ou)));
             let (suite, choisi) = suivre(&mut dialogue, &ctx, Place::Seul).unwrap();
-            let echec = pile.enregistrer_en(&ctx, suite, choisi);
+            let echec = pile.enregistrer_en(&ctx, &configuration, suite, choisi);
             assert_eq!(echec.is_none(), reussit, "{echec:?}");
             assert_eq!(racine.join(ou).exists(), reussit);
+        }
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Les deux profils sous lesquels une carte ne laisse rien sortir sans l'éditeur : l'un
+    /// bloque une lecture impossible — sous essai, elle l'est toujours —, l'autre est
+    /// Confidentiel.
+    fn profils_a_controle() -> [ccraft_coeur::Configuration; 2] {
+        let mut bloquant = ccraft_coeur::Configuration::default();
+        bloquant.profils.liste[bloquant.profils.actif]
+            .partage
+            .lecture = true;
+        let mut confidentiel = ccraft_coeur::Configuration::default();
+        confidentiel.profils.actif = ccraft_coeur::CONFIDENTIEL;
+        [bloquant, confidentiel]
+    }
+
+    /// *Enregistrer sous…* attend le même contrôle que la copie et le glisser (ADR 0069) :
+    /// aucun dialogue ne s'ouvre, la carte dit pourquoi, et reste le temps qu'on la lise.
+    #[test]
+    fn enregistrer_sous_attend_le_controle_du_profil() {
+        let ctx = egui::Context::default();
+        let racine = dossier("sous-controle");
+        for reglages in profils_a_controle() {
+            let configuration = sans_filigrane(&racine);
+            let (_pile, carte) = pile_volante(&ctx);
+            configuration.appliquer(reglages).unwrap();
+            assert!(enregistrer_sous(&carte, &ctx, &configuration).is_none());
+            let vignette = verrou(&carte);
+            assert!(!vignette.dialogue_ouvert);
+            let dit = vignette.message.as_ref().unwrap();
+            assert!(dit.erreur && dit.texte.contains(tr().partage.verification_requise));
+            assert!(
+                vignette.minuterie.is_none(),
+                "elle ne part pas avec l'image"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Le profil peut changer pendant qu'on choisit où écrire : la réponse se contrôle à son
+    /// tour. Rien ne s'écrit, et le refus se dit — sur la carte, ou à l'accueil si elle est
+    /// fermée. Un changement qui ne bloque rien laisse écrire.
+    #[test]
+    fn la_reponse_du_dialogue_se_controle_quand_le_profil_a_change() {
+        let ctx = egui::Context::default();
+        let racine = dossier("reponse-controlee");
+        std::fs::create_dir_all(&racine).unwrap();
+        let mut permis = ccraft_coeur::Configuration::default();
+        permis.profils.actif = 0;
+        let [bloquant, confidentiel] = profils_a_controle();
+        for (reglages, ecrit) in [(bloquant, false), (confidentiel, false), (permis, true)] {
+            for fermee in [false, true] {
+                let configuration = sans_filigrane(&racine);
+                let (mut pile, carte) = pile_volante(&ctx);
+                let mut dialogue = enregistrer_sous(&carte, &ctx, &configuration);
+                assert!(suivre(&mut dialogue, &ctx, Place::Seul).is_none());
+                if fermee {
+                    pile.vider();
+                }
+                configuration.appliquer(reglages.clone()).unwrap();
+                let fichier = racine.join("ici.png");
+                essai::repondre(Some(&fichier));
+                let (suite, choisi) = suivre(&mut dialogue, &ctx, Place::Seul).unwrap();
+                let echec = pile.enregistrer_en(&ctx, &configuration, suite, choisi);
+                assert_eq!(fichier.exists(), ecrit, "carte fermée : {fermee}");
+                assert_eq!(echec.is_some(), fermee && !ecrit, "{echec:?}");
+                let vignette = verrou(&carte);
+                assert!(!vignette.dialogue_ouvert);
+                if !fermee {
+                    assert_eq!(vignette.message.as_ref().unwrap().erreur, !ecrit);
+                    assert_eq!(vignette.minuterie.is_none(), !ecrit);
+                }
+                let _ = std::fs::remove_file(&fichier);
+            }
         }
         let _ = std::fs::remove_dir_all(&racine);
     }
@@ -2704,7 +2823,8 @@ mod tests {
 
         // Épinglée, elle ne se garde pas.
         verrou(&pile.cartes[0]).demandes.epingler = true;
-        assert!(pile.suivre(reste).changee);
+        let suite = pile.suivre(reste);
+        assert!(pile.epinglee(&suite.epingler[0]));
         assert_eq!(rouvrir(&mut pile), None);
         assert_eq!(pile.derniere_fermee(), None);
     }

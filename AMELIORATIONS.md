@@ -61,10 +61,34 @@ Le lanceur d'ArtCraft ne télécharge que des *releases* GitHub, et n'y lit que 
 la forme `<app>-<version>-<os>-<arch>[-portable].<ext>` : un DMG sous macOS, `windows-x64`
 et non `windows-x86_64`, `SHA256SUMS.txt`. Il écarte tout autre fichier sans un mot : aucun
 paquet de la 0.2.0 n'y serait lu ([analyse](docs/analyse/artcraft.md#ce-quil-lit-au-fichier-près)).
-GitLab reste la source. **En attente d'Yves** : le dépôt GitHub, et le jeton du pipeline,
-qu'il dépose lui-même au coffre.
+GitLab reste la source. Les paquets à son format sont prêts : `scripts/lanceur/` les refait de ceux
+de GitLab, dont les noms ne changent pas, et ses essais les lisent comme lui
+([ADR 0081](docs/adr/0081-le-lanceur-d-artcraft-recoit-ses-paquets-refaits-de-gitlab.md)). Le DMG a
+été construit sur le Mac avec la 1.0.2, sans être signé. **En attente d'Yves** : le dépôt GitHub, et
+le jeton du pipeline, qu'il dépose lui-même au coffre. Suivront le miroir et la publication.
 
 ## En cours
+
+**Les essais, système par système.** Une entrée en attente d'essai en sort quand Yves l'a vue sur le
+PC *et* sur le Mac : la capture, le presse-papiers, le clavier et les fenêtres y passent par un code
+différent. Un résultat se note ici, à sa date. « Geste N » renvoie à l'essai court,
+`essai/A-ESSAYER.md` ; les autres se suivent dans `essai/NOTES-PAR-VERSION.md` (issue #57).
+
+Le 2026-12-25, Yves rend les dix gestes bons sur le Mac avec la 1.0.2 installée, puis les gestes 1 à 3
+et les nouveautés avec la version à essayer de !160 (issue #303). Deux captures de fenêtre annotées
+le confirment dans la bibliothèque. Aucun modèle de visuel n'y était rangé : ce geste reste à voir.
+
+| Entrée | Couverte par | PC | Mac |
+|---|---|---|---|
+| A-15 La chaîne | gestes 1, 2 et 4 | à voir | 1.0.2, vu |
+| A-30 La densité, A-31 Copier, A-35 Le cadre | geste 2 | à voir | 1.0.2 et !160, vu |
+| A-34 La fenêtre avec son ombre | geste 3 | à voir | 1.0.2 et !160, vu |
+| A-32, A-33 et A-44 La vignette | geste 4 | à voir | 1.0.2, vu |
+| A-13, A-14 L'éditeur, A-16 Les accents | geste 5 | à voir | 1.0.2, vu |
+| A-19 La bibliothèque | geste 6 | à voir | 1.0.2, vu |
+| A-40 Le texte reconnu | geste 7, sans les codes QR | à voir | 1.0.2, vu |
+| A-38 Les préréglages | geste 9 | à voir | 1.0.2, vu |
+| A-21, A-27, A-29, A-36, A-37, A-39, A-41 à A-43, A-46 à A-53 | notes par version | à voir | à voir |
 
 ### A-53 — La capture pour le presse-papiers seulement
 
@@ -129,7 +153,7 @@ de thème se tape dans les réglages comme celui d'un préréglage, appliqué à
 « NOTICE » refusé laisse « NOTIC » dans le fichier tant qu'on ne l'a pas corrigé ; plusieurs
 styles par outil, à la Snagit, n'y sont pas (ADR 0046).
 
-**En attente d'Yves** : l'essai sur le PC, le z4 ou le xps (`essai/A-ESSAYER.md`).
+**En attente d'Yves** : l'essai sur le PC et sur le Mac.
 
 ### A-51 — Le masquage assisté
 
@@ -177,7 +201,7 @@ l'outil, ses originaux avec lui ; un projet par préréglage ; le tiroir filtré
 vignette encore ouverte dont la capture change de projet désigne l'ancienne place et ne la
 suit pas ; ce qu'elle fait alors de *Annoter* n'a pas été essayé.
 
-**En attente d'Yves** : l'essai sur le PC (`essai/A-ESSAYER.md`).
+**En attente d'Yves** : l'essai sur le PC et sur le Mac.
 
 ### A-46 — Le zoom et le défilement de l'éditeur
 
@@ -204,7 +228,7 @@ tactile, la main ; sur le Mac, `⌘=` et `⌘-`. Le clic du menu n'a pas d'essai
 par xdotool arrive deux fois — winit lit aussi le défilement que le serveur en déduit — :
 l'écran virtuel zoome de ×1,49 par cran, l'éditeur de ×1,22.
 
-**En attente d'Yves** : l'essai sur le PC (`essai/A-ESSAYER.md`).
+**En attente d'Yves** : l'essai sur le PC et sur le Mac.
 
 ### A-48 — Exporter un mode opératoire
 
@@ -231,7 +255,7 @@ clic, le dossier montré dans l'Explorateur ; sous macOS, que les tests ; le ren
 (A-23) ; le dialogue fermé, ses légendes ne vivent plus que dans `README.md` ; le tiroir de
 l'éditeur ne choisit qu'une capture ; l'ordre se change par boutons, pas en glissant.
 
-**En attente d'Yves** : l'essai sur le PC, le z4 ou le xps (`essai/A-ESSAYER.md`).
+**En attente d'Yves** : l'essai sur le PC et sur le Mac.
 
 ### A-47 — Chercher dans le texte des captures
 
@@ -252,7 +276,7 @@ l'arriéré, la machine pendant qu'il se lit. **Reste** : les codes QR ne se che
 recherche ne montre pas l'extrait trouvé ; une version d'avant qui jette une capture laisse son
 texte, que la suivante montre parmi les orphelines.
 
-**En attente d'Yves** : l'essai sur le PC (`essai/A-ESSAYER.md`).
+**En attente d'Yves** : l'essai sur le PC et sur le Mac.
 
 ### A-50 — La sélection : écran entier, dernière zone, zone ajustable
 
@@ -279,7 +303,7 @@ zone et la fenêtre. **À la sortie de la version** : le site, qui décrit la ve
 `site/langues/fr.json` et `en.json` disent encore que `F` prend une fenêtre (lignes 127, 144
 et 315).
 
-**En attente d'Yves** : l'essai sur le PC (`essai/A-ESSAYER.md`).
+**En attente d'Yves** : l'essai sur le PC et sur le Mac.
 
 ### A-44 — La vignette : enregistrer sous, rouvrir, clic droit
 
@@ -302,7 +326,7 @@ chaque garde vue rouge.
 fenêtre parente — A-23 le concerne aussi ; la liste des cartes fermées ne survit pas à un
 redémarrage de l'application.
 
-**En attente d'Yves** : l'essai sur le PC (`essai/A-ESSAYER.md`).
+**En attente d'Yves** : l'essai sur le PC et sur le Mac.
 
 ### A-43 — Le menu de l'icône : préréglages, quatre captures, dernières captures
 
@@ -323,7 +347,7 @@ notification est sur l'écran principal ; une capture rangée par `ccraft` penda
 l'application dort n'entre au menu qu'au prochain passage. **À la sortie de la version** : le
 site, qui décrit la version publiée — le menu de l'icône, ses captures et ses préréglages.
 
-**En attente d'Yves** : l'essai sur le PC (`essai/A-ESSAYER.md`).
+**En attente d'Yves** : l'essai sur le PC et sur le Mac.
 
 ### A-39 — La notice : projecteur, loupe, bulle, fond dégradé
 
@@ -720,6 +744,8 @@ runner GitLab du Mac, aux seuls tags de version — il n'occupe pas le Mac à ch
 Le runner pourrait aussi construire les versions d'essai ; ce n'est pas décidé.
 
 
+## Fait
+
 ### A-11 — Finir les annotations du cœur
 
 **Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #5
@@ -735,10 +761,9 @@ déclare sa version dans `Annotation::version_requise` —
 [ADR 0037](docs/adr/0037-le-projecteur-la-loupe-la-bulle-et-le-fond-degrade-la-versio.md).
 **Le rognage aussi** (issue #83, A-57) : la version 10 du format, une zone gardée posée après
 les masques — [ADR 0059](docs/adr/0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md).
-Reste la découpe de bande, qui retire le milieu de l'image : sa place est à trancher avant le
-code, et le rognage la suggère — en dernier, sur l'image déjà annotée et masquée.
-
-## Fait
+La découpe de bande, qui retire le milieu de l'image, n'est pas devenue une annotation :
+l'atelier [Raccourcir](docs/raccourcir.md) (issues #192 à #203) la remplace, sur l'image déjà
+annotée et masquée, et laisse la capture entière.
 
 ### A-64 — Sous Linux, l'icône attend la barre du bureau
 
@@ -937,7 +962,7 @@ l'alerte d'enregistrement.
 **Type :** Correctif · **Priorité :** Moyenne · **Provenance :** issue #24
 
 Captures, documents, réglages, tampons, exports et modes opératoires sont forcés jusqu'au
-disque avant de prendre leur nom (`app/src/disque.rs`) : une coupure de courant ne laisse plus
+disque avant de prendre leur nom (`commun/disque.rs`) : une coupure de courant ne laisse plus
 un fichier vide sous le bon nom. Un volume qui ne sait pas le faire, réseau le plus souvent,
 n'empêche pas d'enregistrer. Sous Windows, un renommage refusé parce qu'un antivirus,
 l'indexeur ou OneDrive tient le fichier se retente pendant moins d'une seconde ; la mise à

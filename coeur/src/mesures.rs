@@ -70,20 +70,24 @@ impl Cote {
             }
         })
     }
-    pub fn texte(&self) -> String {
+    /// La mesure et son unité, sans le libellé. Un tiret quand rien ne se mesure.
+    pub fn mesure(&self) -> String {
         let Some(v) = self.valeur() else {
             return "—".into();
         };
         let u = if self.echelle.is_some() { "u" } else { "px" };
-        let mesure = match self.axe {
+        match self.axe {
             Axe::Zone => format!(
                 "{v:.2} × {:.2} {u}",
                 self.a[1].abs_diff(self.b[1]) as f64 / self.echelle.unwrap_or(1.)
             ),
             Axe::Angle => format!("{v:.2}°"),
             _ => format!("{v:.2} {u}"),
-        };
-        if self.libelle.is_empty() {
+        }
+    }
+    pub fn texte(&self) -> String {
+        let mesure = self.mesure();
+        if self.libelle.is_empty() || self.valeur().is_none() {
             mesure
         } else {
             format!("{} · {mesure}", self.libelle)

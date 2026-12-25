@@ -10,15 +10,18 @@
 //! Le même moteur lit, en tâche de fond, le texte de chaque capture de la bibliothèque, que
 //! la recherche y trouve ([`fond`] ; issue #63, ADR 0048).
 //!
-//! Les moteurs de macOS et de Windows ne se contrôlent ici qu'en types ; celui de macOS a
-//! son essai, qui tourne sur le Mac. Chacun rend la raison de ce qui échoue — une langue que
+//! Les moteurs de macOS et de Windows ne se contrôlent ici qu'en types ; leurs essais ([`essais`])
+//! tournent sur le Mac et sur un PC. Chacun rend la raison de ce qui échoue — une langue que
 //! le système ne lit pas, surtout (spécification, § 5.5) —, jamais un texte vide.
 
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+mod essais;
 pub mod fond;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
+mod plaques;
 #[cfg(target_os = "windows")]
 mod windows;
 
@@ -28,6 +31,7 @@ use ccraft_coeur::{ImageRvba, LigneLue, TexteReconnu, cadre_du_texte, lire_les_c
 
 use crate::capture::geometrie::rogner;
 use crate::langue::tr;
+pub use plaques::lire_avec_les_boutons;
 
 /// Ce qu'une zone a donné à lire.
 #[derive(Clone, Debug, PartialEq)]
@@ -97,7 +101,7 @@ pub fn lire_les_mots(image: &ImageRvba, langue: Option<&str>) -> Result<Vec<Lign
         let mut index = ccraft_coeur::defilement::Index::default();
         let zones = ccraft_coeur::defilement::plages(image.largeur(), image.hauteur());
         if zones.is_empty() {
-            return Err(tr().defilement.budget.into());
+            return Err(tr().defilement.trop_de_zones.into());
         }
         for z in zones {
             let lignes = lire_les_mots(&rogner(image, z)?, langue)?;

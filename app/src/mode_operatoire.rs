@@ -21,9 +21,14 @@ mod illustrations;
 mod langues;
 mod lecture;
 mod markdown;
+mod numeros;
 mod parcours;
+mod placement;
 mod procedure;
+mod restants;
+mod retenue;
 mod revision;
+mod verification;
 mod versions;
 use crate::{bibliotheque::Inventaire, configuration::Partage};
 use ccraft_coeur::guide::Etat;
@@ -51,6 +56,8 @@ pub struct Etape {
     parcours: ccraft_coeur::guide::parcours::Parcours,
     suivi: Option<versions::Suivi>,
     variante: Option<crate::actualisation::Prise>,
+    /// Les images propres à une langue, par code.
+    ecrans: std::collections::BTreeMap<String, versions::Propre>,
     pub fiche: Fiche,
     /// `Safari · 19 nov. · 14:02` : de quoi la reconnaître sans l'ouvrir.
     pub nom: String,
@@ -76,17 +83,33 @@ pub struct Dialogue {
     atelier: versions::Atelier,
     travail: Option<Receiver<Result<PathBuf, String>>>,
     echec: Option<String>,
+    retenue: retenue::Retenue,
+}
+
+/// Une liste qui défile dans `hauteur` ; sans hauteur à elle, elle suit la fenêtre qui la porte.
+fn defiler(ui: &mut egui::Ui, hauteur: Option<f32>, contenu: impl FnOnce(&mut egui::Ui)) {
+    let Some(hauteur) = hauteur else {
+        return contenu(ui);
+    };
+    egui::ScrollArea::vertical()
+        .id_salt("etapes")
+        .max_height(hauteur)
+        .auto_shrink([false, true])
+        .show(ui, contenu);
 }
 
 impl Dialogue {
     pub fn new(etapes: Vec<Etape>) -> Dialogue {
-        Dialogue {
+        let mut dialogue = Dialogue {
             titre: String::new(),
             etapes,
             atelier: Default::default(),
             travail: None,
             echec: None,
-        }
+            retenue: Default::default(),
+        };
+        dialogue.noter_ce_qui_est_garde();
+        dialogue
     }
 
     /// Un export tourne : on ne ferme pas, on ne relance pas.
@@ -94,21 +117,34 @@ impl Dialogue {
         self.travail.is_some() || self.atelier.enregistrement.is_some()
     }
 
+    /// Rien ne se change : une écriture tourne, ou la question attend sa réponse.
+    fn fige(&self) -> bool {
+        self.en_cours() || self.fermeture_en_question()
+    }
+
     pub fn monter(&mut self, rang: usize) {
         if rang > 0 && rang < self.etapes.len() {
             self.etapes.swap(rang - 1, rang);
+            self.renumeroter();
         }
     }
 
     pub fn descendre(&mut self, rang: usize) {
         if rang + 1 < self.etapes.len() {
             self.etapes.swap(rang, rang + 1);
+            self.renumeroter();
         }
+    }
+
+    fn inserer(&mut self, rang: usize, etape: Etape) {
+        self.etapes.insert(rang, etape);
+        self.renumeroter();
     }
 
     pub fn retirer(&mut self, rang: usize) {
         if rang < self.etapes.len() {
             self.etapes.remove(rang);
+            self.renumeroter();
         }
     }
 
@@ -161,11 +197,10 @@ impl Dialogue {
                         let lecture = guide
                             .lecture(langue.as_deref())
                             .ok_or(tr().lecture_guide.manque_traduction)?;
-                        let ordre: Vec<_> = lecture
-                            .images
-                            .iter()
-                            .map(|&i| images[i].as_slice())
-                            .collect();
+                        let ordre = (lecture.images.iter())
+                            .map(|i| images.get(&i.dossier).map(Vec::as_slice))
+                            .collect::<Option<Vec<_>>>()
+                            .ok_or(tr().mode_operatoire.guide_invalide)?;
                         let nom = match langue.as_deref() {
                             Some(code @ ("fr" | "en" | "de")) => format!("guide-{code}"),
                             _ => titre,
@@ -198,37 +233,36 @@ impl Dialogue {
         };
         self.travail = None;
         if let Err(e) = &resultat {
+            self.rester();
             self.echec = Some((tr().mode_operatoire.echec)(e));
         }
         Some(resultat)
     }
 
-    /// Dessine le dialogue. Rend l'issue choisie, une fois.
-    pub fn afficher(
+    /// Les fenêtres qui s'ouvrent par-dessus le dialogue. Vrai quand l'une d'elles est là.
+    fn suivre_ce_qui_couvre(
         &mut self,
         ctx: &egui::Context,
-        apercus: &mut Apercus,
         inventaire: &Inventaire,
         configuration: &Partage,
-    ) -> Option<Issue> {
-        self.suivre_version(inventaire, configuration);
+    ) -> bool {
         if self.suivre_illustrations(ctx, configuration) {
-            return None;
+            return true;
         }
         if self.suivre_lecture(ctx, configuration) {
-            return None;
+            return true;
         }
-        if self.suivre_parcours(ctx, configuration) {
-            return None;
+        if self.suivre_parcours(ctx, inventaire, configuration) {
+            return true;
         }
         if self.suivre_correction(ctx, configuration) {
-            return None;
+            return true;
         }
         if self.suivre_procedure(ctx, inventaire, configuration) {
-            return None;
+            return true;
         }
         if self.suivre_actualisation(ctx, configuration) {
-            return None;
+            return true;
         }
         if let Some(v) = &mut self.atelier.examen {
             egui::Modal::new(Id::unique("examen-du-guide")).show(ctx, |ui| {
@@ -241,12 +275,33 @@ impl Dialogue {
                 self.atelier.examen = None;
                 self.atelier.fermer_examen = false;
             }
+            return true;
+        }
+        false
+    }
+
+    /// Dessine le dialogue. Rend l'issue choisie, une fois.
+    pub fn afficher(
+        &mut self,
+        ctx: &egui::Context,
+        apercus: &mut Apercus,
+        inventaire: &Inventaire,
+        configuration: &Partage,
+    ) -> Option<Issue> {
+        self.suivre_version(inventaire, configuration);
+        if !self.fermeture_en_question()
+            && self.suivre_ce_qui_couvre(ctx, inventaire, configuration)
+        {
             return None;
         }
         let j = apparence::jetons();
         let m = apparence::mesures();
         let t = &tr().mode_operatoire;
         let largeur = (ctx.content_rect().width() - 72.).clamp(340., 840.);
+        // Le titre et les boutons du bas ne sortent jamais de l'écran : ce qui est entre les deux
+        // défile quand il n'y tient pas. Les boutons prennent la hauteur mesurée à la passe
+        // d'avant, qu'un échec allonge.
+        let hauteur = (ctx.content_rect().height() - 64. - self.atelier.pied).max(160.);
         let mut issue = None;
         let cadre = egui::Frame::new()
             .fill(j.fenetre)
@@ -255,119 +310,128 @@ impl Dialogue {
             .shadow(apparence::ombre_de_fenetre(m))
             .inner_margin(egui::Margin::same(20));
         // Ni Échap ni un clic à côté ne le ferment : les légendes tapées se perdraient.
-        egui::Modal::new(Id::unique("dialogue-du-mode-operatoire"))
+        let fenetre = egui::Modal::new(Id::unique("dialogue-du-mode-operatoire"))
             .frame(cadre)
             .backdrop_color(Color32::from_black_alpha(composants::VOILE_D_UN_DIALOGUE))
             .show(ctx, |ui| {
                 ui.set_width(largeur);
-                let en_cours = self.en_cours();
-                ui.label(
-                    RichText::new(
-                        if self.atelier.version.is_some() || self.etapes.is_empty() {
-                            t.guides
-                        } else {
-                            t.titre_du_dialogue
-                        },
-                    )
-                    .font(apparence::gras(m.titre))
-                    .color(j.texte),
-                );
-                ui.add_space(6.0);
-                if self.atelier.version.is_none() && !self.etapes.is_empty() {
-                    ui.add(
-                        egui::Label::new(RichText::new(t.explication).color(j.texte_second)).wrap(),
-                    );
-                }
-                ui.add_enabled_ui(!en_cours, |ui| {
-                    self.commandes_guide(ui, configuration, inventaire);
-                    if !self.etapes.is_empty()
-                        && !configuration.profils().confidentiel()
-                        && ui.button(tr().relecture.titre).clicked()
-                    {
-                        issue = Some(Issue::Relire);
-                    }
-                    if !self.etapes.is_empty()
-                        && !configuration.profils().confidentiel()
-                        && ui.button(tr().exemple.titre).clicked()
-                    {
-                        issue = Some(Issue::Exemple);
-                    }
-                });
-                let en_cours = self.en_cours();
-                ui.add_space(14.0);
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new(t.titre).color(j.texte));
-                    ui.add_enabled(
-                        !en_cours,
-                        egui::TextEdit::singleline(&mut self.titre)
-                            .hint_text(t.titre_par_defaut)
-                            .desired_width(f32::INFINITY),
-                    );
-                });
-                ui.add_space(12.0);
-                ui.label(
-                    RichText::new((t.nombre_d_etapes)(self.etapes.len()))
-                        .size(m.petit)
-                        .color(j.texte_second),
-                );
-                ui.add_space(4.0);
                 let mut geste: Option<(usize, i8)> = None;
-                if self.atelier.comparer_texte {
-                    ui.add_enabled_ui(!en_cours, |ui| self.arbitrer(ui));
-                } else if self.atelier.apercu {
-                    self.previsualiser(ui, apercus);
-                } else {
-                    egui::ScrollArea::vertical()
-                        .max_height(
-                            (ctx.content_rect().height()
-                                - if self.atelier.version.is_some() {
-                                    484.
+                egui::ScrollArea::vertical()
+                    .id_salt("guide-et-ses-etapes")
+                    .auto_shrink([false, true])
+                    .max_height(hauteur)
+                    .show(ui, |ui| {
+                        let haut = ui.cursor().top();
+                        let en_cours = self.fige();
+                        ui.label(
+                            RichText::new(
+                                if self.atelier.version.is_some() || self.etapes.is_empty() {
+                                    t.guides
                                 } else {
-                                    382.
-                                })
-                            .clamp(98., 480.),
-                        )
-                        .auto_shrink([false, true])
-                        .show(ui, |ui| {
-                            let total = self.etapes.len();
-                            for (rang, etape) in self.etapes.iter_mut().enumerate() {
-                                if self.atelier.filtre
-                                    && matches!(etape.etat(), Etat::Validee | Etat::Inchangee)
-                                {
-                                    continue;
-                                }
-                                if rang > 0 {
-                                    ui.separator();
-                                }
-                                let reponse = ui.push_id(&etape.id.clone(), |ui| {
-                                    if let Some(g) =
-                                        ligne(ui, apercus, rang, total, etape, en_cours)
-                                    {
-                                        geste = Some((rang, g));
-                                    }
-                                    if self.atelier.version.is_some() {
-                                        ui.add_enabled_ui(!en_cours, |ui| {
-                                            if let Some(g) = revision::relire(ui, etape, inventaire)
-                                            {
-                                                geste = Some((rang, g));
-                                            }
-                                        });
-                                    }
-                                });
-                                if self.atelier.montrer.as_deref() == Some(&etape.id) {
-                                    reponse.response.scroll_to_me(Some(egui::Align::Center));
-                                    self.atelier.montrer = None;
-                                }
+                                    t.titre_du_dialogue
+                                },
+                            )
+                            .font(apparence::gras(m.titre))
+                            .color(j.texte),
+                        );
+                        ui.add_space(6.0);
+                        if self.atelier.version.is_none() && !self.etapes.is_empty() {
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(t.explication).color(j.texte_second),
+                                )
+                                .wrap(),
+                            );
+                        }
+                        ui.add_enabled_ui(!en_cours, |ui| {
+                            self.commandes_guide(ui, configuration, inventaire);
+                            if !self.etapes.is_empty()
+                                && !configuration.profils().confidentiel()
+                                && ui.button(tr().relecture.titre).clicked()
+                            {
+                                issue = Some(Issue::Relire);
+                            }
+                            if !self.etapes.is_empty()
+                                && !configuration.profils().confidentiel()
+                                && ui.button(tr().exemple.titre).clicked()
+                            {
+                                issue = Some(Issue::Exemple);
                             }
                         });
-                }
+                        let en_cours = self.fige();
+                        ui.add_space(14.0);
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new(t.titre).color(j.texte));
+                            ui.add_enabled(
+                                !en_cours,
+                                egui::TextEdit::singleline(&mut self.titre)
+                                    .id_salt("titre-du-guide")
+                                    .hint_text(t.titre_par_defaut)
+                                    .desired_width(f32::INFINITY),
+                            );
+                        });
+                        ui.add_space(12.0);
+                        ui.label(
+                            RichText::new((t.nombre_d_etapes)(self.etapes.len()))
+                                .size(m.petit)
+                                .color(j.texte_second),
+                        );
+                        ui.add_space(4.0);
+                        // La liste défile dans ce que l'en-tête lui laisse. Quand c'est trop peu pour
+                        // lire une étape, c'est l'ensemble qui défile.
+                        let reste =
+                            Some(hauteur - (ui.cursor().top() - haut)).filter(|r| *r >= 320.);
+                        if self.atelier.comparer_texte {
+                            ui.add_enabled_ui(!en_cours, |ui| self.arbitrer(ui));
+                        } else if self.atelier.apercu {
+                            self.previsualiser(ui, reste);
+                        } else {
+                            defiler(ui, reste.map(|r| r.min(480.)), |ui| {
+                                let total = self.etapes.len();
+                                for (rang, etape) in self.etapes.iter_mut().enumerate() {
+                                    if self.atelier.filtre
+                                        && matches!(etape.etat(), Etat::Validee | Etat::Inchangee)
+                                    {
+                                        continue;
+                                    }
+                                    if rang > 0 {
+                                        ui.separator();
+                                    }
+                                    let reponse = ui.push_id(etape.id.clone(), |ui| {
+                                        if let Some(g) =
+                                            ligne(ui, apercus, rang, total, etape, en_cours)
+                                        {
+                                            geste = Some((rang, g));
+                                        }
+                                        if self.atelier.version.is_some() {
+                                            ui.add_enabled_ui(!en_cours, |ui| {
+                                                if let Some(g) =
+                                                    revision::relire(ui, etape, inventaire)
+                                                {
+                                                    geste = Some((rang, g));
+                                                }
+                                            });
+                                        }
+                                    });
+                                    if self.atelier.montrer.as_deref() == Some(&etape.id) {
+                                        reponse.response.scroll_to_me(Some(egui::Align::Center));
+                                        self.atelier.montrer = None;
+                                    }
+                                }
+                            });
+                        }
+                    });
+                let en_cours = self.fige();
+                let pied = ui.cursor().top();
                 match geste {
                     Some((rang, 2)) => {
                         let e = self.etapes[rang].dupliquer();
-                        self.etapes.insert(rang + 1, e);
+                        self.inserer(rang + 1, e);
                     }
                     Some((rang, 3)) => self.examiner(rang, configuration),
-                    Some((rang, 4)) => self.actualiser(Some(rang)),
+                    Some((rang, 4)) => {
+                        self.abandonner(retenue::Abandon::Etape(rang));
+                    }
                     Some((rang, 5)) => self.corriger(rang),
                     Some((rang, -1)) => self.monter(rang),
                     Some((rang, 1)) => self.descendre(rang),
@@ -378,11 +442,19 @@ impl Dialogue {
                     ui.add_space(10.0);
                     composants::echec(ui, echec);
                 }
+                if let Some(i) = self.question_d_abandon(ui, configuration) {
+                    issue = Some(i);
+                }
                 ui.add_space(16.0);
                 ui.horizontal(|ui| {
-                    if en_cours {
+                    if self.en_cours() {
                         ui.spinner();
-                        ui.label(RichText::new(t.en_cours).color(j.texte_second));
+                        let dit = if self.ferme_la_fenetre() {
+                            t.fermeture_apres_l_ecriture
+                        } else {
+                            t.en_cours
+                        };
+                        ui.label(RichText::new(dit).color(j.texte_second));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         // Les boutons à la place que leur donne le système, comme ceux des
@@ -412,7 +484,7 @@ impl Dialogue {
                                         .clicked()
                                         && !en_cours
                                     {
-                                        issue = Some(Issue::Annuler);
+                                        issue = self.abandonner(retenue::Abandon::Guide);
                                     }
                                 }
                                 Reponse::Autre => {}
@@ -420,7 +492,9 @@ impl Dialogue {
                         }
                     });
                 });
+                self.atelier.pied = ui.min_rect().bottom() - pied;
             });
+        composants::recentrer(ctx, &fenetre.response);
         issue
     }
 }
@@ -531,6 +605,7 @@ fn ligne(
             ui.add_enabled(
                 !en_cours,
                 egui::TextEdit::multiline(&mut etape.legende)
+                    .id_salt(("consigne", &etape.id))
                     .hint_text(t.invite_de_legende)
                     .desired_rows(2)
                     .desired_width(f32::INFINITY),
@@ -845,6 +920,78 @@ mod tests {
         assert_eq!(ordre(&dialogue), ["c", "b"]);
         let _ = fs::remove_dir_all(&d);
     }
+    /// 103.2 : une étape faite d'une capture de la bibliothèque se reprend au même endroit, et la
+    /// révision le garde. Celle dont on ignore la zone n'en invente pas.
+    #[test]
+    fn une_etape_de_la_bibliotheque_sait_ou_sa_capture_a_ete_prise() {
+        use crate::selection::DerniereZone;
+        let d = dossier("zone-connue");
+        let b = Bibliotheque::a(d.join("images"));
+        let c = Partage::depuis(Ok(d.join("prive/configuration.json")));
+        let connue = ranger(&b, 1, 31, false);
+        ranger(&b, 2, 32, false);
+        let zone: DerniereZone = serde_json::from_value(serde_json::json!({
+            "nom": "Écran", "cadre": [0.0, 0.0, 100.0, 80.0], "image": [100, 80],
+            "zone": {"x": 5, "y": 6, "largeur": 12, "hauteur": 8},
+        }))
+        .unwrap();
+        let document = Document::lire(&fs::read_to_string(&connue.document).unwrap()).unwrap();
+        zone.clone().retenir(&document.origine);
+        let mut fiches = b.inventaire().captures;
+        fiches.sort_by_key(|f| f.visible != connue.visible);
+        let etapes: Vec<_> = (fiches.into_iter())
+            .map(|f| Etape::nouvelle(f, "Étape".into()))
+            .collect();
+        let attendues = [Some(zone), None];
+        let zones = |etapes: &[Etape]| -> Vec<_> {
+            etapes.iter().map(|e| e.prise().unwrap().zone).collect()
+        };
+        assert_eq!(zones(&etapes), attendues);
+        let v = versions::sauver(&c, "g".into(), None, "N".into(), &etapes, None, false).unwrap();
+        let gardees: Vec<Option<DerniereZone>> = (v.guide.etapes.iter())
+            .map(|e| e.zone.clone().map(|z| serde_json::from_value(z).unwrap()))
+            .collect();
+        assert_eq!(gardees, attendues);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// Le lien de chaque capture vers son guide se pose après l'écriture. Un seul refus faisait
+    /// annoncer un échec, la version étant là, et laissait les captures suivantes sans lien : le
+    /// nettoyage pouvait les proposer.
+    #[test]
+    fn un_lien_refuse_ne_fait_pas_echouer_une_version_ecrite() {
+        let d = dossier("lien-refuse");
+        let c = Partage::depuis(Ok(d.join("prive/configuration.json")));
+        let etape = |nom: &str| {
+            let b = Bibliotheque::a(d.join(nom));
+            ranger(&b, 1, 77, false);
+            Etape::nouvelle(b.inventaire().captures[0].clone(), nom.into())
+        };
+        let etapes = [etape("occupee"), etape("libre")];
+        let registre = crate::catalogue::preparer(&d.join("occupee")).unwrap();
+        let verrou = crate::catalogue::verrou(&registre, "ecriture").unwrap();
+        let sauver = || versions::sauver(&c, "g".into(), None, "N".into(), &etapes, None, false);
+        let ecrite = sauver();
+        assert_eq!(versions::catalogue(&c).unwrap().len(), 1);
+        let liens = |nom: &str| -> usize {
+            let r = crate::catalogue::lire(&d.join(nom)).unwrap();
+            r.fiches.values().map(|s| s.usages.len()).sum()
+        };
+        assert_eq!(ecrite.as_ref().err(), None, "la version est écrite");
+        assert_eq!([liens("occupee"), liens("libre")], [0, 1]);
+        // Le registre se libère : les essais suivants posent le lien, et rien ne manque plus.
+        let attendue = ecrite.unwrap();
+        assert_eq!(attendue.liens.len(), 1, "le refus se compte");
+        let libere = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(80));
+            drop(verrou);
+        });
+        assert!(attendue.relier().liens.is_empty());
+        libere.join().unwrap();
+        assert_eq!([liens("occupee"), liens("libre")], [1, 1]);
+        let _ = fs::remove_dir_all(&d);
+    }
+
     #[test]
     fn revisions_privees_et_rattachement_sans_ambiguite() {
         let d = dossier("revisions");
@@ -896,7 +1043,11 @@ mod tests {
         assert_eq!(dialogue.etapes[0].legende, "Deux");
         assert!(dialogue.version_prete());
         let images = versions::images_validees(&dialogue.etapes, &c).unwrap();
-        let plan = dialogue.atelier.version.as_ref().unwrap().guide.plan();
+        let guide = &dialogue.atelier.version.as_ref().unwrap().guide;
+        let plan = guide.plan();
+        let images: Vec<_> = (guide.etapes.iter())
+            .map(|e| images[&e.id].as_slice())
+            .collect();
         let sortie = ecrire_guide(&d, "Notice", plan, &images).unwrap();
         assert_eq!(contenu(&sortie), ["01.png", "02.png", "README.md"]);
         assert_eq!(pixel(&sortie.join("01.png"), 0, 0), [0, 0, 0, 255]);
@@ -920,6 +1071,135 @@ mod tests {
         assert!(!dialogue.version_prete());
         assert_eq!(versions::catalogue(&c).unwrap().len(), 2);
         let _ = fs::remove_dir_all(&d);
+    }
+
+    /// 117.5 : dans la plus petite fenêtre courante, le titre et les boutons restent à l'écran,
+    /// dans les deux vues du guide.
+    #[test]
+    fn la_fenetre_des_guides_tient_dans_un_petit_ecran() {
+        let mut b = langues::tests::Banc::nouveau("petit");
+        b.dialogue.echec = Some("Un échec qui prend une ligne".into());
+        for taille in [[1080., 720.], [900., 560.]] {
+            for apercu in [false, true] {
+                b.dialogue.atelier.apercu = apercu;
+                let mut f = composants::banc::Fenetre::nouvelle();
+                f.taille = taille.into();
+                let mut apercus = None;
+                for _ in 0..6 {
+                    f.passe(vec![], |ui| montrer(&mut b, ui.ctx(), &mut apercus));
+                }
+                let t = &tr().mode_operatoire;
+                for texte in [t.guides, tr().commun.annuler, t.exporter_vers] {
+                    let place = f.texte(texte).place;
+                    let ecran = Rect::from_min_size(Pos2::ZERO, taille.into());
+                    assert!(
+                        ecran.contains_rect(place),
+                        "{texte} à {place:?} sur {taille:?}, aperçu {apercu}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Dans une fenêtre basse, l'en-tête laisse sa place en défilant : les étapes ne se lisent pas
+    /// par une fente entre lui et les boutons.
+    #[test]
+    fn les_etapes_ont_la_place_d_une_fenetre_basse() {
+        let mut b = langues::tests::Banc::nouveau("basse");
+        for apercu in [false, true] {
+            b.dialogue.atelier.apercu = apercu;
+            let mut f = composants::banc::Fenetre::nouvelle();
+            f.taille = [1080., 720.].into();
+            let mut apercus = None;
+            f.passe(vec![], |ui| montrer(&mut b, ui.ctx(), &mut apercus));
+            f.passe(
+                vec![egui::Event::PointerMoved(Pos2::new(540., 600.))],
+                |ui| montrer(&mut b, ui.ctx(), &mut apercus),
+            );
+            for _ in 0..40 {
+                let molette = egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: [0., -100.].into(),
+                    phase: egui::TouchPhase::Move,
+                    source: egui::MouseWheelSource::Wheel,
+                    modifiers: Default::default(),
+                };
+                f.passe(vec![molette], |ui| montrer(&mut b, ui.ctx(), &mut apercus));
+            }
+            let vues: Vec<_> = (f.textes.iter())
+                .filter(|t| t.texte.starts_with("Consigne "))
+                .map(|t| t.texte.as_str())
+                .collect();
+            assert_eq!(vues, ["Consigne 1", "Consigne 2", "Consigne 3"], "{apercu}");
+        }
+    }
+
+    /// La fenêtre se place une fois pour toutes. Recentrée au premier passage de la souris, elle
+    /// ferait tomber le clic à côté.
+    #[test]
+    fn la_fenetre_des_guides_ne_bouge_pas_sous_la_souris() {
+        let mut b = langues::tests::Banc::nouveau("bouge");
+        let mut f = composants::banc::Fenetre::nouvelle();
+        let mut apercus = None;
+        let vide = Dialogue::new(vec![]);
+        let plein = std::mem::replace(&mut b.dialogue, vide);
+        f.reposer(|ui| montrer(&mut b, ui.ctx(), &mut apercus));
+        // Ouvrir une version agrandit la fenêtre.
+        b.dialogue = plein;
+        for _ in 0..2 {
+            f.reposer(|ui| montrer(&mut b, ui.ctx(), &mut apercus));
+            let avant = f.texte(tr().commun.annuler).place;
+            let souris = vec![egui::Event::PointerMoved(Pos2::new(5., 5.))];
+            f.passe(souris, |ui| montrer(&mut b, ui.ctx(), &mut apercus));
+            assert_eq!(f.texte(tr().commun.annuler).place, avant);
+            b.dialogue.atelier.apercu = true;
+        }
+    }
+
+    fn montrer(b: &mut langues::tests::Banc, ctx: &egui::Context, apercus: &mut Option<Apercus>) {
+        let apercus = apercus
+            .get_or_insert_with(|| Apercus::lancer(ctx, ctx.viewport_id(), crate::apercus::CADRE));
+        apercus.nouvelle_image();
+        b.dialogue
+            .afficher(ctx, apercus, &b.inventaire, &b.configuration);
+    }
+
+    /// 103.3 : une capture abîmée hors de l'application ne retient pas le brouillon des
+    /// autres étapes. Le guide garde sa propre copie de chaque image.
+    #[test]
+    fn une_source_illisible_ne_retient_pas_le_brouillon() {
+        type Degat = fn(&Fiche);
+        let degats: [Degat; 3] = [
+            |f| fs::remove_file(&f.document).unwrap(),
+            |f| fs::remove_file(&f.visible).unwrap(),
+            |f| fs::write(&f.document, "{").unwrap(),
+        ];
+        for (n, degat) in degats.iter().enumerate() {
+            let d = dossier(&format!("source-{n}"));
+            let b = Bibliotheque::a(d.join("images"));
+            let c = Partage::depuis(Ok(d.join("prive/configuration.json")));
+            ranger(&b, 1, 77, false);
+            ranger(&b, 2, 78, false);
+            let inv = b.inventaire();
+            let etapes: Vec<_> = inv
+                .captures
+                .iter()
+                .map(|f| Etape::nouvelle(f.clone(), f.nom.clone()))
+                .collect();
+            let garder = |parent, etapes: &[Etape]| {
+                versions::sauver(&c, "g".into(), parent, "N".into(), etapes, None, false)
+            };
+            let v = garder(None, &etapes).unwrap();
+            degat(&inv.captures[0]);
+            let mut dialogue = Dialogue::new(vec![]);
+            let parent = v.guide.revision.clone();
+            dialogue.ouvrir_version(v, &b.inventaire());
+            dialogue.etapes[1].legende = "Suite".into();
+            let v = garder(Some(parent), &dialogue.etapes).unwrap();
+            assert_eq!(v.guide.etapes[1].legende, "Suite");
+            assert_eq!(versions::catalogue(&c).unwrap().len(), 2);
+            let _ = fs::remove_dir_all(&d);
+        }
     }
 
     #[test]

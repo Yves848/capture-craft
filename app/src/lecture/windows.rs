@@ -1,6 +1,6 @@
 //! Le texte d'une image, par `Windows.Media.Ocr` — ADR 0039.
 //!
-//! Écrit et contrôlé en types sous Linux : ce code ne tourne que sur le PC d'Yves.
+//! Écrit et contrôlé en types sous Linux : ses essais tournent sur un PC, avec `--ignored`.
 //!
 //! Windows ne reconnaît que les langues dont la reconnaissance optique est installée, une à
 //! une, avec la langue. Il ne détecte pas la langue d'un texte : sans langue choisie, il

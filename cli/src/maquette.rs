@@ -60,7 +60,8 @@ fn executer(args: &[String]) -> Result<(Value, u8), Refus> {
     let p = Projet::lire(&fs::read_to_string(projet).map_err(|_| Refus::Fichier)?)?;
     let s = scene(document)?;
     let n = nouvelle.map(scene).transpose()?;
-    let d = p.produire(id, &s, mode, n.as_ref(), &regles)?;
+    // Le ticket sort en français : `ccraft` n'a pas d'autre langue.
+    let d = p.produire(id, &s, mode, n.as_ref(), &regles, false)?;
     let fichiers: Vec<_> = d
         .fichiers
         .iter()
@@ -68,10 +69,10 @@ fn executer(args: &[String]) -> Result<(Value, u8), Refus> {
         .collect();
     let destination = absolu_a_venir(Path::new(sortie)).map_err(|_| Refus::Fichier)?;
     ecrire_le_dossier(&destination, &fichiers).map_err(|_| Refus::Fichier)?;
-    let revoir = d
-        .controle
-        .as_ref()
-        .is_some_and(|c| c.criteres.iter().any(|e| e.verdict != Verdict::Conforme));
+    let revoir = d.controle.as_ref().is_some_and(|c| {
+        // Aucun critère : rien n'a été vérifié.
+        c.criteres.is_empty() || c.criteres.iter().any(|e| e.verdict != Verdict::Conforme)
+    });
     let noms: Vec<_> = d.fichiers.iter().map(|f| f.nom).collect();
     Ok((
         json!({"commande":"maquette","action":action,"variante":id,"operations":d.operations,

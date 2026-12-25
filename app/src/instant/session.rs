@@ -135,6 +135,15 @@ impl Session {
         self.depart
             .saturating_duration_since(self.pause.unwrap_or_else(Instant::now))
     }
+    /// Ce qui reste avant la prise suivante d'une série, quand l'intervalle est assez long pour
+    /// qu'on se demande si elle continue.
+    fn avant_la_prochaine(&self) -> Option<Duration> {
+        let long = self.programme.mode == Mode::Intervalle && self.programme.pas >= 1000;
+        let reste = self
+            .prochaine
+            .saturating_duration_since(self.pause.unwrap_or_else(Instant::now));
+        (long && self.restant().is_zero() && !reste.is_zero()).then_some(reste)
+    }
     // Une série programmée conserve toutes ses prises ou signale une
     // capacité insuffisante. L'historique glissant, lui, expire normalement.
     fn recevoir(&mut self, f: &mut Film, e: Echantillon) -> Resultat<bool> {
@@ -190,8 +199,17 @@ impl Session {
 }
 
 impl Atelier {
+    /// Suit la fenêtre choisie là où elle est maintenant : la liste a pu vieillir.
+    pub(super) fn retrouver(&mut self, pile: &[Cible]) {
+        if let Some(c) = &mut self.cible
+            && let Some(ici) = ciblee::suivre(c, pile)
+        {
+            *c = ici;
+        }
+    }
     pub(super) fn demarrer(&mut self) -> Resultat<()> {
         let t = &tr().instant;
+        self.retrouver(&ciblee::lister());
         if self.cible.is_none() {
             return Err(t.vide.into());
         }
@@ -426,15 +444,24 @@ impl Atelier {
                     );
                 }
             });
+            let demandees = s.programme.limite();
             ui.label(format!(
-                "{} {}   ·   {}   ·   {} {}   ·   {} ms",
+                "{} {}{}   ·   {}   ·   {} {}   ·   {} ms",
                 t.nombre,
                 self.film.nombre(),
+                demandees.map_or_else(String::new, |n| format!(" / {n}")),
                 (t.seconde)(self.film.duree()),
                 (tr().commun.decimal)(self.film.octets() as f32 / 1048576.),
                 t.unite,
                 s.programme.cadence(&self.film)
             ));
+            if let Some(reste) = s.avant_la_prochaine() {
+                let duree = match reste.as_secs() {
+                    0..60 => format!("{} s", (tr().commun.decimal)(reste.as_secs_f32())),
+                    n => format!("{} min {:02} s", n / 60, n % 60),
+                };
+                ui.weak(format!("{} {duree}", t.prochaine));
+            }
             if s.programme.mode == Mode::Demo {
                 let temps = s
                     .pause
@@ -448,7 +475,11 @@ impl Atelier {
                         (tr().commun.decimal)((temps.min(total) * 10.).round() / 10.),
                         s.programme.secondes
                     ));
-                    ui.add(egui::ProgressBar::new((temps / total).min(1.)).desired_height(8.));
+                    ui.add(
+                        egui::ProgressBar::new((temps / total).min(1.))
+                            .fill(crate::apparence::jetons().accent)
+                            .desired_height(8.),
+                    );
                 });
             }
             ui.horizontal_wrapped(|ui| {
@@ -472,9 +503,7 @@ impl Atelier {
         panneau(ui, &mut arreter, &mut effacer);
         ctx.show_viewport_immediate(
             egui::ViewportId::from_hash_of("instant-actif"),
-            egui::ViewportBuilder::default()
-                .with_title(t.titre)
-                .with_always_on_top()
+            crate::plateforme::panneau(t.titre, true)
                 .with_inner_size([430., if est_demo { 162. } else { 126. }])
                 .with_min_inner_size([340., if est_demo { 155. } else { 116. }]),
             |ui, _| {
@@ -501,50 +530,56 @@ impl Atelier {
             }
         }
         if arreter {
-            let session = self.session.take().unwrap();
-            let evenement = session.evenement.and_then(|ms| self.film.index(ms));
-            let apres = evenement
-                .filter(|_| session.detecteur.cible_quittee())
-                .and_then(|n| self.film.vues().len().checked_sub(1).filter(|k| *k > n));
-            let i = evenement.unwrap_or_else(|| self.film.vues().len().saturating_sub(1));
-            self.dimensions = self
-                .film
-                .vues()
-                .front()
-                .map(|v| taille(&v.image))
-                .or(self.dimensions);
-            self.choisir(i);
-            if let Some(k) = apres {
-                self.sequence[2] = Some(k)
-            }
-            self.evenements = evenement.into_iter().collect();
-            if session.zone.is_some() {
-                self.cible = None
-            }
-            if session.programme.mode == Mode::Demo && self.film.nombre() > 0 {
-                self.gestes = session.gestes;
-                let ecoule = session
-                    .pause
-                    .unwrap_or_else(Instant::now)
-                    .saturating_duration_since(session.depart)
-                    .as_millis() as u64;
-                self.fin_demo = Some(ecoule.min(session.programme.secondes * 1000));
-                if self.film.vues().len() >= 3 {
-                    self.choisir(self.film.vues().len() / 2)
-                }
-                self.onglet = Onglet::Demo;
-                ctx.request_repaint();
-                return;
-            }
-            self.onglet = if self.film.nombre() > 0 {
-                Onglet::Film
-            } else {
-                Onglet::Prise
-            };
+            self.relire();
             ctx.request_repaint();
         } else {
             ctx.request_repaint_after(Duration::from_millis(32))
         }
+    }
+
+    /// Les prises s'arrêtent : la série s'ouvre sur l'événement, ou sur la dernière vue.
+    pub(super) fn relire(&mut self) {
+        let Some(session) = self.session.take() else {
+            return;
+        };
+        let evenement = session.evenement.and_then(|ms| self.film.index(ms));
+        let apres = evenement
+            .filter(|_| session.detecteur.cible_quittee())
+            .and_then(|n| self.film.vues().len().checked_sub(1).filter(|k| *k > n));
+        let i = evenement.unwrap_or_else(|| self.film.vues().len().saturating_sub(1));
+        self.dimensions = self
+            .film
+            .vues()
+            .front()
+            .map(|v| taille(&v.image))
+            .or(self.dimensions);
+        self.choisir(i);
+        if let Some(k) = apres {
+            self.sequence[2] = Some(k)
+        }
+        self.evenements = evenement.into_iter().collect();
+        if session.zone.is_some() {
+            self.cible = None
+        }
+        if session.programme.mode == Mode::Demo && self.film.nombre() > 0 {
+            self.gestes = session.gestes;
+            let ecoule = session
+                .pause
+                .unwrap_or_else(Instant::now)
+                .saturating_duration_since(session.depart)
+                .as_millis() as u64;
+            self.fin_demo = Some(ecoule.min(session.programme.secondes * 1000));
+            if self.film.vues().len() >= 3 {
+                self.choisir(self.film.vues().len() / 2)
+            }
+            self.onglet = Onglet::Demo;
+            return;
+        }
+        self.onglet = if self.film.nombre() > 0 {
+            Onglet::Film
+        } else {
+            Onglet::Prise
+        };
     }
 }
 
@@ -703,5 +738,79 @@ mod tests {
         let s = a.session.unwrap();
         assert_eq!(s.zone, Some(zone));
         assert_eq!(s.origine_image, Some([800, 278]));
+    }
+    /// Une série connaît son nombre de prises : le panneau dit où elle en est. Un historique,
+    /// lui, n'a pas de fin.
+    #[test]
+    fn une_serie_affiche_ses_prises_sur_le_nombre_demande() {
+        let dir = std::env::temp_dir().join(format!("cc-serie-{}", std::process::id()));
+        let c = Partage::depuis(Ok(dir.join("c.json")));
+        for (mode, voulu) in [
+            (Mode::Rafale, "2 / 5"),
+            (Mode::Intervalle, "2 / 5"),
+            (Mode::Manuel, "2"),
+        ] {
+            let mut a = Atelier::nouveau(&c);
+            a.cible = Some(Cible {
+                id: "1".into(),
+                pid: 1,
+                application: String::new(),
+                titre: String::new(),
+                cadre: [0., 0., 10., 10.],
+            });
+            let mut s = Session::nouvelle(Programme {
+                mode,
+                delai: 60,
+                ..Default::default()
+            });
+            for ms in [1, 101] {
+                s.recevoir(&mut a.film, prise(ms, None)).unwrap();
+            }
+            a.session = Some(s);
+            let mut f = crate::composants::banc::Fenetre::nouvelle();
+            f.passe(vec![], |ui| a.afficher(ui, &c));
+            let debut = format!("{} {voulu}   ·", tr().instant.nombre);
+            assert!(
+                f.textes.iter().any(|t| t.texte.starts_with(&debut)),
+                "{debut}"
+            );
+        }
+    }
+
+    /// Un intervalle va jusqu'à une heure : sans l'attente à l'écran, la série paraît arrêtée.
+    #[test]
+    fn un_long_intervalle_dit_quand_vient_la_prochaine_prise() {
+        let dir = std::env::temp_dir().join(format!("cc-intervalle-{}", std::process::id()));
+        let c = Partage::depuis(Ok(dir.join("c.json")));
+        // Entre la prise et la pause, l'essai laisse passer un instant : la durée commence par
+        // l'un de ces nombres.
+        for (mode, pas, voulues) in [
+            (Mode::Intervalle, 30_000, &["30,0 s", "29,"][..]),
+            (Mode::Intervalle, 3_630_000, &["60 min "][..]),
+            (Mode::Intervalle, 500, &[][..]),
+            (Mode::Manuel, 30_000, &[][..]),
+        ] {
+            let mut a = Atelier::nouveau(&c);
+            let mut s = Session::nouvelle(Programme {
+                mode,
+                pas,
+                delai: 0,
+                ..Default::default()
+            });
+            s.recevoir(&mut a.film, prise(1, None)).unwrap();
+            // En pause, l'attente se fige et aucune prise ne part.
+            s.suspendre();
+            a.session = Some(s);
+            let mut f = crate::composants::banc::Fenetre::nouvelle();
+            f.passe(vec![], |ui| a.afficher(ui, &c));
+            let vue = f.textes.iter().find_map(|t| {
+                let duree = t.texte.strip_prefix(tr().instant.prochaine)?;
+                Some(duree.trim_start().to_owned())
+            });
+            assert_eq!(vue.is_some(), !voulues.is_empty(), "{mode:?} {pas}");
+            if let Some(duree) = vue {
+                assert!(voulues.iter().any(|v| duree.starts_with(v)), "{duree}");
+            }
+        }
     }
 }

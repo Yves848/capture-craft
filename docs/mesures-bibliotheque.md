@@ -34,9 +34,20 @@ MacBook Pro, Apple M4 Max, 128 Gio, stockage SSD APFS, macOS 27.0.1. Le pic rés
 
 À 100 000 captures, la sélection des lignes passe de 0,024 ms à moins d’une microseconde par position. Sur les deux machines, le changement de projet isolé varie peu. Le gain le plus net et le plus régulier vient de la réutilisation des textes normalisés pendant la recherche.
 
+## Windows 11 natif
+
+Intel Xeon W-2155 à 3,3 GHz, 64 Gio, SSD Samsung 970 EVO Plus, NTFS, Windows 11 (26300). Révision `1a4ec4c`. Le pic résident atteint 678 023 168 octets, soit environ 647 Mio. Le test complet, fabrication et suppression comprises, dure 361 secondes.
+
+| Captures | Inventaire direct | Premier index | Ouverture à chaud | Recherche directe / indexée | Projet direct / indexé | Ajout puis contrôle | Index |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 000 | 2 441 ms | 2 823 ms | 1 579 ms | 23,89 / 1,55 ms | 0,14 / 0,17 ms | 1 651 ms | 7 284 028 o |
+| 100 000 | 25 443 ms | 29 570 ms | 16 635 ms | 239,21 / 16,01 ms | 1,78 / 2,03 ms | 17 247 ms | 73 041 864 o |
+
+La lecture des fichiers coûte quatre fois plus que sous Linux : à 100 000 captures, l’ouverture à chaud prend 17 secondes. Elle se fait hors du fil d’interface, la fenêtre répond pendant ce temps. Une fois la bibliothèque ouverte, la recherche est la plus rapide des quatre environnements après le Mac. Le seuil de 5 000 entrées tient : la recherche directe dépasse déjà une image de 16,7 ms à 10 000.
+
 ## Exécutable Windows sous Wine
 
-Sur la machine Linux, l’exécutable x86-64 retrouve les mêmes 75 000 textes sur 100 000 prises. Il ne réanalyse aucun document à chaud et réanalyse exactement la nouvelle prise après ajout. La traduction des accès aux fichiers par Wine influe fortement sur ce scénario. Ces durées ne permettent pas de prédire celles d’un PC Windows.
+Sur la machine Linux, l’exécutable x86-64 retrouve les mêmes 75 000 textes sur 100 000 prises. Il ne réanalyse aucun document à chaud et réanalyse exactement la nouvelle prise après ajout. La traduction des accès aux fichiers par Wine influe fortement sur ce scénario. Ces durées ne disent rien de celles d’un vrai PC : l’ouverture y est dix-huit fois plus courte.
 
 | Captures | Inventaire direct | Premier index | Ouverture à chaud | Recherche directe / indexée | Projet direct / indexé | Ajout puis contrôle | Index |
 |---:|---:|---:|---:|---:|---:|---:|---:|

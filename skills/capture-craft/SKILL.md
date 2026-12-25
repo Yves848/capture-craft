@@ -28,6 +28,8 @@ en découlent, et tout ce skill les sert :
    `ccraft aide document`. C'est la référence complète — champs, valeurs admises, versions.
    Ne te fie pas à ta mémoire du format : il a des versions, et ce `ccraft` refuse ce qu'il
    ne connaît pas. Les exemples plus bas en sont un résumé, pas le tout.
+   Une commande a aussi son manuel : `ccraft aide comparer`, `guide`, `inspecter`,
+   `maquette`, `studio`… `ccraft aide` en donne la liste.
 3. **L'image doit être un PNG.** Une autre image se convertit d'abord (`sips -s format png`
    sous macOS, `magick` ailleurs) — dis-le à l'utilisateur.
 
@@ -369,7 +371,8 @@ jamais une traduction absente ou périmée par une autre version.
 
 Les guides linéaires de version 1 restent lisibles. En version 2, les
 alternatives suivent les identifiants des étapes et les images de résultat
-restent liées à leur empreinte. Un renvoi manquant, un parcours sans sortie ou
+restent liées à leur empreinte. En version 3, une langue peut montrer sa propre
+capture à la place de l’image de l’étape : `--langue` la sort seulement pour elle. Un renvoi manquant, un parcours sans sortie ou
 une référence périmée impose une nouvelle révision dans l’application. Ne
 transfère jamais la progression du lecteur dans le dossier publié.
 
@@ -406,7 +409,10 @@ ccraft maquette controle maquette.json capture.json --variante 2 --nouvelle livr
 ```
 
 Demande des dossiers neufs. Lis `ecrit`, `fichiers` et `controle.criteres`.
-Le code 3 demande une révision, même si le constat existe. Les codes 1 et 2
+Le code 3 demande une révision, même si le constat existe. Les motifs
+`contexte_different` et `sans_repere` veulent dire que rien ne prouve que la
+zone est la bonne : demande une capture de la même page, sans conclure que la
+correction manque ou qu’elle est faite. Les codes 1 et 2
 signalent une erreur. Relis le Markdown et les PNG identifiés avant de les
 proposer à la personne. Ne joins ni projet ni source. Ne déduis aucun
 comportement de la comparaison. N’envoie rien à GitLab sans accord explicite.
@@ -550,7 +556,8 @@ ccraft diffusion annuler essai/diffusion LOT
 
 Présente les images, textes et noms de sortie avant l’accord. Demande quelles
 occurrences conserver, lesquelles réviser et lesquelles rattacher explicitement
-avec `--rattacher`. Laisse les preuves figées et propose un complément local
+avec `--rattacher`. Si une image cochée n’a pas de texte alternatif, demande-le et
+donne-le par `--texte`. Laisse les preuves figées et propose un complément local
 séparé. Répète la commande approuvée avec `--confirmer VISA` en reprenant
 `confirmation` de la simulation. Pour un retrait, utilise le véritable identifiant
 `lot` et demande un accord distinct. À tout refus, vérifie les changements

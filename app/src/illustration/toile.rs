@@ -42,8 +42,10 @@ impl Atelier {
         if self.vue.tuiles.is_empty() {
             let mut d = self.document();
             d.cadre = None;
-            if self.originale {
-                d.illustration = None;
+            match self.vue_choisie {
+                Affichage::Originale => d.illustration = None,
+                Affichage::Commune => d.illustration = self.commune.clone(),
+                Affichage::Variante => {}
             }
             let Ok(image) = self
                 .prise
@@ -85,7 +87,7 @@ impl Atelier {
                         Color32::WHITE,
                     );
                 }
-                if self.originale {
+                if self.vue_choisie != Affichage::Variante {
                     return;
                 }
                 let point = |a: Pos2| {

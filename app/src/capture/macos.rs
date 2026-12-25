@@ -384,12 +384,11 @@ fn inventaire_des_fenetres(toutes: bool) -> Vec<(Fenetre, u32, u32)> {
         }
         let numero =
             nombre(unsafe { objc2_core_graphics::kCGWindowNumber }).unwrap_or_default() as u32;
-        let proprietaire =
-            if toutes && (numero == 0 || nombre(unsafe { kCGWindowLayer }) != Some(0)) {
-                0
-            } else {
-                nombre(unsafe { kCGWindowOwnerPID }).unwrap_or_default() as u32
-            };
+        let mut proprietaire = nombre(unsafe { kCGWindowOwnerPID }).unwrap_or_default() as u32;
+        if toutes {
+            let niveau = nombre(unsafe { kCGWindowLayer }).unwrap_or(-1);
+            proprietaire = super::ciblee::proprietaire(proprietaire, numero, niveau, a_nous);
+        }
         fenetres.push((
             Fenetre {
                 application: texte(unsafe { kCGWindowOwnerName }),
@@ -452,9 +451,11 @@ fn filtre_cible(cible: &super::ciblee::Cible) -> Result<Retained<SCContentFilter
     };
     Ok(filtre)
 }
-pub(super) fn isoler(cible: &super::ciblee::Cible) -> Result<ImageRvba, String> {
+pub(super) fn isoler(cible: &super::ciblee::Cible) -> Result<(ImageRvba, Option<f64>), String> {
     let filtre = filtre_cible(cible)?;
-    image_du_filtre(&filtre, true).0
+    let echelle = unsafe { SCShareableContent::infoForFilter(&filtre).pointPixelScale() };
+    let image = image_du_filtre(&filtre, true).0?;
+    Ok((image, Some(f64::from(echelle))))
 }
 pub(super) fn dimensions_cible(cible: &super::ciblee::Cible) -> Option<([u32; 2], f64)> {
     let filtre = filtre_cible(cible).ok()?;

@@ -1,6 +1,7 @@
 //! Présentation depuis la bibliothèque. La seule image accessible au second
 //! viewport est celle qui a passé les contrôles de partage.
 mod interface;
+mod retenue;
 mod scene;
 #[cfg(test)]
 mod tests;
@@ -93,6 +94,11 @@ pub(crate) struct Presentation {
     stylet: Stylet,
     palette: bool,
     reduite: bool,
+    suivi: crate::plateforme::Suivi,
+    /// La palette était à l'écran à la passe d'avant.
+    palette_montree: bool,
+    /// Où la palette s'ouvre. Elle est ensuite à qui la déplace.
+    place_de_la_palette: Option<[f64; 2]>,
     a_recalculer: bool,
     vue: Option<egui::TextureHandle>,
     public: Option<egui::TextureHandle>,
@@ -102,6 +108,7 @@ pub(crate) struct Presentation {
     enregistrement: Enregistrement,
     message: String,
     quitter: bool,
+    retenue: retenue::Retenue,
 }
 impl Presentation {
     pub(crate) fn nouvelle(c: &Partage) -> Self {
@@ -131,6 +138,9 @@ impl Presentation {
             stylet: Stylet::default(),
             palette: false,
             reduite: false,
+            suivi: Default::default(),
+            palette_montree: false,
+            place_de_la_palette: None,
             a_recalculer: false,
             vue: None,
             public: None,
@@ -140,6 +150,7 @@ impl Presentation {
             enregistrement: Enregistrement::default(),
             message: String::new(),
             quitter: false,
+            retenue: Default::default(),
         }
     }
     fn ms(&self) -> u64 {
@@ -349,7 +360,20 @@ impl Presentation {
             .iter()
             .map(Scene::prise)
             .collect::<Resultat<_>>()?;
-        crate::mode_operatoire::enregistrer_presentation(c, self.titre.clone(), prises)
+        crate::mode_operatoire::enregistrer_presentation(c, self.titre.clone(), prises)?;
+        self.noter_le_brouillon();
+        Ok(())
+    }
+    /// La fenêtre choisie dans une liste qui a pu vieillir depuis.
+    fn prendre_pour_source(&mut self, choisie: &Cible, pile: Vec<Cible>) {
+        self.changer();
+        self.fenetres = pile;
+        self.cible = ciblee::suivre(choisie, &self.fenetres);
+        if self.cible.is_some() {
+            self.capturer();
+        } else {
+            self.message = tr().instant.perdu.into();
+        }
     }
     fn capturer(&mut self) {
         let Some(cible) = self.cible.clone() else {

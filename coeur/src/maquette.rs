@@ -1,7 +1,13 @@
 //! Maquettes privées de l'interface observée. Le fichier ne contient ni
 //! capture, ni tampon de pixels, ni chemin vers une image. Chaque rendu est
 //! reconstruit avec le document fourni et sa protection actuelle.
+mod aspect;
+mod composants;
 mod dessin;
+mod estimation;
+mod libelles;
+mod placement;
+mod repere;
 mod ticket;
 use crate::{
     Alignement, Couleur, Document, Graisse, ImageRvba, OrigineChargee, RectPx, empreinte_sha256,
@@ -9,10 +15,13 @@ use crate::{
     masquage_assiste::sensible,
 };
 pub use dessin::{Scene, dimensions_texte};
+pub use placement::{aligner, ecarts};
 use serde::{Deserialize, Serialize};
 pub use ticket::{Constat, Controle, Dossier, Fichier, Sortie, Verdict};
 pub const FORMAT: &str = "capture-craft/maquette";
 pub const VERSION: u32 = 1;
+/// Celle d'un projet qui porte un descriptif : la 1.0.2 ne le connaît pas.
+const VERSION_DU_DESCRIPTIF: u32 = 2;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Action {
@@ -94,8 +103,10 @@ impl Operation {
         ancien.into_iter().chain(nouveau)
     }
     fn valide(&self) -> bool {
+        self.bien_formee() && !sensible(&self.texte)
+    }
+    fn bien_formee(&self) -> bool {
         self.texte.len() <= 4096
-            && !sensible(&self.texte)
             && self.encre.est_opaque()
             && self.fond.is_none_or(|f| f.est_opaque())
             && (4..=512).contains(&self.taille)
@@ -115,6 +126,15 @@ pub struct EtatPrive {
     pub description: String,
     pub reperes: bool,
     pub accord: Option<String>,
+    /// La liste des retouches réécrite par l'auteur, une par ligne. Sans elle, le ticket
+    /// porte [`EtatPrive::resume`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub descriptif: Option<String>,
+}
+impl EtatPrive {
+    fn sensible(&self) -> bool {
+        self.textes_sensibles() || self.operations.iter().any(|o| sensible(&o.texte))
+    }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -168,6 +188,8 @@ pub enum Refus {
     Fond,
     Libelle,
     Collision,
+    /// Une retouche recouvre un élément de l'observation resté en place.
+    Recouvrement,
     Revision,
     AucunChangement,
     Rendu,
@@ -191,6 +213,8 @@ impl Projet {
             suivante: 2,
         }
     }
+    /// Un texte sensible n'y ferme rien : le détecteur apprend d'une version à l'autre, et un
+    /// projet écrit avant resterait fermé. Le rendu, le ticket et [`Projet::ecrire`] le refusent.
     pub fn lire(s: &str) -> Resultat<Self> {
         if s.len() > 16 * 1024 * 1024 {
             return Err(Refus::Fichier);
@@ -198,7 +222,7 @@ impl Projet {
         let p: Self = serde_json::from_str(s).map_err(|_| Refus::Fichier)?;
         let mut ids = std::collections::BTreeSet::new();
         if p.format != FORMAT
-            || p.version != VERSION
+            || !matches!(p.version, VERSION | VERSION_DU_DESCRIPTIF)
             || p.variantes.is_empty()
             || p.variantes.len() > 64
             || p.suivante == u64::MAX
@@ -211,14 +235,12 @@ impl Projet {
                     || v.position >= v.historique.len()
                     || v.historique.len() > 128
                     || v.nom.len() > 256
-                    || sensible(&v.nom)
                     || v.historique.iter().any(|e| {
                         e.operations.len() > 512
-                            || !e.operations.iter().all(Operation::valide)
+                            || !e.operations.iter().all(Operation::bien_formee)
                             || e.titre.len() > 512
                             || e.description.len() > 16384
-                            || sensible(&e.titre)
-                            || sensible(&e.description)
+                            || e.descriptif.as_ref().is_some_and(|s| s.len() > 65536)
                     })
             })
         {
@@ -226,8 +248,25 @@ impl Projet {
         }
         Ok(p)
     }
+    /// Un état sensible ne s'écrit pas : celui d'une variante refuse le projet, un pas
+    /// d'annulation se retire du fichier.
     pub fn ecrire(&self) -> Resultat<String> {
-        let texte = serde_json::to_string_pretty(self).map_err(|_| Refus::Fichier)?;
+        let mut p = self.clone();
+        for v in &mut p.variantes {
+            if sensible(&v.nom) || v.etat().sensible() {
+                return Err(Refus::Confidentiel);
+            }
+            let avant = &v.historique[..v.position];
+            v.position = avant.iter().filter(|e| !e.sensible()).count();
+            v.historique.retain(|e| !e.sensible());
+        }
+        let mut etats = p.variantes.iter().flat_map(|v| &v.historique);
+        p.version = if etats.any(|e| e.descriptif.is_some()) {
+            VERSION_DU_DESCRIPTIF
+        } else {
+            VERSION
+        };
+        let texte = serde_json::to_string_pretty(&p).map_err(|_| Refus::Fichier)?;
         Self::lire(&texte)?;
         Ok(texte)
     }
@@ -258,6 +297,32 @@ impl Projet {
         }
         Ok(())
     }
+    /// Reprend le projet sur la même image, dont le document ou les masques ont changé : tout
+    /// accord tombe, l'historique reste. Rend les variantes qui étaient validées, `None` si
+    /// rien n'a changé. Une opération qui touche une zone protégée reste refusée au rendu
+    /// ([`Scene::permet`]).
+    pub fn rattacher(&mut self, scene: &Scene) -> Resultat<Option<Vec<u64>>> {
+        let d = scene.document();
+        if self.origine != d.origine.sha256 {
+            return Err(Refus::Source);
+        }
+        if self.verifier(d).is_ok() {
+            return Ok(None);
+        }
+        self.document = crate::guide::identite(d);
+        self.zone = d.zone_gardee();
+        self.verifier(d)?;
+        let revoir = self
+            .variantes
+            .iter()
+            .filter(|v| v.etat().accord.is_some())
+            .map(|v| v.id)
+            .collect();
+        for e in self.variantes.iter_mut().flat_map(|v| &mut v.historique) {
+            e.accord = None;
+        }
+        Ok(Some(revoir))
+    }
     fn signature(&self, v: &Variante, image: &ImageRvba) -> Resultat<String> {
         let mut e = v.etat().clone();
         e.accord = None;
@@ -275,10 +340,17 @@ impl Projet {
         self.verifier(scene.document())?;
         let v = self.variantes.get(i).ok_or(Refus::Fichier)?;
         let e = v.etat();
-        if sensible(&e.titre) || sensible(&e.description) {
+        if e.textes_sensibles() {
             return Err(Refus::Confidentiel);
         }
         let image = scene.rendre(e, false)?;
+        // Deux retouches qui se chevauchent sont déjà refusées au rendu. Un élément recouvert
+        // l'est ici seulement : une variante validée auparavant garde son accord.
+        if (0..e.operations.len())
+            .any(|i| !e.operations[i].superposer && scene.recouvre(e, i).is_some())
+        {
+            return Err(Refus::Recouvrement);
+        }
         if image == scene.observee()? {
             return Err(Refus::AucunChangement);
         }

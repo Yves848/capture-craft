@@ -9,6 +9,8 @@ pub struct Decoupe {
     gauche: u32,
     haut: u32,
 }
+/// Au-delà, une découpe n'est plus un document qu'on relit.
+const MORCEAUX_MAX: usize = 4096;
 fn limites(total: u32, max: u32, repete: u32) -> Resultat<Vec<u32>> {
     if total == 0 || max == 0 || repete >= max || repete >= total {
         return Err(Incident::Dimensions);
@@ -16,8 +18,8 @@ fn limites(total: u32, max: u32, repete: u32) -> Resultat<Vec<u32>> {
     let mut positions = vec![0];
     let mut fin = 0u32;
     while fin < total {
-        if positions.len() > 4096 {
-            return Err(Incident::Budget);
+        if positions.len() > MORCEAUX_MAX {
+            return Err(Incident::Morceaux);
         }
         fin = fin
             .saturating_add(if fin == 0 { max } else { max - repete })
@@ -26,12 +28,86 @@ fn limites(total: u32, max: u32, repete: u32) -> Resultat<Vec<u32>> {
     }
     Ok(positions)
 }
+/// Ce qu'on regarde de part et d'autre d'une coupure, en pixels : une lettre ordinaire y
+/// change de forme, un trait de tableau non.
+const VOISINAGE: u32 = 16;
+
+/// Le rectangle qui s'étend `le_long` d'une coupure, et `en_travers` d'elle.
+fn bande(horizontal: bool, le_long: [u32; 2], en_travers: [u32; 2]) -> RectPx {
+    let (x, y) = if horizontal {
+        (en_travers, le_long)
+    } else {
+        (le_long, en_travers)
+    };
+    RectPx {
+        x: x[0],
+        y: y[0],
+        largeur: x[1] - x[0],
+        hauteur: y[1] - y[0],
+    }
+}
+
+/// Les bords du contenu autour d'une coupure, ligne par ligne parallèle à elle, sans ceux
+/// des traits droits qui la traversent.
+struct Bords {
+    l: usize,
+    h: usize,
+    vus: Vec<bool>,
+    portee: usize,
+}
+impl Bords {
+    fn de(image: &ImageRvba, horizontal: bool) -> Self {
+        // En largeur, on regarde un peu plus loin : entre deux lettres d'un mot, un ou deux
+        // pixels sont vides.
+        let (l, h, portee) = if horizontal {
+            (image.hauteur(), image.largeur(), 3)
+        } else {
+            (image.largeur(), image.hauteur(), 1)
+        };
+        let bord = |x: u32, y: u32| {
+            x > 0
+                && if horizontal {
+                    image.pixel(y, x) != image.pixel(y, x - 1)
+                } else {
+                    image.pixel(x, y) != image.pixel(x - 1, y)
+                }
+        };
+        let mut vus: Vec<bool> = (0..h)
+            .flat_map(|y| (0..l).map(move |x| (x, y)))
+            .map(|(x, y)| bord(x, y))
+            .collect();
+        let (l, h) = (l as usize, h as usize);
+        for x in 0..l {
+            // Un trait croisé par un autre reste un trait : trois lignes sur quatre suffisent.
+            if (0..h).filter(|y| vus[y * l + x]).count() * 4 >= h * 3 {
+                (0..h).for_each(|y| vus[y * l + x] = false);
+            }
+        }
+        Self { l, h, vus, portee }
+    }
+    /// Du contenu passe-t-il d'un côté à l'autre de la coupure ? Il en passe là où chaque
+    /// côté montre un bord, au même endroit à deux pixels près.
+    fn traverse(&self, coupure: u32) -> bool {
+        let coupure = (coupure as usize).min(self.h);
+        let bords = |lignes: std::ops::Range<usize>| -> Vec<bool> {
+            (0..self.l)
+                .map(|x| lignes.clone().any(|y| self.vus[y * self.l + x]))
+                .collect()
+        };
+        let avant = bords(coupure.saturating_sub(self.portee)..coupure);
+        let apres = bords(coupure..(coupure + self.portee).min(self.h));
+        (0..self.l)
+            .filter(|&x| avant[x])
+            .any(|x| apres[x.saturating_sub(2)..(x + 3).min(self.l)].contains(&true))
+    }
+}
+
 impl Decoupe {
     pub fn nouvelle([l, h]: [u32; 2], taille: [u32; 2], gauche: u32, haut: u32) -> Resultat<Self> {
         let x = limites(l, taille[0], gauche)?;
         let y = limites(h, taille[1], haut)?;
-        if (x.len() - 1) * (y.len() - 1) > 4096 {
-            return Err(Incident::Budget);
+        if (x.len() - 1) * (y.len() - 1) > MORCEAUX_MAX {
+            return Err(Incident::Morceaux);
         }
         Ok(Self { x, y, gauche, haut })
     }
@@ -55,44 +131,57 @@ impl Decoupe {
         let v = if horizontal { &self.x } else { &self.y };
         &v[1..v.len() - 1]
     }
-    pub fn deplacer(&mut self, horizontal: bool, indice: usize, valeur: u32) -> bool {
+    /// D'où à où une coupure se déplace : entre ses voisines, et au-delà de la bande répétée.
+    pub fn marge(&self, horizontal: bool, indice: usize) -> Option<std::ops::RangeInclusive<u32>> {
         let (v, min) = if horizontal {
-            (&mut self.x, self.gauche)
+            (&self.x, self.gauche)
         } else {
-            (&mut self.y, self.haut)
+            (&self.y, self.haut)
         };
-        if indice >= v.len() - 2 || valeur <= v[indice].max(min) || valeur >= v[indice + 2] {
+        let marge = v.get(indice)?.max(&min) + 1..=v.get(indice + 2)?.saturating_sub(1);
+        (!marge.is_empty()).then_some(marge)
+    }
+    pub fn deplacer(&mut self, horizontal: bool, indice: usize, valeur: u32) -> bool {
+        let permis = self.marge(horizontal, indice);
+        if permis.is_none_or(|m| !m.contains(&valeur)) {
             return false;
         }
+        let v = if horizontal { &mut self.x } else { &mut self.y };
         v[indice + 1] = valeur;
         true
     }
-    pub fn ajuster(&mut self, image: &ImageRvba) {
-        if self.x.last() != Some(&image.largeur()) || self.y.last() != Some(&image.hauteur()) {
-            return;
-        }
+    /// Rapproche chaque coupure de l'espace libre le plus proche, à 40 px au plus. `extraire`
+    /// rend un morceau du rendu : un assemblage n'a pas à tenir entier en mémoire.
+    pub fn ajuster(&mut self, mut extraire: impl FnMut(RectPx) -> Resultat<ImageRvba>) {
+        let (largeur, hauteur) = (self.x[self.x.len() - 1], self.y[self.y.len() - 1]);
         for horizontal in [false, true] {
-            let l = if horizontal {
-                image.hauteur()
+            let (l, h) = if horizontal {
+                (hauteur, largeur)
             } else {
-                image.largeur()
-            };
-            let h = if horizontal {
-                image.largeur()
-            } else {
-                image.hauteur()
-            };
-            let get = |x, y| {
-                if horizontal {
-                    image.pixel(y, x)
-                } else {
-                    image.pixel(x, y)
-                }
+                (largeur, hauteur)
             };
             for i in 0..self.coupures(horizontal).len() {
                 let actuel = self.coupures(horizontal)[i];
+                let debut = actuel.saturating_sub(40).max(1);
+                let fin = actuel.saturating_add(40).min(h - 1);
+                let Ok(bande) = extraire(bande(horizontal, [0, l], [debut - 1, fin + 1])) else {
+                    continue;
+                };
+                let bords = Bords::de(&bande, horizontal);
+                let get = |x: u32, y: u32| {
+                    let y = y + 1 - debut;
+                    if horizontal {
+                        bande.pixel(y, x)
+                    } else {
+                        bande.pixel(x, y)
+                    }
+                };
                 let score = |y: u32| {
                     let mut cout = u64::from(y.abs_diff(actuel));
+                    // Entre deux lettres, la colonne est vide et le mot coupé quand même.
+                    if bords.traverse(y + 1 - debut) {
+                        cout += 400
+                    }
                     for x in (0..l).step_by((l / 256).max(1) as usize) {
                         if get(x, y - 1) != get(x, y) {
                             cout += 12
@@ -103,14 +192,46 @@ impl Decoupe {
                     }
                     cout
                 };
-                if let Some(y) = (actuel.saturating_sub(40).max(1)
-                    ..=actuel.saturating_add(40).min(h - 1))
-                    .min_by_key(|y| score(*y))
-                {
+                if let Some(y) = (debut..=fin).min_by_key(|y| score(*y)) {
                     self.deplacer(horizontal, i, y);
                 }
             }
         }
+    }
+    /// La page `i` est-elle coupée à travers du contenu, en bas puis à droite ? Seul compte
+    /// un bord qu'une autre page continue.
+    pub fn tranche(
+        &self,
+        i: usize,
+        mut extraire: impl FnMut(RectPx) -> Resultat<ImageRvba>,
+    ) -> Resultat<[bool; 2]> {
+        if i >= self.nombre() {
+            return Err(Incident::Dimensions);
+        }
+        let (col, ligne) = (i % (self.x.len() - 1), i / (self.x.len() - 1));
+        let mut tranche = [false; 2];
+        for (horizontal, v, rang, w, autre, repete) in [
+            (false, &self.y, ligne, &self.x, col, self.gauche),
+            (true, &self.x, col, &self.y, ligne, self.haut),
+        ] {
+            if rang + 2 >= v.len() {
+                continue;
+            }
+            let (coupure, total) = (v[rang + 1], v[v.len() - 1]);
+            let debut = coupure.saturating_sub(VOISINAGE);
+            let fin = coupure.saturating_add(VOISINAGE).min(total);
+            // La bande répétée se coupe au même endroit que la page.
+            let repete = if autre > 0 { repete } else { 0 };
+            for etendue in [[0, repete], [w[autre], w[autre + 1]]] {
+                if etendue[0] >= etendue[1] {
+                    continue;
+                }
+                let image = extraire(bande(horizontal, etendue, [debut, fin]))?;
+                tranche[usize::from(horizontal)] |=
+                    Bords::de(&image, horizontal).traverse(coupure - debut);
+            }
+        }
+        Ok(tranche)
     }
     pub fn page(
         &self,
@@ -130,7 +251,7 @@ impl Decoupe {
         let (w, t) = (self.x[col + 1] - x, self.y[ligne + 1] - y);
         let (l, b) = (g + w, h + t);
         if u64::from(l) * u64::from(b) > LIMITE_IMAGE {
-            return Err(Incident::Budget);
+            return Err(Incident::Surface);
         }
         let mut pixels = vec![0; l as usize * b as usize * 4];
         let mut densite = None;
@@ -163,7 +284,7 @@ impl Decoupe {
 /// PDF 1.4, une seule image RVB opaque par page. Pas de police, texte OCR,
 /// lien ou pièce jointe. Les octets de chaque flux ont une longueur exacte.
 pub fn pdf(nombre: usize, mut page: impl FnMut(usize) -> Resultat<ImageRvba>) -> Resultat<Vec<u8>> {
-    if !(1..=4096).contains(&nombre) {
+    if !(1..=MORCEAUX_MAX).contains(&nombre) {
         return Err(Incident::Dimensions);
     }
     let mut octets = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n".to_vec();
@@ -185,7 +306,7 @@ pub fn pdf(nombre: usize, mut page: impl FnMut(usize) -> Resultat<ImageRvba>) ->
         let (l, h) = (image.largeur(), image.hauteur());
         let taille = l as usize * h as usize * 3;
         if octets.len().saturating_add(taille) > 160 * 1024 * 1024 {
-            return Err(Incident::Budget);
+            return Err(Incident::PdfTropLourd);
         }
         let k = (14_400. / f64::from(l.max(h))).min(72. / image.densite().map_or(96., |d| d.ppp()));
         let (w, b) = (k * l as f64, k * h as f64);

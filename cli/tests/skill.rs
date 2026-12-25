@@ -9,13 +9,14 @@
 //!   accepte et que les agents ne tronquent pas ;
 //! - **chaque exemple JSON** du skill se rend : posé sur une capture de 1920 × 1080, il
 //!   passe `ccraft rendre` ;
-//! - **chaque commande et chaque option** que le skill fait taper existe dans `ccraft`.
+//! - **chaque ligne de commande** que le skill fait taper s'appelle comme `ccraft` l'attend :
+//!   la commande, ses options et leurs valeurs.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use ccraft_coeur::{ImageRvba, encoder_png};
+use ccraft_coeur::{ImageRvba, classement::Registre, encoder_png};
 use serde_json::{Value, json};
 
 fn dossier_du_skill() -> PathBuf {
@@ -252,12 +253,74 @@ fn chaque_exemple_du_skill_se_rend() {
     assert!(eprouves > 0, "aucun exemple JSON trouvé dans le skill");
 }
 
-/// Chaque ligne `ccraft …` d'un bloc de commandes du skill nomme une commande et des options
-/// que ce `ccraft` connaît. L'aide se lance telle quelle ; pour les autres, chaque option est
-/// essayée seule : un refus pour « option inconnue » ou « commande inconnue » la condamne,
-/// un refus pour un fichier manquant non.
+/// Les mots d'une ligne de commande, comme un shell les coupe : un texte entre guillemets n'en
+/// fait qu'un, et `#` ouvre un commentaire.
+fn mots(ligne: &str) -> Vec<String> {
+    let (mut mots, mut mot) = (Vec::new(), None::<String>);
+    let mut guillemets = false;
+    for c in ligne.chars() {
+        match c {
+            '"' => {
+                guillemets = !guillemets;
+                mot.get_or_insert_default();
+            }
+            '#' if !guillemets && mot.is_none() => break,
+            c if c.is_whitespace() && !guillemets => mots.extend(mot.take()),
+            c => mot.get_or_insert_default().push(c),
+        }
+    }
+    assert!(!guillemets, "un guillemet n'est pas fermé : {ligne}");
+    mots.extend(mot);
+    mots
+}
+
+/// Un dossier où les lignes du skill se jouent sans rien toucher d'autre. Il ne contient que
+/// ce que `ccraft` ouvre en lisant ses arguments : sans ces fichiers, il s'arrêterait dessus
+/// avant d'avoir lu les options qui suivent.
+fn dossier_d_essai() -> PathBuf {
+    let essai = Path::new(env!("CARGO_MANIFEST_DIR")).join("../essai");
+    let dossier = std::env::temp_dir().join(format!("ccraft-commandes-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dossier);
+    for d in ["essai", "RACINE/.classement"] {
+        fs::create_dir_all(dossier.join(d)).unwrap();
+    }
+    for (source, copie) in [
+        ("classement.json", "action.json"),
+        ("filtres-bibliotheque.json", "filtres.json"),
+        ("extraction.json", "essai/extraction.json"),
+    ] {
+        fs::copy(essai.join(source), dossier.join(copie)).unwrap();
+    }
+    let mut registre = Registre::default();
+    registre
+        .collections
+        .insert("Incidents".into(), Default::default());
+    fs::write(
+        dossier.join("RACINE/.classement/registre.json"),
+        json!({"format":"capture-craft/classement","version":1,"registre":registre}).to_string(),
+    )
+    .unwrap();
+    dossier
+}
+
+/// Chaque ligne `ccraft …` d'un bloc de commandes du skill s'appelle comme ce `ccraft`
+/// l'attend. La ligne se joue en entier, dans un dossier où ses captures manquent : elle peut
+/// échouer pour cela, jamais pour sa syntaxe, que toutes les commandes refusent du code 2.
+/// Puis une option inventée s'ajoute au bout, et doit être refusée : une commande qui la
+/// laisserait passer, ou qui s'arrêterait avant de la lire, ne serait gardée par rien.
 #[test]
 fn chaque_commande_du_skill_existe() {
+    const SYNTAXE: Option<i32> = Some(2);
+    let dossier = dossier_d_essai();
+    let jouer = |mots: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_ccraft"))
+            .args(mots)
+            .current_dir(&dossier)
+            // Ni la configuration ni le journal de qui lance l'essai.
+            .env("CAPTURE_CRAFT_CONFIGURATION", dossier.join("conf.json"))
+            .output()
+            .unwrap()
+    };
     let mut eprouvees = 0;
     for page in pages() {
         let nom = page
@@ -270,47 +333,68 @@ fn chaque_commande_du_skill_existe() {
                 continue;
             }
             for commande in contenu.lines() {
-                let commande = commande.split('#').next().unwrap();
-                let mots: Vec<&str> = commande.split_whitespace().collect();
+                let mots = mots(commande);
                 let Some(position) = mots
                     .iter()
-                    .position(|m| *m == "ccraft" || m.ends_with("/ccraft") || *m == "ccraft.exe")
+                    .position(|m| m == "ccraft" || m.ends_with("/ccraft") || m == "ccraft.exe")
                 else {
                     continue;
                 };
-                let mots = &mots[position + 1..];
+                let mut mots: Vec<&str> = mots[position + 1..]
+                    .iter()
+                    // La bibliothèque vérifie la forme d'un identifiant en le lisant.
+                    .map(|m| {
+                        if m == "ID" {
+                            "0123456789abcdef01234567"
+                        } else {
+                            m
+                        }
+                    })
+                    .collect();
                 let ou = format!("{nom}, bloc de la ligne {ligne} : {}", commande.trim());
-                let Some(&sous_commande) = mots.first() else {
-                    panic!("{ou} : ccraft sans commande");
-                };
-                if sous_commande == "aide" || sous_commande.starts_with('-') {
-                    let sortie = ccraft(mots);
+                assert!(!mots.is_empty(), "{ou} : ccraft sans commande");
+                let sortie = jouer(&mots);
+                let erreur = String::from_utf8_lossy(&sortie.stderr).into_owned();
+                assert_ne!(
+                    sortie.status.code(),
+                    SYNTAXE,
+                    "{ou} : ccraft ne comprend pas cette ligne — {}",
+                    erreur.lines().next().unwrap_or_default()
+                );
+                if mots[0] == "aide" || mots[0].starts_with('-') {
                     assert!(sortie.status.success(), "{ou}");
-                } else {
-                    let mut essais = vec![vec![sous_commande]];
-                    essais.extend(
-                        mots.iter()
-                            .filter(|m| m.starts_with("--"))
-                            .map(|option| vec![sous_commande, option]),
-                    );
-                    for essai in essais {
-                        let erreur = String::from_utf8_lossy(&ccraft(&essai).stderr).into_owned();
-                        assert!(
-                            !erreur.contains("commande inconnue")
-                                && !erreur.contains("option inconnue"),
-                            "{ou} : {}",
-                            erreur.lines().next().unwrap_or_default()
-                        );
-                    }
                 }
+                mots.extend(["--option-inventee", "1"]);
+                assert_eq!(
+                    jouer(&mots).status.code(),
+                    SYNTAXE,
+                    "{ou} : une option inventée au bout de la ligne n'est pas refusée"
+                );
                 eprouvees += 1;
             }
         }
     }
+    let _ = fs::remove_dir_all(&dossier);
     assert!(
         eprouvees > 0,
         "aucune commande ccraft trouvée dans le skill"
     );
+}
+
+/// Une commande citée dans le texte se reconnaît à ses accents graves. Un autre signe à leur
+/// place la laisse au milieu de la phrase, et rien d'autre ne le dirait.
+#[test]
+fn une_commande_citee_l_est_entre_accents_graves() {
+    for page in pages() {
+        for (n, ligne) in fs::read_to_string(&page).unwrap().lines().enumerate() {
+            assert!(
+                !ligne.contains('§'),
+                "{}, ligne {} : {ligne}",
+                page.display(),
+                n + 1
+            );
+        }
+    }
 }
 
 #[test]
@@ -337,7 +421,8 @@ fn la_comparaison_du_skill_est_rejouable_sans_ecran() {
 #[test]
 fn le_guide_du_skill_ne_sort_que_sur_accord_en_cours() {
     use ccraft_coeur::{
-        ImageRvba, encoder_png,
+        Annotation, Couleur, Document, GenreMasque, ImageRvba, RectPx, ZoneMasque, aplatir,
+        encoder_png,
         guide::{Capture, Etape, Etat, FORMAT, Guide, VERSION},
     };
     let d = std::env::temp_dir().join(format!(
@@ -456,6 +541,37 @@ fn le_guide_du_skill_ne_sort_que_sur_accord_en_cours() {
             assert!(texte.contains("Schritt 1") && texte.contains("Lieferadresse"));
         }
     }
+    // L'écran allemand : l'allemand seul le montre, et l'export le refuse s'il manque.
+    let allemand =
+        ccraft_coeur::encoder_png(&ccraft_coeur::ImageRvba::new(4, 3, vec![90; 48]).unwrap())
+            .unwrap();
+    let info = langues.etapes[0].clone();
+    let t = langues.etapes[0]
+        .parcours
+        .traductions
+        .get_mut("de")
+        .unwrap();
+    t.ecran = Some(ccraft_coeur::guide::langues::Ecran {
+        nom: "Rechnungen".into(),
+        capture: Capture::nouvelle(None, &allemand, &allemand),
+        masque_verifie: None,
+    });
+    assert!(t.valider("de", &info));
+    assert!(langues.etapes[0].valider() && langues.approuver());
+    ecrire(&langues);
+    assert_eq!(appeler("analyser", &[]).0, 3);
+    let propre = d.join("e1/de/.originaux");
+    fs::create_dir_all(&propre).unwrap();
+    fs::write(propre.join("capture.png"), &allemand).unwrap();
+    fs::write(d.join("e1/de/rendu.png"), &allemand).unwrap();
+    assert_eq!(appeler("analyser", &[]).0, 0);
+    for (code, attendue) in [("de", &allemand), ("en", &png)] {
+        let dossier = d.join(format!("{code}-propre"));
+        let sortie = ["--langue", code, "--sortie", dossier.to_str().unwrap()];
+        assert_eq!(appeler("regenerer", &sortie).0, 0);
+        assert_eq!(&fs::read(dossier.join("01.png")).unwrap(), attendue);
+        assert_eq!(fs::read_dir(&dossier).unwrap().count(), 2);
+    }
     langues.etapes[0]
         .parcours
         .traductions
@@ -484,6 +600,41 @@ fn le_guide_du_skill_ne_sort_que_sur_accord_en_cours() {
     g.etapes[0].legende.push('!');
     ecrire(&g);
     assert_eq!(appeler("analyser", &[]).0, 3);
+    // Un masque se contrôle avant tout accord : la commande le dit et n'écrit rien.
+    let mut masque = g.clone();
+    let (mut document, _) = Document::nouveau(".originaux/capture.png", &png).unwrap();
+    document.annotations.push(Annotation::Masque {
+        zone: ZoneMasque::Rectangle(RectPx {
+            x: 1,
+            y: 1,
+            largeur: 4,
+            hauteur: 4,
+        }),
+        motif: GenreMasque::Aplat {
+            couleur: Couleur::opaque(0, 0, 0),
+        },
+    });
+    let rendu = encoder_png(&aplatir(&document, &png).unwrap().image).unwrap();
+    fs::write(d.join("e1/capture.json"), document.ecrire()).unwrap();
+    fs::write(d.join("e1/rendu.png"), &rendu).unwrap();
+    masque.etapes[0].capture = Capture::nouvelle(Some(&document), &png, &rendu);
+    masque.etapes[0].source = "e1/capture.json".into();
+    ecrire(&masque);
+    let (code, bilan) = appeler("analyser", &[]);
+    assert_eq!(
+        (code, &bilan["etapes"][0]["motif"]),
+        (3, &serde_json::json!("masque_a_controler"))
+    );
+    let refusee = d.join("refusee");
+    let refus = appeler("regenerer", &["--sortie", refusee.to_str().unwrap()]);
+    assert_eq!(refus.0, 3);
+    assert!(!refusee.exists());
+    masque.etapes[0].verifier_masques();
+    assert!(masque.etapes[0].valider() && masque.approuver());
+    ecrire(&masque);
+    assert_eq!(appeler("analyser", &[]).0, 0);
+    fs::remove_file(d.join("e1/capture.json")).unwrap();
+    fs::write(d.join("e1/rendu.png"), &png).unwrap();
     fs::write(&guide, approuve).unwrap();
     fs::write(d.join("exemple.png"), b"modifie").unwrap();
     assert_eq!(
@@ -619,7 +770,7 @@ fn maquette_affiche_les_roles_et_ne_transmet_que_les_sorties_relues() {
     };
     assert_eq!(appel("ticket", "1", "ticket", &[]).0, 0);
     let reference = m
-        .produire(1, &s, Sortie::Ticket, None, &Regles::default())
+        .produire(1, &s, Sortie::Ticket, None, &Regles::default(), false)
         .unwrap();
     for f in &reference.fichiers {
         assert_eq!(fs::read(temp.join("ticket").join(f.nom)).unwrap(), f.octets);
@@ -641,6 +792,89 @@ fn maquette_affiche_les_roles_et_ne_transmet_que_les_sorties_relues() {
     fs::write(&fichier, m.ecrire().unwrap()).unwrap();
     assert_eq!(appel("ticket", "1", "refus", &[]).0, 3);
     assert!(!temp.join("refus").exists());
+    fs::remove_dir_all(&temp).unwrap();
+}
+
+/// Critère 127.3 : une page vide ressemble à un bouton retiré. Sans rien qui prouve que c'est
+/// la même page, le contrôle ne dit pas « conforme ».
+#[test]
+fn maquette_ne_declare_pas_conforme_une_page_vide() {
+    use ccraft_coeur::{
+        Document, OrigineChargee, RectPx,
+        maquette::{Action, Operation, Projet, Scene},
+    };
+    const L: usize = 400;
+    let temp = std::env::temp_dir().join(format!("ccraft-page-vide-{}", std::process::id()));
+    fs::create_dir_all(&temp).unwrap();
+    // Un bouton et une ligne de texte ; puis la même page, sans rien.
+    let vide = [248, 250, 253, 255].repeat(L * 240);
+    let mut page = vide.clone();
+    for (x, y, l, h, c) in [(40, 120, 64, 28, [37, 99, 235])]
+        .into_iter()
+        .chain((0..9).map(|k| (150 + 9 * k, 40, 2 + k % 4, 8, [30, 41, 66])))
+    {
+        for v in y..y + h {
+            for u in x..x + l {
+                page[4 * (v * L + u)..][..3].copy_from_slice(&c);
+            }
+        }
+    }
+    let ecrire = |nom: &str, pixels| {
+        let png = encoder_png(&ImageRvba::new(L as u32, 240, pixels).unwrap()).unwrap();
+        let (d, _) = Document::nouveau(&format!("{nom}.png"), &png).unwrap();
+        fs::write(temp.join(format!("{nom}.png")), &png).unwrap();
+        let fichier = temp.join(format!("{nom}.json"));
+        fs::write(&fichier, d.ecrire()).unwrap();
+        (
+            Scene::nouvelle(&d, OrigineChargee::charger(&d.origine, &png).unwrap()).unwrap(),
+            fichier,
+        )
+    };
+    let (s, source) = ecrire("page", page.clone());
+    let mut m = Projet::nouveau(s.document());
+    let mut e = m.variantes[0].etat().clone();
+    e.titre = "Retirer le bouton".into();
+    e.operations = vec![Operation::nouvelle(
+        Action::Effacer,
+        RectPx {
+            x: 40,
+            y: 120,
+            largeur: 64,
+            hauteur: 28,
+        },
+    )];
+    let livree = s.rendre(&e, false).unwrap().octets().to_vec();
+    m.variantes[0].modifier(e);
+    m.valider(0, &s).unwrap();
+    let projet = temp.join("projet.json");
+    fs::write(&projet, m.ecrire().unwrap()).unwrap();
+    let controler = |nom: &str, pixels| {
+        let (_, nouvelle) = ecrire(nom, pixels);
+        let r = ccraft(&[
+            "maquette",
+            "controle",
+            projet.to_str().unwrap(),
+            source.to_str().unwrap(),
+            "--variante",
+            "1",
+            "--nouvelle",
+            nouvelle.to_str().unwrap(),
+            "--sortie",
+            temp.join(format!("constat-{nom}")).to_str().unwrap(),
+        ]);
+        let bilan: Value = serde_json::from_slice(&r.stdout).unwrap();
+        assert_eq!(bilan["ecrit"], true, "{bilan}");
+        let verdict = bilan["controle"]["criteres"][0]["verdict"].clone();
+        (verdict, bilan["verdict"].clone(), r.status.code())
+    };
+    assert_eq!(
+        controler("livree", livree),
+        (json!("conforme"), json!("pret"), Some(0))
+    );
+    assert_eq!(
+        controler("vide", vide),
+        (json!("non_verifie"), json!("a_revoir"), Some(3))
+    );
     fs::remove_dir_all(&temp).unwrap();
 }
 

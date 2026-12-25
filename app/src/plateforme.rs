@@ -401,6 +401,19 @@ pub fn preparer_la_selection<'a>(
     Ok(())
 }
 
+/// Les fenêtres de sélection sont ouvertes : elles se voient, et le clavier est à celle de
+/// `ecran`, celui du pointeur, ou à celle d'un autre écran. Rend vrai si le système peut encore y
+/// toucher, et qu'il faut le redire à la passe suivante.
+pub fn tenir_la_selection(ecran: &crate::capture::Ecran) -> bool {
+    #[cfg(target_os = "linux")]
+    return crate::linux::hyprland::tenir_la_selection(ecran.rang);
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = ecran;
+        false
+    }
+}
+
 /// La sélection est finie : rend le bureau comme il était, avant qu'une autre fenêtre s'ouvre.
 pub fn fermer_la_selection() {
     #[cfg(target_os = "linux")]
@@ -441,6 +454,86 @@ pub fn montrer_l_accueil(oui: bool) -> bool {
         let _ = oui;
         false
     }
+}
+
+/// Montre l'accueil devant tout, à côté de `zone`, dans le repère des écrans, là où egui ne le
+/// peut pas ; rend la place où le tenir. Rien ailleurs : c'est à egui de le faire.
+pub fn montrer_l_accueil_a_cote(zone: [f64; 4], taille: [f64; 2]) -> Option<[f64; 2]> {
+    #[cfg(target_os = "linux")]
+    if crate::linux::hyprland::present() {
+        use crate::capture::nos_fenetres::ACCUEIL;
+        return crate::linux::hyprland::montrer_a_cote(ACCUEIL, zone, taille);
+    }
+    let _ = (zone, taille);
+    None
+}
+
+/// Où ouvrir une fenêtre de cette `taille` à côté de `zone`, là où l'application la place.
+pub fn place_a_cote(zone: [f64; 4], taille: [f64; 2]) -> Option<[f64; 2]> {
+    #[cfg(target_os = "linux")]
+    if crate::linux::hyprland::present() {
+        return crate::linux::hyprland::a_cote(zone, taille);
+    }
+    let _ = (zone, taille);
+    None
+}
+
+/// L'accueil n'a plus à rester devant.
+pub fn ne_plus_tenir_l_accueil_devant() {
+    #[cfg(target_os = "linux")]
+    crate::linux::hyprland::tenir_devant(crate::capture::nos_fenetres::ACCUEIL, false);
+}
+
+/// Amène notre fenêtre `id` là où l'on est, et lui donne le clavier : sous Hyprland, une fenêtre
+/// restée sur un autre espace n'en vient pas d'elle-même.
+pub fn amener(ctx: &eframe::egui::Context, id: eframe::egui::ViewportId) {
+    #[cfg(target_os = "linux")]
+    if let Some(titre) = ctx.input(|i| i.raw.viewports.get(&id).and_then(|v| v.title.clone())) {
+        crate::linux::hyprland::amener(&titre);
+    }
+    ctx.send_viewport_cmd_to(id, eframe::egui::ViewportCommand::Focus);
+}
+
+/// Écarte notre fenêtre `id` avant une prise demandée depuis elle, et dit combien de temps
+/// attendre de plus que ce qu'on laisse à toute fenêtre pour disparaître. À défaire par
+/// [`ramener`], quoi qu'il arrive de la prise.
+pub fn ecarter(ctx: &eframe::egui::Context, id: eframe::egui::ViewportId) -> std::time::Duration {
+    // Wayland ne cache pas une fenêtre : la prise montrait la nôtre.
+    #[cfg(target_os = "linux")]
+    if let Some(attente) = ctx
+        .input(|i| i.raw.viewports.get(&id).and_then(|v| v.title.clone()))
+        .and_then(|titre: String| crate::linux::hyprland::ecarter(&titre))
+    {
+        return attente;
+    }
+    ctx.send_viewport_cmd_to(id, eframe::egui::ViewportCommand::Visible(false));
+    std::time::Duration::ZERO
+}
+
+/// Remontre la fenêtre écartée, là où elle était.
+pub fn ramener(ctx: &eframe::egui::Context, id: eframe::egui::ViewportId) {
+    #[cfg(target_os = "linux")]
+    crate::linux::hyprland::ramener();
+    ctx.send_viewport_cmd_to(id, eframe::egui::ViewportCommand::Visible(true));
+}
+
+/// Un panneau flottant titré `titre`, à demander à chaque passe où il se montre. Sous Wayland, une
+/// fenêtre ne peut demander ni à flotter ni à rester `devant` : c'est annoncé à Hyprland, qui ne
+/// reconnaît les nôtres qu'au nom de l'application.
+pub fn panneau(titre: &str, devant: bool) -> eframe::egui::ViewportBuilder {
+    use eframe::egui::{ViewportBuilder, WindowLevel};
+    #[cfg(target_os = "linux")]
+    if crate::linux::hyprland::present() {
+        crate::linux::hyprland::tenir_un_panneau(titre, devant);
+    }
+    ViewportBuilder::default()
+        .with_title(titre)
+        .with_app_id(APPLICATION)
+        .with_window_level(if devant {
+            WindowLevel::AlwaysOnTop
+        } else {
+            WindowLevel::Normal
+        })
 }
 
 /// Montre ou cache la fenêtre d'une épingle, là où egui n'y peut rien. Rend faux s'il faut y
@@ -502,6 +595,16 @@ pub fn tenir_la_taille(titre: &str, taille: [f64; 2], suivi: &mut Suivi) -> bool
     false
 }
 
+/// À appeler avant de donner une autre taille à la fenêtre titrée `titre`, pour que
+/// [`tenir_la_taille`] garde son coin.
+pub fn retenir_le_coin(titre: &str, suivi: &mut Suivi) {
+    #[cfg(target_os = "linux")]
+    if crate::linux::hyprland::present() {
+        crate::linux::hyprland::retenir_le_coin(titre, suivi);
+    }
+    let _ = (titre, suivi);
+}
+
 /// Montre le menu ouvert par [`menu_contextuel`], là où c'est une fenêtre à nous.
 pub fn montrer_le_menu(ctx: &eframe::egui::Context) {
     #[cfg(target_os = "linux")]
@@ -515,8 +618,46 @@ pub fn montrer_le_menu(ctx: &eframe::egui::Context) {
 pub fn completer_l_entree(ctx: &eframe::egui::Context, entree: &mut eframe::egui::RawInput) {
     #[cfg(target_os = "linux")]
     crate::linux::glisser::completer_l_entree(ctx, entree);
-    #[cfg(not(target_os = "linux"))]
-    let _ = (ctx, entree);
+    rendre_le_relache(ctx, entree);
+}
+
+/// La clef d'un glisser parti d'une fenêtre, dans la mémoire d'egui.
+fn glisser_parti(fenetre: eframe::egui::ViewportId) -> eframe::egui::Id {
+    eframe::egui::Id::unique(("glisser-parti", fenetre))
+}
+
+/// Un glisser vient de partir de la fenêtre de `ctx`. Le système garde le bouton jusqu'au
+/// dépôt et n'en dit pas le relâché à la fenêtre : egui croirait la carte toujours tenue, et le
+/// geste suivant sur elle n'en commencerait pas un — un glisser sur deux restait sans effet,
+/// sans un mot. [`rendre_le_relache`] le lui dit à la passe suivante.
+fn attendre_le_relache(ctx: &eframe::egui::Context) {
+    let clef = glisser_parti(ctx.viewport_id());
+    ctx.data_mut(|d| d.insert_temp(clef, true));
+    ctx.request_repaint();
+}
+
+/// Le relâché d'un glisser parti de cette fenêtre, avant ce qui vient d'arriver. S'il finit par
+/// venir du système aussi, il ne change plus rien.
+fn rendre_le_relache(ctx: &eframe::egui::Context, entree: &mut eframe::egui::RawInput) {
+    use eframe::egui::{Event, Modifiers, PointerButton};
+    let clef = glisser_parti(entree.viewport_id);
+    if ctx.data_mut(|d| d.remove_temp::<bool>(clef)).is_none() {
+        return;
+    }
+    let (la, place) = ctx.input_for(entree.viewport_id, |i| {
+        (i.pointer.has_pointer(), i.pointer.interact_pos())
+    });
+    let relache = Event::PointerButton {
+        pos: place.unwrap_or_default(),
+        button: PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    };
+    // Relâcher pose le pointeur à cet endroit : parti, il doit le rester.
+    let parti = (!la).then_some(Event::PointerGone);
+    entree
+        .events
+        .splice(0..0, std::iter::once(relache).chain(parti));
 }
 
 /// Le rayon des coins des fenêtres qu'on capture, en points.
@@ -590,7 +731,7 @@ pub fn epingle_par_titre(titre: &str, allure: &crate::epingle::Allure) {
 
 #[cfg(target_os = "windows")]
 pub fn epingle_par_titre(titre: &str, allure: &crate::epingle::Allure) {
-    use windows::Win32::Foundation::{COLORREF, HWND};
+    use windows::Win32::Foundation::COLORREF;
     use windows::Win32::Graphics::Dwm::{
         DWM_WINDOW_CORNER_PREFERENCE, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE,
         DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND,
@@ -604,7 +745,10 @@ pub fn epingle_par_titre(titre: &str, allure: &crate::epingle::Allure) {
     let Ok(poignee) = Poignee::de_la_fenetre(titre) else {
         return;
     };
-    let hwnd = HWND(poignee.0.get() as *mut std::ffi::c_void);
+    let hwnd = poignee.hwnd();
+    // Épinglée où elle était, l'image y est au pixel (issue #84). Son ombre vient des marges
+    // posées plus bas, pas de la ligne que winit prend.
+    montrer_ligne_pour_ligne(hwnd);
     let coins: DWM_WINDOW_CORNER_PREFERENCE = if allure.coins {
         DWMWCP_ROUND
     } else {
@@ -1065,11 +1209,85 @@ pub fn poser_au_dessus_de_tout(titre: &str, cadre: Option<[f64; 4]>) -> Pose {
     ))
 }
 
-/// Sous Windows, la boîte à outils pose la fenêtre en plein écran sur son moniteur, au premier
-/// plan : il n'y a rien à reprendre.
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-pub fn poser_au_dessus_de_tout(_titre: &str, _cadre: Option<[f64; 4]>) -> Pose {
-    Pose::Posee
+/// Sous Windows, la boîte à outils pose la fenêtre sur son moniteur, au premier plan. Reste à
+/// montrer l'écran figé ligne pour ligne ([`montrer_ligne_pour_ligne`]).
+#[cfg(target_os = "windows")]
+pub fn poser_au_dessus_de_tout(titre: &str, _cadre: Option<[f64; 4]>) -> Pose {
+    let Ok(poignee) = Poignee::de_la_fenetre(titre) else {
+        return Pose::Attendue;
+    };
+    if montrer_ligne_pour_ligne(poignee.hwnd()) {
+        Pose::Posee
+    } else {
+        Pose::Attendue
+    }
+}
+
+/// Fait de la fenêtre entière sa zone dessinée : son premier pixel est celui de l'écran.
+///
+/// La panne de l'issue #84 : egui demande à winit l'ombre des fenêtres sans bord, et winit la
+/// paie d'une ligne. Il descend la zone dessinée d'un pixel ; l'image sautait vers le bas à
+/// l'ouverture de la sélection, un liseré paraissait en haut, et la dernière ligne sortait de
+/// l'écran. `with_has_shadow(false)` ne vaut que pour macOS.
+///
+/// La réponse à `WM_NCCALCSIZE` passe donc avant celle de winit. À appeler du fil de la
+/// fenêtre, autant de fois qu'on veut : Windows garde une seule de ces réponses par fenêtre,
+/// et elle n'est posée de nouveau dans son cadre que si elle est encore décalée.
+#[cfg(target_os = "windows")]
+fn montrer_ligne_pour_ligne(hwnd: windows::Win32::Foundation::HWND) -> bool {
+    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+    use windows::Win32::Graphics::Gdi::ClientToScreen;
+    use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowRect, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
+        WM_NCCALCSIZE, WM_NCDESTROY,
+    };
+    const REPONSE: usize = 84;
+
+    unsafe extern "system" fn repondre(
+        hwnd: HWND,
+        message: u32,
+        w: WPARAM,
+        l: LPARAM,
+        reponse: usize,
+        _donnees: usize,
+    ) -> LRESULT {
+        // Avec `w` vrai, zéro veut dire : la zone dessinée est le rectangle proposé, entier.
+        if message == WM_NCCALCSIZE && w.0 != 0 {
+            return LRESULT(0);
+        }
+        // SAFETY: les messages d'une fenêtre vivante, rendus à qui les traitait.
+        unsafe {
+            if message == WM_NCDESTROY {
+                let _ = RemoveWindowSubclass(hwnd, Some(repondre), reponse);
+            }
+            DefSubclassProc(hwnd, message, w, l)
+        }
+    }
+
+    // SAFETY: une fenêtre de ce processus, sur le fil qui l'a créée ; Windows refuse sinon.
+    unsafe {
+        if !SetWindowSubclass(hwnd, Some(repondre), REPONSE, 0).as_bool() {
+            return false;
+        }
+        let (mut fenetre, mut dessinee) = (RECT::default(), POINT::default());
+        if GetWindowRect(hwnd, &mut fenetre).is_ok()
+            && ClientToScreen(hwnd, &mut dessinee).as_bool()
+            && (fenetre.left, fenetre.top) == (dessinee.x, dessinee.y)
+        {
+            return true;
+        }
+        SetWindowPos(
+            hwnd,
+            None,
+            0,
+            0,
+            0,
+            0,
+            SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+        )
+        .is_ok()
+    }
 }
 
 /// Où est le pointeur dans la fenêtre de `ctx`, en points d'egui, lu du système.
@@ -1240,6 +1458,20 @@ fn est_un_depot(resultat: &drag::DragResult) -> bool {
     matches!(resultat, drag::DragResult::Dropped)
 }
 
+/// Lance le glisser-déposer d'un fichier depuis la fenêtre titrée `titre`, celle de
+/// `interface` : voir [`lancer_le_glisser`].
+pub fn glisser_depuis(
+    titre: &str,
+    fichier: std::path::PathBuf,
+    apercu: Vec<u8>,
+    interface: eframe::egui::Context,
+    deposee: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+) -> Result<(), String> {
+    lancer_le_glisser(titre, fichier, apercu, interface.clone(), deposee)?;
+    attendre_le_relache(&interface);
+    Ok(())
+}
+
 /// Lance le glisser-déposer d'un fichier depuis une fenêtre fille, retrouvée par son
 /// `titre` : eframe ne donne la fenêtre du système que pour la fenêtre principale, et la
 /// bibliothèque comme chaque carte de la pile sont des fenêtres à elles (issues #10, #40).
@@ -1250,7 +1482,7 @@ fn est_un_depot(resultat: &drag::DragResult) -> bool {
 /// quand le fichier est déposé quelque part — pas quand le geste est abandonné. Sous Windows,
 /// ne rend la main qu'une fois le fichier déposé ou le geste abandonné ; sous macOS, aussitôt.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-pub fn glisser_depuis(
+fn lancer_le_glisser(
     titre: &str,
     fichier: std::path::PathBuf,
     apercu: Vec<u8>,
@@ -1282,7 +1514,7 @@ pub fn glisser_depuis(
 
 /// Sous Wayland, le glisser part de la fenêtre où le bouton est tenu : celle-ci.
 #[cfg(target_os = "linux")]
-pub fn glisser_depuis(
+fn lancer_le_glisser(
     _titre: &str,
     fichier: std::path::PathBuf,
     apercu: Vec<u8>,
@@ -1593,6 +1825,10 @@ impl Poignee {
             .map(Poignee)
             .ok_or_else(|| (crate::langue::tr().systeme.fenetre_introuvable)(titre))
     }
+
+    fn hwnd(&self) -> windows::Win32::Foundation::HWND {
+        windows::Win32::Foundation::HWND(self.0.get() as *mut std::ffi::c_void)
+    }
 }
 
 #[cfg(target_os = "windows")]
@@ -1839,6 +2075,73 @@ pub fn pictogramme(cote: u32, modele: bool) -> Vec<u8> {
 mod tests {
     use super::*;
 
+    /// Critère 113.6 : sans le nom de l'application, aucune règle de Hyprland ne le reconnaît, et
+    /// il s'ouvre en grande fenêtre rangée.
+    #[test]
+    fn un_panneau_porte_le_nom_de_l_application() {
+        use eframe::egui::WindowLevel;
+        for (devant, niveau) in [
+            (true, WindowLevel::AlwaysOnTop),
+            (false, WindowLevel::Normal),
+        ] {
+            let fenetre = panneau("Suivre le guide", devant);
+            assert_eq!(fenetre.app_id.as_deref(), Some(APPLICATION));
+            assert_eq!(fenetre.title.as_deref(), Some("Suivre le guide"));
+            assert_eq!(fenetre.window_level, Some(niveau));
+        }
+    }
+
+    /// Issue #152 : le système garde le bouton pendant un glisser vers une autre application,
+    /// et ne dit pas à la fenêtre qu'il est relâché. Pour egui, la carte restait donc tenue, et
+    /// le geste suivant sur elle ne commençait rien : un glisser sur deux ne partait pas.
+    #[test]
+    fn un_glisser_parti_laisse_le_suivant_partir_de_la_meme_carte() {
+        use eframe::egui::{self, Event, Pos2, pos2};
+        let ctx = egui::Context::default();
+        let partis = std::cell::Cell::new(0);
+        let passe = |evenements: Vec<Event>| {
+            let mut entree = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    Pos2::ZERO,
+                    egui::vec2(400.0, 300.0),
+                )),
+                events: evenements,
+                ..Default::default()
+            };
+            completer_l_entree(&ctx, &mut entree);
+            let mut sortie = ctx.run_ui(entree, |ui| {
+                let carte = egui::Rect::from_min_size(pos2(50.0, 50.0), egui::vec2(200.0, 150.0));
+                let reponse = ui.interact(
+                    carte,
+                    egui::Id::unique("carte"),
+                    egui::Sense::click_and_drag(),
+                );
+                if reponse.drag_started() {
+                    partis.set(partis.get() + 1);
+                    attendre_le_relache(ui.ctx());
+                }
+            });
+            sortie.textures_delta.clear();
+        };
+        let bouton = |pressed| Event::PointerButton {
+            pos: pos2(100.0, 100.0),
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        passe(vec![]);
+        for geste in 1..=4 {
+            passe(vec![Event::PointerMoved(pos2(100.0, 100.0))]);
+            passe(vec![bouton(true)]);
+            passe(vec![Event::PointerMoved(pos2(130.0, 120.0))]);
+            // Le système a pris le geste : le pointeur quitte la fenêtre, le relâché se perd.
+            passe(vec![Event::PointerGone]);
+            passe(vec![]);
+            assert_eq!(partis.get(), geste, "geste {geste}");
+        }
+        assert!(!ctx.input(|i| i.pointer.any_down()));
+    }
+
     /// Issue #61 : le nom d'un préréglage ou d'une application s'affiche tel quel dans le
     /// menu, `&` compris — muda ne doit pas y voir une lettre mnémonique.
     #[test]
@@ -1846,6 +2149,66 @@ mod tests {
         assert_eq!(texte_pour_muda("Zone & copier"), "Zone && copier");
         assert_eq!(texte_pour_muda("R&D"), "R&&D");
         assert_eq!(texte_pour_muda("Capturer une zone"), "Capturer une zone");
+    }
+
+    /// Issue #84, sur une fenêtre de winit faite comme egui fait celle de la sélection : sans
+    /// bord, l'ombre demandée. Sa zone dessinée commence une ligne trop bas — c'est ce que
+    /// ce test constate d'abord —, puis couvre la fenêtre au pixel, et le reste quand la
+    /// fenêtre change de place et de taille.
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn sous_windows_une_fenetre_sans_bord_se_montre_ligne_pour_ligne() {
+        use windows::Win32::Foundation::{HWND, POINT, RECT};
+        use windows::Win32::Graphics::Gdi::ClientToScreen;
+        use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetWindowRect};
+        use winit::platform::windows::{EventLoopBuilderExtWindows, WindowAttributesExtWindows};
+        use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
+        /// Le rectangle de la fenêtre, et celui de sa zone dessinée, à l'écran.
+        fn cadres(hwnd: HWND) -> [[i32; 4]; 2] {
+            let (mut fenetre, mut zone, mut coin) =
+                (RECT::default(), RECT::default(), POINT::default());
+            // SAFETY: une fenêtre de ce fil, vivante.
+            unsafe {
+                GetWindowRect(hwnd, &mut fenetre).unwrap();
+                GetClientRect(hwnd, &mut zone).unwrap();
+                assert!(ClientToScreen(hwnd, &mut coin).as_bool());
+            }
+            [
+                [fenetre.left, fenetre.top, fenetre.right, fenetre.bottom],
+                [coin.x, coin.y, coin.x + zone.right, coin.y + zone.bottom],
+            ]
+        }
+
+        let boucle = winit::event_loop::EventLoop::builder()
+            .with_any_thread(true)
+            .build()
+            .unwrap();
+        let attributs = winit::window::Window::default_attributes()
+            .with_decorations(false)
+            .with_undecorated_shadow(true)
+            .with_visible(false)
+            .with_position(winit::dpi::PhysicalPosition::new(40, 30))
+            .with_inner_size(winit::dpi::PhysicalSize::new(300, 200));
+        #[allow(deprecated)]
+        let fenetre = boucle.create_window(attributs).unwrap();
+        let RawWindowHandle::Win32(w) = fenetre.window_handle().unwrap().as_raw() else {
+            unreachable!()
+        };
+        let hwnd = HWND(w.hwnd.get() as *mut std::ffi::c_void);
+
+        let [entiere, dessinee] = cadres(hwnd);
+        assert_eq!(dessinee[1], entiere[1] + 1, "winit ne décale plus : retirer la réponse");
+        for _ in 0..2 {
+            assert!(montrer_ligne_pour_ligne(hwnd));
+            let [entiere, dessinee] = cadres(hwnd);
+            assert_eq!(dessinee, entiere);
+        }
+        fenetre.set_outer_position(winit::dpi::PhysicalPosition::new(10, 20));
+        let _ = fenetre.request_inner_size(winit::dpi::PhysicalSize::new(120, 90));
+        let [entiere, dessinee] = cadres(hwnd);
+        assert_eq!(dessinee, entiere);
+        assert_eq!(entiere, [10, 20, 130, 110]);
     }
 
     fn alpha(octets: &[u8], cote: u32, x: u32, y: u32) -> u8 {

@@ -84,7 +84,7 @@ fn rapport(dossier: &str, revues: &[Revue], json: &Value) -> Option<()> {
     let mut total = 0usize;
     for r in revues {
         for (i, s) in r.resultats.iter().enumerate() {
-            let png = encoder_png(&s.schema(r.contexte.systeme)?).ok()?;
+            let png = encoder_png(&s.schema(r.contexte.systeme, false)?).ok()?;
             total = total.checked_add(png.len())?;
             if total > 128 * 1024 * 1024 {
                 return None;

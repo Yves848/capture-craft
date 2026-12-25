@@ -1,6 +1,7 @@
 //! Un seul repère (celui du fichier), même après rognage ou zoom.
 //! Les traits deviennent des cotations uniquement sur demande.
 mod couleurs;
+mod essais;
 mod regles;
 mod toile;
 use crate::{
@@ -8,11 +9,13 @@ use crate::{
     appli::partage,
     configuration::Partage,
     dialogues::{self, Demande, Dialogue, Place},
+    formulaire::{Decimales, a_la_virgule},
     langue::tr,
 };
-use ccraft_coeur::{Couleur, Document, OrigineChargee, RectPx, illustration, mesures::*};
+use ccraft_coeur::{
+    Couleur, Document, OrigineChargee, RectPx, illustration, mesures::*, studio::projet_du_studio,
+};
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2};
-use std::sync::Arc;
 type Tuiles = Vec<(Rect, egui::TextureHandle)>;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Onglet {
@@ -33,6 +36,22 @@ struct Vue {
     doc: Document,
     photo: Observation,
     contexte: Contexte,
+    /// La dernière zone lue : l'écran se repeint bien plus souvent qu'elle ne change.
+    lue: Option<(RectPx, Option<Typographie>)>,
+}
+impl Vue {
+    /// L'image regardée et son recadrage : ce que désignent les points d'un contrôle.
+    fn capture(&self) -> (String, RectPx) {
+        (self.doc.origine.sha256.clone(), self.photo.zone())
+    }
+}
+/// Une revue de la session, et de quoi reconnaître la capture contrôlée. Son nom reste dans la
+/// fenêtre : l'export n'écrit que la revue.
+struct Passee {
+    revue: Revue,
+    capture: (String, RectPx),
+    nom: String,
+    heure: String,
 }
 struct Groupe {
     cadre: RectPx,
@@ -70,7 +89,7 @@ pub struct Inspecteur {
     axe: usize,
     projet: Projet,
     brouillon: Option<(Option<usize>, Regle)>,
-    historique: Vec<(Arc<Projet>, Revue)>,
+    historique: Vec<Passee>,
     revue: Option<usize>,
     dialogue: Option<Dialogue<Fichier>>,
     message: Option<&'static str>,
@@ -80,18 +99,25 @@ pub struct Inspecteur {
 fn bouton(ui: &mut egui::Ui, texte: &str, permis: bool) -> bool {
     ui.add_enabled(permis, egui::Button::new(texte)).clicked()
 }
+fn nom_du_systeme(s: Systeme) -> &'static str {
+    match s {
+        Systeme::Macos => "macOS",
+        Systeme::Windows => tr().mesures.windows,
+        Systeme::Linux => tr().mesures.linux,
+    }
+}
 fn systeme(ui: &mut egui::Ui, s: &mut Option<Systeme>) -> bool {
     let t = &tr().mesures;
     let avant = *s;
     ui.horizontal_wrapped(|ui| {
         ui.label(t.systeme);
-        for (v, nom) in [
-            (None, "?"),
-            (Some(Systeme::Macos), "macOS"),
-            (Some(Systeme::Windows), t.windows),
-            (Some(Systeme::Linux), t.linux),
+        for v in [
+            None,
+            Some(Systeme::Macos),
+            Some(Systeme::Windows),
+            Some(Systeme::Linux),
         ] {
-            ui.selectable_value(s, v, nom);
+            ui.selectable_value(s, v, v.map_or("?", nom_du_systeme));
         }
     });
     avant != *s
@@ -108,6 +134,26 @@ fn editer(ui: &mut egui::Ui, p: &mut Position, z: RectPx) {
             .range(z.y..=z.y + z.hauteur),
     );
 }
+/// Le vide entre deux composants, dans une direction. `None` s'ils se recouvrent dans cette
+/// direction : côte à côte, ils n'ont pas d'espacement en hauteur.
+fn vide(a: RectPx, b: RectPx, en_hauteur: bool) -> Option<u32> {
+    let bornes = |z: RectPx| match en_hauteur {
+        true => (z.y, z.y + z.hauteur),
+        false => (z.x, z.x + z.largeur),
+    };
+    let (a, b) = (bornes(a), bornes(b));
+    b.0.checked_sub(a.1).or_else(|| a.0.checked_sub(b.1))
+}
+/// Une cote telle qu'elle se lit et se copie : sa mesure à la virgule de l'interface, son libellé
+/// comme il a été tapé.
+fn lue(c: &Cote) -> String {
+    let mesure = a_la_virgule(c.mesure());
+    if c.libelle.is_empty() {
+        mesure
+    } else {
+        format!("{} · {mesure}", c.libelle)
+    }
+}
 fn cote_initiale(z: RectPx) -> Cote {
     let a = [z.x + z.largeur / 4, z.y + z.hauteur / 2];
     Cote {
@@ -120,6 +166,21 @@ fn cote_initiale(z: RectPx) -> Cote {
     }
 }
 impl Inspecteur {
+    /// Quitter perdrait des cotes ou des règles.
+    pub fn a_perdre(&self) -> bool {
+        self.modifie || self.cotes != self.vue.doc.cotes
+    }
+    /// La question de quitter est à l'écran.
+    pub fn en_question(&self) -> bool {
+        self.sortir
+    }
+    pub fn demander_a_quitter(&mut self) {
+        self.sortir = true;
+    }
+    #[cfg(test)]
+    pub fn changer_pour_l_essai(&mut self) {
+        self.cotes.push(self.selection.clone());
+    }
     pub fn nouveau(
         d: &Document,
         o: &OrigineChargee,
@@ -146,10 +207,10 @@ impl Inspecteur {
                 break;
             }
         }
+        // Le même nom que dans le Studio : deux projets accentués ne se confondent pas.
         let projet = c
             .projet()
-            .filter(|s| identifiant(s))
-            .unwrap_or_else(|| "local".into());
+            .map_or_else(|| "local".into(), |n| projet_du_studio(&n));
         Some(Self {
             vue: Vue {
                 doc: d.clone(),
@@ -159,6 +220,7 @@ impl Inspecteur {
                     echelle,
                     ..Default::default()
                 },
+                lue: None,
             },
             depart: None,
             prive,
@@ -222,7 +284,11 @@ impl Inspecteur {
         }
         if let Some(k) = contexte.echelle {
             ui.horizontal_wrapped(|ui| {
-                ui.strong(format!("{}  {k:.3}×", t.densite));
+                ui.strong(format!(
+                    "{}  {}×",
+                    t.densite,
+                    a_la_virgule(format_args!("{k:.3}"))
+                ));
                 let mut logique = self.selection.echelle.is_some();
                 if ui.checkbox(&mut logique, t.logique).changed() {
                     self.selection.echelle = logique.then_some(k);
@@ -236,7 +302,8 @@ impl Inspecteur {
                 egui::DragValue::new(&mut self.etalonnage)
                     .speed(0.01)
                     .range(0.01..=100.)
-                    .suffix("×"),
+                    .suffix("×")
+                    .decimales(),
             );
             if ui.button(t.etalonnage).clicked() {
                 contexte.echelle = Some(self.etalonnage);
@@ -292,7 +359,7 @@ impl Inspecteur {
         if self.selection.axe == Axe::Vertical {
             self.selection.b[0] = self.selection.a[0]
         }
-        let valeur = self.selection.texte();
+        let valeur = lue(&self.selection);
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(&valeur).size(20.).strong());
             if ui.button(t.copier).clicked() {
@@ -304,6 +371,7 @@ impl Inspecteur {
         self.densite(ui);
         ui.add(
             egui::TextEdit::singleline(&mut self.selection.libelle)
+                .id_salt("libelle-de-la-cote")
                 .hint_text(t.libelle)
                 .char_limit(96),
         );
@@ -350,7 +418,7 @@ impl Inspecteur {
             for (i, c) in self.cotes.iter().enumerate() {
                 ui.horizontal_wrapped(|ui| {
                     if ui
-                        .selectable_label(self.active == Some(i), c.texte())
+                        .selectable_label(self.active == Some(i), lue(c))
                         .clicked()
                     {
                         self.active = Some(i);
@@ -395,17 +463,37 @@ impl Inspecteur {
             return;
         }
         ui.strong(format!("{} × {} px", z.largeur, z.hauteur));
-        let fmt =
-            |v: Option<f64>| v.map_or_else(|| t.indetermine.to_owned(), |v| format!("{v:.1} px"));
+        let fmt = |v: Option<f64>| {
+            v.map_or_else(
+                || t.indetermine.to_owned(),
+                |v| a_la_virgule(format_args!("{v:.1} px")),
+            )
+        };
         ui.label(format!("{} · {}", t.rayon, fmt(self.vue.photo.rayon(z))));
         ui.strong(t.typo);
-        if let Some(f) = self.vue.photo.typographie(z) {
+        if self.vue.lue.as_ref().is_none_or(|(lue, _)| *lue != z) {
+            self.vue.lue = Some((z, self.vue.photo.typographie(z)));
+        }
+        if let Some((_, Some(f))) = &self.vue.lue {
+            // Deux corps possibles se montrent tous les deux : l'image ne les départage pas.
+            let tailles: Vec<_> = f
+                .tailles
+                .iter()
+                .map(|v| a_la_virgule(format_args!("{v:.1}")))
+                .collect();
+            let taille = if tailles.is_empty() {
+                t.indetermine.to_owned()
+            } else {
+                format!("{} px", tailles.join(&format!(" {} ", t.ou)))
+            };
+            let graisse = match f.grasse {
+                Some(true) => t.grasse,
+                Some(false) => t.normale,
+                None => t.indetermine,
+            };
             ui.label(format!(
-                "{} ≈ {:.1} px · {} ≈ {}",
-                t.taille,
-                f.taille,
-                t.graisse,
-                if f.grasse { t.grasse } else { t.normale }
+                "{} ≈ {taille} · {} ≈ {graisse}",
+                t.taille, t.graisse
             ));
             ui.label(format!(
                 "{} ≈ {} · {} ≈ {} px",
@@ -434,9 +522,18 @@ impl Inspecteur {
             editer(ui, &mut self.repere, self.vue.photo.zone());
         });
         ui.horizontal_wrapped(|ui| {
-            for (i, n) in [t.gauche, t.haut, t.a_droite, t.bas, t.centre, t.espacement]
-                .into_iter()
-                .enumerate()
+            for (i, n) in [
+                t.gauche,
+                t.haut,
+                t.a_droite,
+                t.bas,
+                t.centre,
+                t.centre_haut,
+                t.espacement,
+                t.espacement_haut,
+            ]
+            .into_iter()
+            .enumerate()
             {
                 ui.selectable_value(&mut self.axe, i, n);
             }
@@ -452,19 +549,22 @@ impl Inspecteur {
         let mut precedent = None;
         for (i, g) in self.groupe.iter_mut().enumerate() {
             let z = g.cadre;
+            let [x, y] = self.repere;
             let valeur = match self.axe {
-                0 => z.x.abs_diff(self.repere[0]),
-                1 => z.y.abs_diff(self.repere[1]),
-                2 => (z.x + z.largeur).abs_diff(self.repere[0]),
-                3 => (z.y + z.hauteur).abs_diff(self.repere[1]),
-                4 => (z.x + z.largeur / 2).abs_diff(self.repere[0]),
-                _ => z.x.abs_diff(precedent.unwrap_or(self.repere[0])),
+                0 => Some(z.x.abs_diff(x)),
+                1 => Some(z.y.abs_diff(y)),
+                2 => Some((z.x + z.largeur).abs_diff(x)),
+                3 => Some((z.y + z.hauteur).abs_diff(y)),
+                4 => Some((z.x + z.largeur / 2).abs_diff(x)),
+                5 => Some((z.y + z.hauteur / 2).abs_diff(y)),
+                axe => precedent.and_then(|p| vide(p, z, axe == 7)),
             };
+            let lue = valeur.map_or_else(|| "—".to_owned(), |v| format!("{v} px"));
             ui.horizontal_wrapped(|ui| {
                 if ui
                     .selectable_label(
                         z == rectangle(self.selection.a, self.selection.b),
-                        format!("{} · {valeur} px", i + 1),
+                        format!("{} · {lue}", i + 1),
                     )
                     .clicked()
                 {
@@ -476,8 +576,8 @@ impl Inspecteur {
                 }
             });
             if !g.exclu {
-                liste.push(valeur);
-                precedent = Some(z.x + z.largeur);
+                liste.extend(valeur);
+                precedent = Some(z);
             }
         }
         if let Some(z) = choix {
@@ -492,7 +592,7 @@ impl Inspecteur {
         self.suivre(ui, c);
         let t = &tr().mesures;
         let mut fin = None;
-        ui.visuals_mut().selection.stroke.color = apparence::jetons().sur_accent;
+        let demandees = self.sortir.then(|| self.cotes.clone());
         ui.horizontal_wrapped(|ui| {
             ui.heading(t.titre);
             for (vue, nom) in [
@@ -513,7 +613,8 @@ impl Inspecteur {
             ui.add(
                 egui::Slider::new(&mut self.zoom, 0.5..=12.)
                     .suffix("×")
-                    .logarithmic(true),
+                    .logarithmic(true)
+                    .decimales(),
             );
         });
         ui.separator();
@@ -546,6 +647,10 @@ impl Inspecteur {
                 },
             );
         });
+        // La question portait sur d'autres cotes : elle se repose.
+        if demandees.is_some_and(|c| c != self.cotes) {
+            self.sortir = false;
+        }
         ui.separator();
         ui.horizontal_wrapped(|ui| {
             if crate::composants::bouton_principal(
@@ -573,7 +678,7 @@ impl Inspecteur {
                 },
                 self.dialogue.is_none(),
             ) {
-                if !self.sortir && (self.modifie || self.cotes != self.vue.doc.cotes) {
+                if !self.sortir && self.a_perdre() {
                     self.sortir = true
                 } else {
                     fin = Some(None)
@@ -583,7 +688,12 @@ impl Inspecteur {
                 self.revenir();
             }
             if self.sortir {
-                ui.strong(t.confirmation);
+                if self.modifie {
+                    ui.strong(t.regles_perdues);
+                }
+                if self.cotes != self.vue.doc.cotes {
+                    ui.strong(t.cotes_perdues);
+                }
             } else if let Some(s) = self.message {
                 ui.label(s);
             } else if self.prive {

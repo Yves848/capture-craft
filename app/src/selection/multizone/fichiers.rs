@@ -68,7 +68,7 @@ fn ecrire(p: &Path, octets: &[u8]) -> Result<(), String> {
     })?;
     fichier
         .write_all(octets)
-        .and_then(|()| fichier.sync_all())
+        .and_then(|()| crate::disque::forcer(&fichier))
         .map_err(|e| deux_points(p.display(), e))
 }
 

@@ -221,12 +221,20 @@ pub(super) struct Memoire {
     pub cle: String,
     pub ecran: Ecran,
     pub incident: bool,
+    /// L'écran de la fenêtre, d'après la dernière réponse de Hyprland.
     #[cfg(target_os = "linux")]
-    sortie: Option<String>,
+    montre: Option<crate::linux::hyprland::Reperes>,
     #[cfg(target_os = "linux")]
-    demande: Option<std::sync::mpsc::Receiver<Option<String>>>,
+    demande: Option<std::sync::mpsc::Receiver<Option<crate::linux::hyprland::Reperes>>>,
     #[cfg(target_os = "linux")]
     interroge: Option<Instant>,
+}
+
+/// La clé d'un écran : son empreinte, pour que rien ne s'en lise sur le disque.
+fn identite(taille: Vec2, densite: f32, sortie: &str) -> String {
+    let (l, h) = (taille.x.round(), taille.y.round());
+    let id = format!("{l}x{h}@{}-{sortie}", (densite * 100.).round());
+    ccraft_coeur::empreinte_sha256(id.as_bytes())
 }
 
 impl Memoire {
@@ -319,6 +327,15 @@ impl Memoire {
         true
     }
     pub fn suivre(&mut self, ctx: &egui::Context, titre: &str, tiroir: bool) -> bool {
+        #[cfg(target_os = "linux")]
+        {
+            self.interroger(ctx, titre);
+            if let Some(m) = &self.montre {
+                let [l, h] = m.taille.map(|v| v as f32);
+                let id = identite(Vec2::new(l, h), m.echelle as f32, &m.nom);
+                return self.basculer(id, tiroir);
+            }
+        }
         let (taille, densite) = ctx.input(|i| {
             (
                 i.viewport().monitor_size,
@@ -332,26 +349,21 @@ impl Memoire {
             return self.basculer(ccraft_coeur::empreinte_sha256(b"local"), tiroir);
         };
         let sortie = self.sortie(ctx, titre).unwrap_or_default();
-        let id = format!(
-            "{}x{}@{}-{}",
-            s.x.round(),
-            s.y.round(),
-            (densite.unwrap_or(1.) * 100.).round(),
-            sortie
-        );
-        self.basculer(ccraft_coeur::empreinte_sha256(id.as_bytes()), tiroir)
+        let id = identite(s, densite.unwrap_or(1.), &sortie);
+        self.basculer(id, tiroir)
     }
+    /// Demande de temps en temps à Hyprland l'écran de la fenêtre titrée `titre`.
     #[cfg(target_os = "linux")]
-    fn sortie(&mut self, ctx: &egui::Context, titre: &str) -> Option<String> {
+    fn interroger(&mut self, ctx: &egui::Context, titre: &str) {
         use crate::linux::hyprland;
         if !hyprland::present() || titre.is_empty() {
-            return None;
+            return;
         }
         if let Some(rx) = &self.demande
             && let Ok(v) = rx.try_recv()
         {
             if v.is_some() {
-                self.sortie = v;
+                self.montre = v;
             }
             self.demande = None;
         }
@@ -363,24 +375,15 @@ impl Memoire {
             let ctx = ctx.clone();
             let titre = titre.to_owned();
             std::thread::spawn(move || {
-                let sortie = hyprland::clients()
-                    .ok()
-                    .and_then(|v| {
-                        v.into_iter()
-                            .find(|c| c.pid == std::process::id() as i64 && c.titre == titre)
-                    })
-                    .and_then(|c| {
-                        hyprland::moniteurs()
-                            .ok()?
-                            .into_iter()
-                            .find(|m| m.id == c.moniteur)
-                    })
-                    .map(|m| m.nom);
-                let _ = tx.send(sortie);
+                let _ = tx.send(hyprland::ecran_de(&titre));
                 ctx.request_repaint_of(fenetre);
             });
         }
-        self.sortie.clone()
+    }
+    /// Tant que Hyprland n'a pas répondu, et sur un autre bureau.
+    #[cfg(target_os = "linux")]
+    fn sortie(&self, _: &egui::Context, _: &str) -> Option<String> {
+        None
     }
     #[cfg(target_os = "windows")]
     fn sortie(&self, ctx: &egui::Context, _: &str) -> Option<String> {
@@ -441,6 +444,43 @@ mod tests {
         std::env::temp_dir()
             .join(format!("ccraft-poste-{}-{nom}", std::process::id()))
             .join("espaces.json")
+    }
+
+    /// 166.2 : un écran débranché, winit garde sa taille quand Hyprland nomme déjà l'autre. La
+    /// disposition se cherchait, et s'écrivait, pour un écran qui n'existe pas.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn la_disposition_suit_l_ecran_restant_quand_l_autre_est_debranche() {
+        use crate::linux::hyprland::Reperes;
+        let mut m = Memoire::charger(chemin("debranche"));
+        let mut suivre = |montre: Option<(&str, [f64; 2], f64)>| {
+            m.montre = montre.map(|(nom, taille, echelle)| Reperes {
+                nom: nom.into(),
+                taille,
+                echelle,
+            });
+            let vue = egui::ViewportInfo {
+                monitor_size: Some(Vec2::new(960., 540.)),
+                native_pixels_per_point: Some(2.),
+                ..Default::default()
+            };
+            let entree = egui::RawInput {
+                viewports: [(egui::ViewportId::ROOT, vue)].into_iter().collect(),
+                ..Default::default()
+            };
+            let ctx = egui::Context::default();
+            let mut sortie = ctx.run_ui(entree, |ui| {
+                m.suivre(ui.ctx(), "", false);
+            });
+            sortie.textures_delta.clear();
+            m.cle.clone()
+        };
+        let cle = |id: &str| empreinte_sha256(id.as_bytes());
+        assert_eq!(suivre(None), cle("960x540@200-"));
+        let externe = ("DP-2", [960., 540.], 2.);
+        assert_eq!(suivre(Some(externe)), cle("960x540@200-DP-2"));
+        let portable = ("eDP-1", [1440.2, 810.1], 1.3333334);
+        assert_eq!(suivre(Some(portable)), cle("1440x810@133-eDP-1"));
     }
 
     #[test]

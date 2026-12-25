@@ -51,6 +51,7 @@ use crate::appli::nombre_d_annotations;
 use crate::bibliotheque::{
     self, Bibliotheque, Corbeille, CorbeilleDuSysteme, Fiche, Inventaire, Signature, Sortie,
 };
+use crate::catalogue::{self, Fichiers, Motif};
 use crate::chrome::{self, Element, Evenement, Genre, Groupe};
 use crate::composants::{self, Message};
 use crate::configuration::{self, Partage};
@@ -240,6 +241,8 @@ enum Case {
 }
 
 mod classement;
+mod retenue;
+use classement::motif;
 pub struct Gestionnaire {
     classement: classement::Panneau,
     ctx: egui::Context,
@@ -263,6 +266,9 @@ pub struct Gestionnaire {
     lecture_montree: u64,
     lecture: Option<Receiver<Inventaire>>,
     relire_ensuite: bool,
+    /// La bibliothèque, chemin résolu, et les écritures de son registre que montre la dernière
+    /// lecture lancée.
+    registre_lu: (PathBuf, u64),
     recherche: String,
     /// Les captures qui répondent à la recherche, et pour quelle recherche et quelle lecture.
     filtre: (String, u64, Vec<usize>),
@@ -276,6 +282,8 @@ pub struct Gestionnaire {
     mode_operatoire: Option<mode_operatoire::Dialogue>,
     direct: Option<Box<crate::instant::direct::Presentation>>,
     instant: Option<crate::instant::Atelier>,
+    /// La relecture, la synthèse ou l'extraction retient la fermeture demandée.
+    atelier_retient: bool,
     relecture: Option<Box<crate::relecture::Atelier>>,
     diffusion: Option<Box<crate::diffusion::Atelier>>,
     pub(crate) recette: Option<crate::recette::Atelier>,
@@ -352,12 +360,14 @@ impl Gestionnaire {
             lecture_montree: 0,
             lecture: None,
             relire_ensuite: false,
+            registre_lu: Default::default(),
             recherche: String::new(),
             filtre: (String::new(), 0, Vec::new()),
             vue_du_filtre: Vue::Toutes,
             choisies: Vec::new(),
             mode_operatoire: None,
             instant: None,
+            atelier_retient: false,
             relecture: None,
             diffusion: None,
             direct: None,
@@ -408,6 +418,10 @@ impl Gestionnaire {
         }
         let (envoi, recu) = mpsc::channel();
         let racine = self.bibliotheque.racine().to_path_buf();
+        // Compté avant de lire : ce qui s'écrit pendant la lecture en demande une autre.
+        let resolue = racine.canonicalize().unwrap_or_else(|_| racine.clone());
+        self.registre_lu = (resolue, 0);
+        self.registre_a_jour();
         let ctx = self.ctx.clone();
         let hote = self.hote;
         let persister = !self.configuration.profils().confidentiel();
@@ -444,12 +458,23 @@ impl Gestionnaire {
         }
     }
 
+    /// Le registre montré comprend toutes les écritures faites jusqu'ici.
+    fn registre_a_jour(&mut self) {
+        self.registre_lu.1 = catalogue::ecritures(&self.registre_lu.0);
+    }
+
     /// Ce que la fenêtre demande à la chaîne depuis la dernière fois.
     pub(crate) fn actualisation(&mut self) -> Option<&mut crate::actualisation::Actualisation> {
         self.mode_operatoire.as_mut()?.actualisation()
     }
 
-    pub(crate) fn demande_de_prise(&mut self) -> Option<Option<crate::selection::DerniereZone>> {
+    /// Une procédure en cours d'enregistrement, pour un essai mené d'ailleurs.
+    #[cfg(test)]
+    pub(crate) fn enregistrer_une_procedure(&mut self) {
+        self.mode_operatoire = Some(crate::mode_operatoire::Dialogue::avec_une_procedure());
+    }
+
+    pub(crate) fn demande_de_prise(&mut self) -> Option<crate::selection::Reprise> {
         if let Some(a) = &mut self.recette {
             return a.demande_de_prise();
         }
@@ -811,19 +836,8 @@ impl Gestionnaire {
             Geste::Guides => self.mode_operatoire = Some(mode_operatoire::Dialogue::new(vec![])),
             Geste::Comparer => {
                 if let [a, b] = self.choisies.as_slice() {
-                    let source = |p: &std::path::Path| {
-                        crate::comparaison::Source::fichier(p, &self.configuration)
-                    };
-                    match source(a).and_then(|a| Ok((a, source(b)?))) {
-                        Ok((a, b)) => {
-                            self.comparaison = Some(crate::comparaison::Comparaison::nouvelle(
-                                a,
-                                b,
-                                &self.configuration,
-                            ))
-                        }
-                        Err(e) => self.signaler(e),
-                    }
+                    let (a, b) = (a.clone(), b.clone());
+                    self.comparer_les_fichiers(&a, &b);
                 }
             }
             Geste::Copier => self.copier(),
@@ -946,18 +960,42 @@ impl Gestionnaire {
         }
     }
 
+    /// Ce qui retient `fiche` hors de la corbeille, et si le bilan doit se confirmer d'abord :
+    /// le registre la connaît, une suppression s'est arrêtée en route, ou elle est épinglée.
+    fn retenue(&self, fiche: &Fiche) -> (Vec<Motif>, bool) {
+        let r = self.bibliotheque.racine();
+        let Ok(reg) = catalogue::lire(r) else {
+            return (vec![Motif::Bibliotheque], true);
+        };
+        let bilan = Fichiers::de(r, &fiche.visible).and_then(|f| {
+            Ok((
+                catalogue::bilan(r, &reg, &f)?,
+                reg.fiches.contains_key(&f.cle),
+            ))
+        });
+        let Ok((bilan, connue)) = bilan else {
+            return (vec![Motif::Illisible], true);
+        };
+        let mut motifs = bilan.motifs;
+        if self.ouverte.as_ref() == Some(&fiche.visible) && !motifs.contains(&Motif::Ouverte) {
+            motifs.insert(0, Motif::Ouverte);
+        }
+        // Épinglée, elle ne part pas d'un coup : le bilan le dit d'abord.
+        let epinglee = crate::epingle::atelier::epinglee(&self.ctx, &fiche.visible);
+        (motifs, bilan.reprise || connue || epinglee)
+    }
+
     fn jeter(&mut self) {
         let Some(fiche) = self.fiche_choisie().cloned() else {
             return;
         };
-        let r = self.bibliotheque.racine();
-        let controle = || -> std::io::Result<bool> {
-            let f = crate::catalogue::Fichiers::de(r, &fiche.visible)?;
-            let reg = crate::catalogue::lire(r)?;
-            Ok(crate::catalogue::bilan(r, &reg, &f)?.bloque || reg.fiches.contains_key(&f.cle))
-        };
-        if self.ouverte.as_ref() == Some(&fiche.visible) || controle().unwrap_or(true) {
-            self.signaler(tr().classement.verrou);
+        let (motifs, a_confirmer) = self.retenue(&fiche);
+        if !motifs.is_empty() || a_confirmer {
+            if motifs.is_empty() {
+                self.dire(tr().classement.a_confirmer);
+            } else {
+                self.signaler(dire_les_motifs(&motifs));
+            }
             self.classement.ouvrir_nettoyage();
             self.preparer_nettoyage();
             return;
@@ -1034,6 +1072,20 @@ impl Gestionnaire {
         self.relire();
     }
 
+    fn comparer_les_fichiers(&mut self, a: &Path, b: &Path) {
+        let source = |p| crate::comparaison::Source::fichier(p, &self.configuration);
+        match source(a).and_then(|a| Ok((a, source(b)?))) {
+            Ok((a, b)) => {
+                self.comparaison = Some(crate::comparaison::Comparaison::nouvelle(
+                    a,
+                    b,
+                    &self.configuration,
+                ))
+            }
+            Err(e) => self.signaler(e),
+        }
+    }
+
     fn restaurer(&mut self) {
         let orphelines = self
             .inventaire
@@ -1062,21 +1114,30 @@ impl Gestionnaire {
             .map(|i| i.orphelines.clone())
             .unwrap_or_default();
         let r = self.bibliotheque.racine();
-        let reg = crate::catalogue::lire(r);
-        let echecs: Vec<String> = orphelines
-            .iter()
-            .filter_map(|f| {
-                if reg.as_ref().is_err()
-                    || reg
-                        .as_ref()
-                        .is_ok_and(|reg| reg.fiches.contains_key(&f.cle))
-                    || Some(&f.visible) == self.ouverte.as_ref()
-                {
-                    return Some(tr().classement.verrou.into());
+        let reg = catalogue::lire(r);
+        let jeter = |f: &Fiche| -> Result<(), String> {
+            if Some(&f.visible) == self.ouverte.as_ref() {
+                return Err(motif(Motif::Ouverte).into());
+            }
+            let Ok(reg) = &reg else {
+                return Err(motif(Motif::Bibliotheque).into());
+            };
+            if !reg.fiches.contains_key(&f.cle) {
+                return bibliotheque::jeter(f, self.corbeille.as_ref());
+            }
+            // Le registre la connaît : ses protections valent encore, et sa fiche part avec elle.
+            catalogue::modifier(r, |reg| {
+                let motifs = catalogue::protections(r, reg, &Fichiers::nouveau(r, &f.cle)?)?;
+                if !motifs.is_empty() {
+                    return Err(std::io::Error::other(dire_les_motifs(&motifs)));
                 }
-                bibliotheque::jeter(f, self.corbeille.as_ref()).err()
+                bibliotheque::jeter(f, self.corbeille.as_ref()).map_err(std::io::Error::other)?;
+                reg.fiches.remove(&f.cle);
+                Ok(())
             })
-            .collect();
+            .map_err(|e| e.to_string())
+        };
+        let echecs: Vec<String> = orphelines.iter().filter_map(|f| jeter(f).err()).collect();
         if echecs.is_empty() {
             self.dire(tr().bibliotheque.originaux_a_la_corbeille);
         } else {
@@ -1173,7 +1234,11 @@ impl Gestionnaire {
         };
         match dialogue.recevoir() {
             Some(Ok(dossier)) => {
+                let fermait = dialogue.ferme_la_fenetre();
                 self.mode_operatoire = None;
+                if fermait {
+                    self.reprendre_la_fermeture();
+                }
                 let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
                 let texte = configuration::avec_note(
                     tr().mode_operatoire.exporte,
@@ -1199,6 +1264,10 @@ impl Gestionnaire {
             return;
         };
         let issue = dialogue.afficher(ctx, &mut self.apercus, inventaire, &self.configuration);
+        if dialogue.reprend_la_fermeture() {
+            self.reprendre_la_fermeture();
+            ctx.request_repaint();
+        }
         self.repondre_au_mode_operatoire(issue);
         let choisi = dialogues::suivre(&mut self.choix_du_dossier, ctx, Place::Fenetre);
         if let Some(((), Some(parent))) = choisi {
@@ -1211,12 +1280,19 @@ impl Gestionnaire {
 
     /// Ce que demande le dialogue de l'export : renoncer, ou choisir où écrire.
     fn repondre_au_mode_operatoire(&mut self, issue: Option<Issue>) {
+        let fermait = (self.mode_operatoire.as_ref()).is_some_and(|g| g.ferme_la_fenetre());
         // On choisit déjà où : l'export attend la réponse, et reste celui qu'elle concerne.
-        if self.choix_du_dossier.is_some() {
+        if self.choix_du_dossier.is_some() && !fermait {
             return;
         }
         match issue {
-            Some(Issue::Annuler) => self.mode_operatoire = None,
+            Some(Issue::Annuler) => {
+                self.mode_operatoire = None;
+                if fermait {
+                    self.reprendre_la_fermeture();
+                    self.ctx.request_repaint();
+                }
+            }
             Some(Issue::Relire) => {
                 if let Some(g) = &self.mode_operatoire {
                     self.relecture = Some(crate::relecture::Atelier::etapes(
@@ -1236,7 +1312,12 @@ impl Gestionnaire {
                 }
             }
             Some(Issue::Exporter) => {
-                let depart = self.dossier_d_export.clone().or_else(dirs::document_dir);
+                // Le dossier du dernier export a pu disparaître : on repart des documents.
+                let depart = self
+                    .dossier_d_export
+                    .clone()
+                    .filter(|d| d.is_dir())
+                    .or_else(dirs::document_dir);
                 let demande = Demande::dossier(tr().mode_operatoire.choisir_le_dossier)
                     .depuis(depart.as_deref());
                 self.choix_du_dossier = Some(Dialogue::nouveau(demande, ()));
@@ -1559,7 +1640,8 @@ impl Gestionnaire {
         (self.nombre_montre(inventaire), racine)
     }
 
-    /// Combien la grille montre de captures, et ce que la recherche ne voit pas encore.
+    /// Combien la grille montre de captures, texte cherché ou filtre, et ce que la recherche
+    /// ne voit pas encore.
     fn nombre_montre(&self, inventaire: &Inventaire) -> String {
         let b = &tr().bibliotheque;
         let total = match self.forme {
@@ -1571,8 +1653,11 @@ impl Gestionnaire {
             Forme::Tiroir => inventaire.captures.len(),
         };
         let mut texte = (b.nombre_de_captures)(total);
-        if !self.recherche.trim().is_empty() {
+        let cherche = !self.recherche.trim().is_empty();
+        if cherche || self.classement.filtree() {
             texte.push_str(&(b.affichees)(self.filtre.2.len()));
+        }
+        if cherche {
             let a_lire = textes_a_lire(inventaire);
             if a_lire > 0 {
                 texte.push_str(&(b.texte_a_lire_court)(a_lire));
@@ -2063,9 +2148,19 @@ impl Gestionnaire {
 
     /// Dessine la fenêtre. Rend faux quand elle doit se fermer.
     pub fn afficher(&mut self, ui: &mut egui::Ui) -> bool {
+        self.dessiner(ui);
+        self.suivre_l_atelier();
+        !self.fermer
+    }
+
+    fn dessiner(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         if ctx.input(|i| i.viewport().close_requested()) {
-            self.fermer = true;
+            if self.retient_la_fermeture() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            } else {
+                self.fermer = true;
+            }
         }
         self.suivre_le_disque(&ctx);
         if let Some(a) = &mut self.relecture {
@@ -2077,7 +2172,7 @@ impl Gestionnaire {
                 self.relecture = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if let Some(a) = &mut self.diffusion {
             if self.fermer
@@ -2088,7 +2183,7 @@ impl Gestionnaire {
                 self.diffusion = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if let Some(a) = &mut self.instant {
             if self.fermer
@@ -2096,10 +2191,14 @@ impl Gestionnaire {
                     .show(ui, |ui| a.afficher(ui, &self.configuration))
                     .inner
             {
+                let fermait = a.ferme_la_fenetre();
                 self.instant = None;
+                if fermait {
+                    self.reprendre_la_fermeture();
+                }
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if let Some(p) = &mut self.direct {
             use crate::instant::direct::Suite;
@@ -2111,12 +2210,18 @@ impl Gestionnaire {
                     .inner
             };
             match suite {
-                Suite::Fermer => self.direct = None,
+                Suite::Fermer => {
+                    let fermait = p.ferme_la_fenetre();
+                    self.direct = None;
+                    if fermait {
+                        self.reprendre_la_fermeture();
+                    }
+                }
                 Suite::Demo(a) => self.instant = Some(*a),
-                Suite::Attendre => return !self.fermer,
+                Suite::Attendre => return,
             }
             ctx.request_repaint();
-            return !self.fermer;
+            return;
         }
         if let Some(a) = &mut self.recette {
             if !egui::CentralPanel::default()
@@ -2126,7 +2231,7 @@ impl Gestionnaire {
                 self.recette = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if self.configuration.profils().confidentiel() {
             self.synthese = None;
@@ -2139,7 +2244,7 @@ impl Gestionnaire {
                 self.synthese = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if let Some(v) = &mut self.extraction {
             if !egui::CentralPanel::default()
@@ -2149,27 +2254,32 @@ impl Gestionnaire {
                 self.extraction = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if let Some(v) = &mut self.studio {
+            let retenu = v.retenu();
             if !egui::CentralPanel::default()
                 .show(ui, |ui| v.afficher(ui, &self.configuration))
                 .inner
             {
                 self.studio = None;
+                // Abandonnée quand la fenêtre se fermait : elle se ferme.
+                if retenu {
+                    self.reprendre_la_fermeture();
+                }
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if let Some(v) = &mut self.comparaison {
             if !v.afficher(ui, &self.configuration) {
                 self.comparaison = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if self.rapide(ui) {
-            return !self.fermer;
+            return;
         }
         self.clavier(&ctx);
         plateforme::fondre_les_barres_de_titre();
@@ -2189,6 +2299,7 @@ impl Gestionnaire {
             .frame(Frame::new().inner_margin(Margin::symmetric(AIR_DES_PROJETS as i8, 4)))
             .show(ui, |ui| gestes.extend(self.colonne_des_projets(ui)));
         flottant::poser_la_toile(ui.painter(), ui.available_rect_before_wrap(), true);
+        self.question_de_la_saisie(ui);
         egui::Panel::bottom("pied-de-la-bibliotheque")
             .exact_size(chrome::HAUTEUR_DE_PIED)
             .show_separator_line(false)
@@ -2205,7 +2316,6 @@ impl Gestionnaire {
         if let Some(zone) = self.zone_toile {
             composants::bandeau(&ctx, zone, &mut self.message, "bibliotheque");
         }
-        !self.fermer
     }
 
     /// Dessine le tiroir dans `ui`, la colonne que l'éditeur lui donne. Le clavier reste à
@@ -2242,7 +2352,9 @@ impl Gestionnaire {
     /// depuis la dernière image.
     fn suivre_le_disque(&mut self, ctx: &egui::Context) {
         let a_la_main = ctx.input(|i| i.viewport().focused.unwrap_or(false));
-        if a_la_main && !self.avait_la_main {
+        // Un guide, une composition, un ticket ou l'éditeur ont pu écrire le registre depuis.
+        let perimee = catalogue::ecritures(&self.registre_lu.0) != self.registre_lu.1;
+        if a_la_main && !self.avait_la_main || perimee {
             self.relire();
         }
         self.avait_la_main = a_la_main;
@@ -2275,6 +2387,12 @@ impl Gestionnaire {
     pub(crate) fn fiches(&self) -> &[Fiche] {
         self.inventaire.as_ref().map_or(&[], |i| &i.captures)
     }
+}
+
+/// Les motifs qui retiennent une capture, en un message.
+fn dire_les_motifs(motifs: &[Motif]) -> String {
+    let motifs: Vec<_> = motifs.iter().map(|m| motif(*m)).collect();
+    motifs.join(" ")
 }
 
 /// La touche qui met à la corbeille, comme chaque système la nomme.
@@ -2864,7 +2982,7 @@ mod tests {
 
     use super::*;
 
-    fn dossier(nom: &str) -> PathBuf {
+    pub(super) fn dossier(nom: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!(
             "capture-craft-gestionnaire-{}-{nom}",
             std::process::id()
@@ -2910,7 +3028,7 @@ mod tests {
     }
 
     /// Range une capture de `application`, prise à 14 h `minute`.
-    fn ranger(bibliotheque: &Bibliotheque, minute: u8, application: &str) -> PathBuf {
+    pub(super) fn ranger(bibliotheque: &Bibliotheque, minute: u8, application: &str) -> PathBuf {
         let image = ImageRvba::new(4, 3, [90u8, 120, 200, 255].repeat(12)).unwrap();
         let provenance = Provenance {
             date: format!("2026-11-19T14:{minute:02}:00+01:00"),
@@ -2924,7 +3042,7 @@ mod tests {
             .visible
     }
 
-    fn lire(gestionnaire: &mut Gestionnaire) {
+    pub(super) fn lire(gestionnaire: &mut Gestionnaire) {
         gestionnaire.attendre_la_lecture();
     }
 

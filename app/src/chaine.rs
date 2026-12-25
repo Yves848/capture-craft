@@ -31,8 +31,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ccraft_coeur::{
-    Actions, Configuration, Couleur, Horodatage, ImageRvba, ModeDeCapture, Prereglage, Provenance,
-    RectPx, SortieDeLImage,
+    Actions, Configuration, Couleur, Document, Horodatage, ImageRvba, ModeDeCapture, Prereglage,
+    Provenance, RectPx, SortieDeLImage,
 };
 use chrono::{DateTime, Datelike, Local, SecondsFormat, Timelike};
 use eframe::egui::{self, Vec2, ViewportCommand, ViewportId, WindowLevel};
@@ -49,8 +49,9 @@ use crate::capture::{self, Capteur, Fenetre};
 use crate::carte;
 use crate::chrome::{self, Evenement};
 use crate::configuration::{self, Tampon};
+use crate::defilement::Sortie;
 use crate::dialogues::{self, Demande, Dialogue, Place};
-use crate::epingle::{self, Epingle, Epingles};
+use crate::epingle::{self, AEpingler, Epingle, Epingles};
 use crate::flottant;
 use crate::gestionnaire::{Gestionnaire, Requete};
 use crate::icones::Icone;
@@ -62,7 +63,9 @@ use crate::pile::{self, Message, Pile, Vignette};
 use crate::plateforme::{self, BarreDesMenus, Pose};
 use crate::raccourci::{self, Declencheur, Raccourcis};
 use crate::reglages::{self, FenetreDesReglages};
-use crate::selection::{self, Action, Contrainte, DerniereZone, EcranFige, Mode, Partage, verrou};
+use crate::selection::{
+    self, Action, Contrainte, DerniereZone, EcranFige, Mode, Partage, Reprise, verrou,
+};
 use crate::textes;
 use crate::volante::Volante;
 
@@ -99,6 +102,9 @@ const DISPARITION: Duration = Duration::from_millis(250);
 /// Le nombre de passes pendant lesquelles on cherche à poser les fenêtres de sélection
 /// au-dessus de tout, avant de dire qu'on n'y est pas arrivé : une seconde environ.
 const LIMITE_DE_POSE: u32 = 60;
+/// Le temps qu'on veille au clavier de la sélection, une fois toutes ses fenêtres ouvertes : sous
+/// Hyprland, la dernière à s'ouvrir peut encore l'ôter à celle du pointeur.
+const TENUE_DU_CLAVIER: Duration = Duration::from_millis(400);
 
 /// Le temps qu'on laisse au menu de l'icône pour disparaître, un choix fait, avant de figer
 /// les écrans (issue #61) : macOS l'efface en fondu, et Windows aussi l'élément choisi —
@@ -320,6 +326,8 @@ pub struct Preparation {
     pub quand: Horodatage,
     pub date: String,
     pub avertissements: Vec<String>,
+    /// L'image est assemblée : elle n'est à aucun endroit de l'écran.
+    montage: bool,
 }
 
 impl Preparation {
@@ -333,6 +341,7 @@ impl Preparation {
         self.ecrans = vec![fige];
         self.ecran_du_pointeur = 0;
         self.fenetres.clear();
+        self.montage = true;
         zone
     }
 }
@@ -412,6 +421,7 @@ pub fn preparer(capteur: &dyn Capteur, maintenant: DateTime<Local>) -> Result<Pr
         quand,
         date,
         avertissements,
+        montage: false,
     })
 }
 
@@ -433,7 +443,48 @@ pub fn ranger_la_zone(
 ) -> Result<Entree, String> {
     let (image, provenance, cadre) =
         decouper_la_zone(preparation, indice, zone, choisie, habillage)?;
-    bibliotheque.ranger_encadree(&image, preparation.quand, provenance, tampon, cadre)
+    let entree =
+        bibliotheque.ranger_encadree(&image, preparation.quand, provenance, tampon, cadre)?;
+    // Illisible, son document le dira à qui l'ouvre ; la zone sera seulement à refaire.
+    if let Ok(texte) = std::fs::read_to_string(&entree.document)
+        && let Ok(document) = Document::lire(&texte)
+    {
+        retenir_la_zone(preparation, indice, zone, choisie, &document);
+    }
+    Ok(entree)
+}
+
+/// Retient d'où vient cette capture, pour la reprendre au même endroit tant que vit
+/// l'application. Un montage ne vient d'aucun endroit de l'écran.
+fn retenir_la_zone(
+    preparation: &Preparation,
+    indice: usize,
+    zone: RectPx,
+    choisie: Option<usize>,
+    document: &Document,
+) {
+    if let Some(d) = zone_de_la_prise(preparation, indice, zone, choisie) {
+        d.retenir(&document.origine);
+    }
+}
+
+/// Où reprendre cette prise : sa place sur son écran, ou la fenêtre `choisie`, qui se suit par son
+/// titre. `None` si rien ne la désigne.
+fn zone_de_la_prise(
+    preparation: &Preparation,
+    indice: usize,
+    zone: RectPx,
+    choisie: Option<usize>,
+) -> Option<DerniereZone> {
+    if preparation.montage {
+        return None;
+    }
+    let mut reference = DerniereZone::de(preparation.ecrans.get(indice)?, zone);
+    if let Some(rang) = choisie {
+        let f = preparation.fenetres.get(rang)?;
+        reference.fenetre = Some(f.application.clone().zip(f.titre.clone())?);
+    }
+    Some(reference)
 }
 
 /// Comme [`ranger_la_zone`], sans rien ranger : la capture faite pour le presse-papiers
@@ -447,7 +498,9 @@ pub fn prendre_la_zone(
 ) -> Result<Volante, String> {
     let (image, provenance, cadre) =
         decouper_la_zone(preparation, indice, zone, choisie, habillage)?;
-    Volante::nouvelle(&image, preparation.quand, provenance, cadre)
+    let volante = Volante::nouvelle(&image, preparation.quand, provenance, cadre)?;
+    retenir_la_zone(preparation, indice, zone, choisie, &volante.document);
+    Ok(volante)
 }
 
 fn prise_a_comparer(
@@ -464,14 +517,7 @@ fn prise_a_comparer(
         fenetre,
         &configuration.habillage(),
     )?;
-    let mut reference = DerniereZone::de(&preparation.ecrans[indice], zone);
-    let zone = if let Some(rang) = fenetre {
-        let f = &preparation.fenetres[rang];
-        reference.fenetre = f.application.clone().zip(f.titre.clone());
-        reference.fenetre.is_some().then_some(reference)
-    } else {
-        Some(reference)
-    };
+    let zone = zone_de_la_prise(preparation, indice, zone, fenetre);
     Ok(crate::actualisation::Prise::de(v, zone))
 }
 
@@ -565,12 +611,27 @@ enum Etat {
         /// Ce que le système a fait de chaque fenêtre de sélection qu'on pose au-dessus de
         /// tout : on y revient à chaque passe jusqu'à ce qu'elles le soient toutes.
         poses: Vec<Pose>,
+        /// Depuis quand elles le sont : voir [`TENUE_DU_CLAVIER`].
+        toutes_posees: Option<Instant>,
         depuis_l_accueil: bool,
         /// Ce qui suivra la capture.
         suite: Suite,
     },
     /// La capture s'annote sur l'écran figé, là où on l'a prise (ADR 0060).
     SurLEcran(Box<sur_l_ecran::Annotation>),
+}
+
+/// Le système a-t-il refusé toutes les fenêtres de la sélection ? eframe n'en dit rien ; mais une
+/// fenêtre qui existe a toujours une densité.
+fn aucune_ouverte(ctx: &egui::Context, fenetres: &[Arc<Mutex<EcranFige>>]) -> bool {
+    ctx.input(|i| {
+        fenetres.iter().all(|f| {
+            i.raw
+                .viewports
+                .get(&verrou(f).identifiant())
+                .is_none_or(|v| v.native_pixels_per_point.is_none())
+        })
+    })
 }
 
 impl Etat {
@@ -581,7 +642,34 @@ impl Etat {
             Etat::Selection { .. } | Etat::SurLEcran(_) | Etat::Defilement(_)
         )
     }
+
+    /// Vrai si une capture défilante perdrait ses vues à ce qu'on demande : elle pose sa
+    /// question.
+    fn defilement_retient(&mut self, vers: Sortie) -> bool {
+        let Etat::Defilement(d) = self else {
+            return false;
+        };
+        d.retenir(vers)
+    }
+
+    /// L'accueil prendrait la place d'une capture défilante, et ses vues avec elle : ce qu'il
+    /// avait à dire se lit dans son panneau. Rend faux s'il peut se montrer.
+    fn dire_au_defilement(&mut self, message: &mut Option<Message>) -> bool {
+        let Etat::Defilement(d) = self else {
+            return false;
+        };
+        if !d.a_perdre() {
+            return false;
+        }
+        if let Some(message) = message.take() {
+            d.relayer(message.texte);
+        }
+        true
+    }
 }
+
+/// Le panneau de la capture défilante, en points.
+const PANNEAU_DU_DEFILEMENT: [f64; 2] = [475., 560.];
 
 /// L'éditeur, partagé avec sa fenêtre.
 struct Editeur {
@@ -593,6 +681,9 @@ struct Editeur {
     renonce: bool,
     /// L'image visible que l'éditeur vient de réécrire.
     reecrite: Option<PathBuf>,
+    /// Un atelier de l'éditeur vient d'écrire le registre : la bibliothèque, peut-être ouverte à
+    /// côté, se relit.
+    registre: bool,
     /// Le tiroir de l'éditeur demande la fenêtre de la bibliothèque (issue #15).
     bibliotheque: bool,
 }
@@ -601,6 +692,10 @@ struct Editeur {
 struct Rayons {
     gestionnaire: Gestionnaire,
     ouvert: bool,
+    /// « Quitter » attend qu'elle ait fermé — après avoir dit ce qui se perdrait.
+    quitter: bool,
+    /// On a répondu « Continuer » : on ne quitte plus.
+    renonce: bool,
 }
 
 /// Les réglages, partagés avec leur fenêtre (issue #21).
@@ -631,10 +726,23 @@ fn dessiner_la_bibliotheque(ui: &mut egui::Ui, partage: &Mutex<Rayons>) {
     let rester = rayons.gestionnaire.afficher(ui);
     if !rester {
         rayons.ouvert = false;
+    } else if rayons.quitter && !rayons.gestionnaire.attend_une_reponse() {
+        // « Continuer », ou une version qui ne s'est pas écrite : on ne quitte plus.
+        rayons.quitter = false;
+        rayons.renonce = true;
     }
-    if !rester || rayons.gestionnaire.attend_la_chaine() {
+    if !rester || rayons.renonce || rayons.gestionnaire.attend_la_chaine() {
         ui.ctx().request_repaint_of(ViewportId::ROOT);
     }
+}
+
+/// La bibliothèque ouverte tient-elle un travail que quitter perdrait ? Elle pose alors sa
+/// question, comme à la fermeture de sa fenêtre, et « Quitter » attend la réponse.
+fn la_bibliotheque_retient(partage: &Mutex<Rayons>) -> bool {
+    let mut rayons = verrou(partage);
+    rayons.quitter = rayons.ouvert && rayons.gestionnaire.retient_la_fermeture();
+    rayons.renonce = false;
+    rayons.quitter
 }
 
 /// Dessine l'éditeur dans sa fenêtre, et note ce que la chaîne doit en savoir.
@@ -643,8 +751,13 @@ fn dessiner_l_editeur(ui: &mut egui::Ui, partage: &Mutex<Editeur>) {
     if !editeur.ouvert {
         return;
     }
+    let ecritures = crate::catalogue::toutes_les_ecritures();
     let rester = editeur.appli.afficher(ui);
     let mut reveiller = false;
+    if ecritures != crate::catalogue::toutes_les_ecritures() {
+        editeur.registre = true;
+        reveiller = true;
+    }
     if let Some(visible) = editeur.appli.visible_reecrite() {
         editeur.reecrite = Some(visible);
         reveiller = true;
@@ -736,10 +849,15 @@ pub struct Chaine {
     hauteur_en_plus: f32,
     /// Là où le système ne suit pas egui, la taille donnée à la fenêtre de l'accueil.
     suivi_de_l_accueil: plateforme::Suivi,
+    /// Où tenir l'accueil devenu le panneau du défilement, à côté de la zone tracée.
+    a_cote: Option<[f64; 2]>,
     /// La dernière zone capturée, que `L` repose dans la sélection (issue #59). Elle vit le
     /// temps de l'application, comme la contrainte qui suit.
     derniere_zone: Option<DerniereZone>,
-    zone_de_comparaison: Option<DerniereZone>,
+    /// Ce que reprend la prise demandée depuis l'éditeur ou la bibliothèque.
+    reprise: Reprise,
+    /// Le temps que la fenêtre d'où on la demande laisse la place.
+    ecart: Duration,
     /// Le rapport ou la taille fixés dans la barre de la sélection, repris d'une sélection
     /// à l'autre.
     contrainte: Contrainte,
@@ -760,6 +878,19 @@ pub struct Chaine {
 /// prend d'abord, et son *Quit* termine l'application (`terminate:`).
 fn sans_raccourci_pour_quitter(ctx: &egui::Context) {
     ctx.options_mut(|o| o.quit_shortcuts.clear());
+}
+
+/// La partie d'un écran que la barre et le dock laissent libre, en points d'egui : là où une
+/// épingle se centre.
+fn zone_en_points(ecran: &capture::Ecran) -> Option<egui::Rect> {
+    ecran.zone_utile.or(ecran.cadre).map(|[x, y, l, h]| {
+        let unite = ecran.unite_par_point.max(0.1);
+        let [x, y] = plateforme::vers_points([x, y], unite as f32);
+        egui::Rect::from_min_size(
+            egui::pos2(x, y),
+            egui::vec2((l / unite) as f32, (h / unite) as f32),
+        )
+    })
 }
 
 impl Chaine {
@@ -822,8 +953,10 @@ impl Chaine {
             relancer: false,
             hauteur_en_plus: 0.0,
             suivi_de_l_accueil: plateforme::Suivi::default(),
+            a_cote: None,
             derniere_zone: None,
-            zone_de_comparaison: None,
+            reprise: Reprise::default(),
+            ecart: Duration::ZERO,
             contrainte: Contrainte::Libre,
             lecture_du_texte: None,
             textes_relus: (0, None),
@@ -838,6 +971,10 @@ impl Chaine {
         }
         if let Err(e) = regles {
             chaine.signaler(e);
+        }
+
+        if let Some(m) = crate::incident::message_de_l_accueil() {
+            chaine.signaler(m);
         }
 
         if let Some(chemin) = a_ouvrir {
@@ -898,18 +1035,52 @@ impl Chaine {
         if self.dire_a_l_annotation(ctx) {
             return;
         }
+        if self.etat.dire_au_defilement(&mut self.message) {
+            self.ramener_le_defilement(ctx);
+            return;
+        }
         self.etat = Etat::Accueil;
         Chaine::racine(ctx, ViewportCommand::WindowLevel(WindowLevel::Normal));
         Chaine::racine(ctx, ViewportCommand::Decorations(true));
         self.redimensionner_l_accueil(ctx);
         Chaine::montrer_la_racine(ctx, true);
+        plateforme::ne_plus_tenir_l_accueil_devant();
         Chaine::racine(ctx, ViewportCommand::Focus);
         plateforme::au_premier_plan();
         ctx.request_repaint();
     }
 
+    /// Le panneau de la capture défilante passe devant : il a quelque chose à dire.
+    fn ramener_le_defilement(&mut self, ctx: &egui::Context) {
+        Chaine::montrer_la_racine(ctx, true);
+        Chaine::racine(ctx, ViewportCommand::Focus);
+        plateforme::au_premier_plan();
+    }
+
+    /// Vrai si une capture défilante retient ce qu'on demande. Redemandé pendant que sa
+    /// question est à l'écran, elle est abandonnée.
+    fn defilement_retient(&mut self, ctx: &egui::Context, vers: Sortie) -> bool {
+        if self.etat.defilement_retient(vers) {
+            self.ramener_le_defilement(ctx);
+            return true;
+        }
+        if matches!(&self.etat, Etat::Defilement(d) if d.vers().is_some()) {
+            self.etat = Etat::Repos;
+            Chaine::racine(ctx, ViewportCommand::WindowLevel(WindowLevel::Normal));
+            if vers == Sortie::Quitter {
+                // L'éditeur peut encore retenir : le panneau vide ne reste pas à l'écran.
+                self.au_repos(ctx);
+            }
+        }
+        false
+    }
+
     fn au_repos(&mut self, ctx: &egui::Context) {
-        if matches!(self.etat, Etat::SurLEcran(_)) {
+        // Un résultat arrivé en retard ne pose pas la question d'une capture défilante, et n'y
+        // répond pas : seul un geste le fait.
+        if matches!(self.etat, Etat::SurLEcran(_))
+            || matches!(&self.etat, Etat::Defilement(d) if d.a_perdre())
+        {
             return;
         }
         let efface = plateforme::fenetres_en_mosaique() && self.fenetre_ouverte();
@@ -992,8 +1163,8 @@ impl Chaine {
         if let Some(carte) = &suite.ranger {
             self.ranger_la_volante(ctx, carte);
         }
-        for (entree, ecran) in suite.epingler {
-            self.epingler_la_capture(ctx, &entree, &ecran);
+        for carte in &suite.epingler {
+            suite.changee |= self.epingler_la_carte(ctx, carte);
         }
         if suite.changee {
             if !self.pile.est_vide() {
@@ -1037,7 +1208,10 @@ impl Chaine {
                     self.epingler(ctx, plateforme::DuPressePapiers::Fichier(chemin));
                 }
                 Some((SuiteDuDialogue::EnregistrerSous(suite), choisi)) => {
-                    if let Some(echec) = self.pile.enregistrer_en(ctx, *suite, choisi) {
+                    if let Some(echec) =
+                        self.pile
+                            .enregistrer_en(ctx, &self.configuration, *suite, choisi)
+                    {
                         self.signaler(echec);
                         self.montrer_l_accueil(ctx);
                     }
@@ -1086,57 +1260,50 @@ impl Chaine {
     }
 
     /// Épingle la capture d'une carte, au milieu de l'écran de sa carte : l'image que rend
-    /// son document, comme la vignette la montrait.
-    fn epingler_la_capture(
-        &mut self,
-        ctx: &egui::Context,
-        entree: &Entree,
-        ecran: &capture::Ecran,
-    ) {
-        let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
-        let sortie = match bibliotheque::sortie(entree, &tampon) {
-            Ok(sortie) => sortie,
-            Err(e) => {
-                self.signaler((tr().epingle.ne_s_epingle_pas)(&e));
-                self.montrer_l_accueil(ctx);
-                return;
-            }
+    /// son document, comme la vignette la montrait. L'épingle remplace la carte ; refusée,
+    /// elle la laisse, qui dit pourquoi et d'où l'éditeur s'ouvre. Rend vrai si la pile a
+    /// changé.
+    fn epingler_la_carte(&mut self, ctx: &egui::Context, carte: &pile::Carte) -> bool {
+        let Some((entree, ecran)) = verrou(carte).a_epingler() else {
+            return false;
         };
-        let zone = ecran.zone_utile.or(ecran.cadre).map(|[x, y, l, h]| {
-            let unite = ecran.unite_par_point.max(0.1);
-            let [x, y] = plateforme::vers_points([x, y], unite as f32);
-            egui::Rect::from_min_size(
-                egui::pos2(x, y),
-                egui::vec2((l / unite) as f32, (h / unite) as f32),
-            )
-        });
-        let epingle = Epingle::de_la_sortie(
+        let epingle = Epingle::controlee(
             ctx,
-            sortie,
-            Some(entree.document.clone()),
+            AEpingler::Capture(&entree),
+            &self.configuration,
             Chaine::densite_de_l_ecran(ctx),
-            zone,
+            zone_en_points(&ecran),
             None,
         );
-        self.poser_l_epingle(ctx, epingle);
+        match epingle {
+            Ok(epingle) => {
+                self.poser_l_epingle(ctx, epingle);
+                self.pile.epinglee(carte)
+            }
+            Err(e) => {
+                let mut vignette = verrou(carte);
+                vignette.signaler((tr().epingle.ne_s_epingle_pas)(&e));
+                ctx.request_repaint_of(vignette.identifiant());
+                false
+            }
+        }
     }
 
     /// Épingle un fichier, ou ce que porte le presse-papiers : le système la place, et
     /// l'écran de la fenêtre principale la borne.
     fn epingler(&mut self, ctx: &egui::Context, depuis: plateforme::DuPressePapiers) {
-        let ecran = ctx.input(|i| i.viewport().monitor_size);
-        let densite = Chaine::densite_de_l_ecran(ctx);
-        let epingle = match depuis {
-            plateforme::DuPressePapiers::Fichier(chemin) => {
-                let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
-                bibliotheque::a_epingler(&chemin, &tampon).map(|(sortie, document)| {
-                    Epingle::de_la_sortie(ctx, sortie, document, densite, None, ecran)
-                })
-            }
-            plateforme::DuPressePapiers::Image(image) => {
-                Ok(Epingle::new(ctx, &image, None, None, densite, None, ecran))
-            }
+        let depuis = match &depuis {
+            plateforme::DuPressePapiers::Fichier(chemin) => AEpingler::Fichier(chemin),
+            plateforme::DuPressePapiers::Image(image) => AEpingler::Image(image),
         };
+        let epingle = Epingle::controlee(
+            ctx,
+            depuis,
+            &self.configuration,
+            Chaine::densite_de_l_ecran(ctx),
+            None,
+            ctx.input(|i| i.viewport().monitor_size),
+        );
         match epingle {
             Ok(epingle) => self.poser_l_epingle(ctx, epingle),
             Err(e) => {
@@ -1244,7 +1411,7 @@ impl Chaine {
         // L'accueil, la pile et les épingles disparaissent avant que les écrans soient figés,
         // et le menu de l'icône aussi.
         let a_cacher = self.racine_visible() || !self.pile.est_vide() || self.epingles.a_l_ecran();
-        let attente = attente_avant_de_figer(a_cacher, depuis_le_menu);
+        let attente = attente_avant_de_figer(a_cacher, depuis_le_menu).max(self.ecart);
         if a_cacher {
             Chaine::montrer_la_racine(ctx, false);
         }
@@ -1331,10 +1498,10 @@ impl Chaine {
         match preparer(self.capteur.as_ref(), Local::now()) {
             Ok(mut preparation) => {
                 if suite.cible.comparaison().is_some()
-                    && let Some((indice, zone, fenetre)) = self
-                        .zone_de_comparaison
-                        .take()
-                        .and_then(|z| z.retrouver_prise(&preparation.ecrans, &preparation.fenetres))
+                    && let Some((indice, zone, fenetre)) =
+                        self.reprise.zone.take().and_then(|z| {
+                            z.retrouver_prise(&preparation.ecrans, &preparation.fenetres)
+                        })
                 {
                     let prise =
                         prise_a_comparer(&preparation, indice, zone, fenetre, &self.configuration);
@@ -1373,11 +1540,12 @@ impl Chaine {
                     }
                     // Ce que la sélection d'avant avait fixé, et sa zone, que `L` repose.
                     c.contrainte = self.contrainte;
-                    if suite.cible.comparaison().is_none() {
-                        c.derniere = self
-                            .derniere_zone
-                            .as_ref()
-                            .and_then(|d| d.retrouver(&preparation.ecrans));
+                    c.derniere = self
+                        .derniere_zone
+                        .as_ref()
+                        .and_then(|d| d.retrouver(&preparation.ecrans));
+                    if suite.cible.comparaison().is_some() {
+                        c.taille_visee = self.reprise.taille;
                     }
                 }
                 self.etat = Etat::Selection {
@@ -1386,6 +1554,7 @@ impl Chaine {
                     commun,
                     passes: 0,
                     poses,
+                    toutes_posees: None,
                     depuis_l_accueil,
                     suite,
                 };
@@ -1393,31 +1562,30 @@ impl Chaine {
                 Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
                 ctx.request_repaint();
             }
-            Err(e) => {
-                if suite.cible.comparaison().is_some() {
-                    self.rendre_la_comparaison(ctx, suite, Some(Err(e)));
-                    return;
-                }
-                self.signaler(e);
-                self.montrer_l_accueil(ctx);
-            }
+            Err(e) => self.sans_selection(ctx, suite, e),
         }
     }
 
-    fn reprendre_pour_comparer(
-        &mut self,
-        ctx: &egui::Context,
-        cible: Cible,
-        zone: Option<DerniereZone>,
-    ) {
+    /// La sélection n'a pas pu s'ouvrir, ou n'a rien donné. La fenêtre d'où l'on demandait la
+    /// prise le dit, et revient ; sinon, c'est l'accueil.
+    fn sans_selection(&mut self, ctx: &egui::Context, suite: Suite, erreur: impl Into<String>) {
+        if suite.cible.comparaison().is_some() {
+            self.rendre_la_comparaison(ctx, suite, Some(Err(erreur.into())));
+            return;
+        }
+        self.signaler(erreur);
+        self.montrer_l_accueil(ctx);
+    }
+
+    fn reprendre_pour_comparer(&mut self, ctx: &egui::Context, cible: Cible, reprise: Reprise) {
         let Some(id) = cible.comparaison() else {
             return;
         };
         if self.etat.ecran_fige() || self.capture_differee.is_some() {
             return;
         }
-        self.zone_de_comparaison = zone;
-        ctx.send_viewport_cmd_to(id, ViewportCommand::Visible(false));
+        self.reprise = reprise;
+        self.ecart = plateforme::ecarter(ctx, id);
         self.demander_la_capture(
             ctx,
             Suite {
@@ -1436,7 +1604,8 @@ impl Chaine {
         resultat: Option<Result<crate::actualisation::Prise, String>>,
     ) {
         self.etat = Etat::Repos;
-        self.zone_de_comparaison = None;
+        self.reprise = Reprise::default();
+        self.ecart = Duration::ZERO;
         let Some(id) = suite.cible.comparaison() else {
             return;
         };
@@ -1489,7 +1658,7 @@ impl Chaine {
             }
             self.focaliser_l_editeur = 3;
         }
-        ctx.send_viewport_cmd_to(id, ViewportCommand::Visible(true));
+        plateforme::ramener(ctx, id);
         ctx.request_repaint_of(id);
         ctx.request_repaint();
     }
@@ -1501,6 +1670,7 @@ impl Chaine {
             commun,
             passes,
             poses,
+            toutes_posees,
             suite,
             ..
         } = &mut self.etat
@@ -1527,6 +1697,14 @@ impl Chaine {
                     a_poser |= *pose != Pose::Posee;
                 }
             }
+            if *passes == LIMITE_DE_POSE && aucune_ouverte(ctx, fenetres) {
+                // Rien à l'écran où presser Échap : sans ceci, la sélection attendrait pour
+                // toujours, et le raccourci avec elle (issue #85).
+                plateforme::fermer_la_selection();
+                let suite = *suite;
+                self.sans_selection(ctx, suite, tr().accueil.selection_jamais_ouverte);
+                return;
+            }
             if a_poser && *passes == LIMITE_DE_POSE {
                 // Un échec se voit : il sera dit avec la capture.
                 for (fenetre, pose) in fenetres.iter().zip(poses.iter()) {
@@ -1547,7 +1725,15 @@ impl Chaine {
                 }
             }
         }
-        if *passes <= 6 || (a_poser && *passes < LIMITE_DE_POSE) {
+        let mut au_clavier = false;
+        if !a_poser {
+            let depuis = *toutes_posees.get_or_insert_with(Instant::now);
+            au_clavier = depuis.elapsed() < TENUE_DU_CLAVIER
+                && fenetres
+                    .get(preparation.ecran_du_pointeur)
+                    .is_some_and(|f| plateforme::tenir_la_selection(&verrou(f).ecran));
+        }
+        if *passes <= 6 || au_clavier || (a_poser && *passes < LIMITE_DE_POSE) {
             // Fenêtre principale cachée, sa passe complète ne tourne que si on la demande,
             // ou qu'une fenêtre fille est visible — ce que les fenêtres de sélection ne sont
             // pas encore. Ensuite, c'est leur visibilité qui la fait tourner : la demander
@@ -1600,8 +1786,8 @@ impl Chaine {
                 return;
             }
             let Some(image) = verrou(commun).montage() else {
-                self.signaler(tr().multizone.erreur);
-                self.montrer_l_accueil(ctx);
+                let suite = *suite;
+                self.sans_selection(ctx, suite, tr().multizone.erreur);
                 return;
             };
             let zone = preparation.detacher_montage(indice, image);
@@ -1688,6 +1874,7 @@ impl Chaine {
                 }
             }
             Some((indice, Action::Defilement(zone))) => {
+                let mut a_cote = None;
                 let d = preparation.ecrans.get(indice).and_then(|f| {
                     let cadre = zone_dans_le_repere(
                         zone,
@@ -1695,6 +1882,7 @@ impl Chaine {
                         f.ecran.cadre?,
                     );
                     let cible = capture::ciblee::pour_defilement(cadre)?;
+                    a_cote = Some(cadre);
                     let mut provenance = provenance_de(preparation, None);
                     provenance.application = Some(cible.application.clone());
                     provenance.fenetre = Some(cible.titre.clone());
@@ -1714,7 +1902,13 @@ impl Chaine {
                         Chaine::racine(ctx, ViewportCommand::MaxInnerSize(Vec2::new(1920., 1440.)));
                         Chaine::racine(ctx, ViewportCommand::MinInnerSize(Vec2::new(390., 360.)));
                     }
-                    Chaine::racine(ctx, ViewportCommand::InnerSize(Vec2::new(475., 560.)));
+                    let [l, h] = PANNEAU_DU_DEFILEMENT;
+                    let taille = Vec2::new(l as f32, h as f32);
+                    Chaine::racine(ctx, ViewportCommand::InnerSize(taille));
+                    self.suivi_de_l_accueil = Default::default();
+                    self.a_cote = a_cote.and_then(|zone| {
+                        plateforme::montrer_l_accueil_a_cote(zone, PANNEAU_DU_DEFILEMENT)
+                    });
                     Chaine::montrer_la_racine(ctx, true);
                     ctx.request_repaint();
                 } else {
@@ -1983,17 +2177,18 @@ impl Chaine {
         let Some(volante) = verrou(carte).la_volante().cloned() else {
             return;
         };
-        let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
         let rangee = match &self.bibliotheque {
-            Ok(bibliotheque) => volante.ranger(
+            Ok(bibliotheque) => volante.ranger_controlee(
                 &bibliotheque.dans_le_projet(self.configuration.projet().as_deref()),
-                &tampon,
+                &self.configuration,
             ),
             Err(e) => Err(e.clone()),
         };
         let mut vignette = verrou(carte);
         match rangee {
-            Ok(entree) => {
+            Ok((entree, tampon)) => {
+                let bibliotheque = self.bibliotheque.as_ref().ok();
+                let sans_effet = bibliotheque.and_then(|b| b.regles_sans_effet(&entree));
                 let nom = entree
                     .visible
                     .file_name()
@@ -2010,8 +2205,15 @@ impl Chaine {
                 );
                 vignette.message = Some(match relue {
                     Err(e) => Message::signaler((tr().accueil.vignette_ne_relit_pas)(&e)),
-                    Ok(()) if tampon.alerte() => Message::signaler(texte),
-                    Ok(()) => Message::dire(texte),
+                    Ok(()) => match sans_effet {
+                        // Un tampon refusé se dit toujours, même quand des règles se contredisent.
+                        Some(regles) if tampon.alerte() => {
+                            Message::signaler(format!("{texte}\n{regles}"))
+                        }
+                        Some(regles) => Message::signaler(regles),
+                        None if tampon.alerte() => Message::signaler(texte),
+                        None => Message::dire(texte),
+                    },
                 });
                 ctx.request_repaint_of(vignette.identifiant());
                 drop(vignette);
@@ -2055,9 +2257,12 @@ impl Chaine {
             entree,
             ecran,
             voisins,
-            avertissements,
+            mut avertissements,
             tampon,
         } = rangee;
+        if let Ok(b) = &self.bibliotheque {
+            avertissements.extend(b.regles_sans_effet(&entree));
+        }
         let mut a_dire: Vec<Message> = Vec::new();
         let carte = if suite.actions.vignette {
             match Vignette::new(ctx, entree.clone(), ecran, voisins, &configuration) {
@@ -2212,6 +2417,7 @@ impl Chaine {
                     quitter: false,
                     renonce: false,
                     reecrite: None,
+                    registre: false,
                     bibliotheque: false,
                 })));
             }
@@ -2250,12 +2456,13 @@ impl Chaine {
         let Some(partage) = &self.editeur else {
             return;
         };
-        let (ouvert, renonce, reecrite, bibliotheque, comparer) = {
+        let (ouvert, renonce, reecrite, registre, bibliotheque, comparer) = {
             let mut editeur = verrou(partage);
             (
                 editeur.ouvert,
                 std::mem::take(&mut editeur.renonce),
                 editeur.reecrite.take(),
+                std::mem::take(&mut editeur.registre),
                 std::mem::take(&mut editeur.bibliotheque),
                 editeur.appli.demande_de_prise(),
             )
@@ -2282,6 +2489,9 @@ impl Chaine {
             self.relancer = false;
         }
         // Le tiroir de l'éditeur s'est relu de lui-même : c'est l'éditeur qui a écrit.
+        if registre && reecrite.is_none() {
+            self.relire_la_bibliotheque();
+        }
         if reecrite.is_some() {
             self.relire_la_bibliotheque();
             // Un assemblage a pu remplacer l'original : son texte ne vaut plus, et se relit.
@@ -2325,15 +2535,26 @@ impl Chaine {
             ActionDuMenu::Reglages => self.ouvrir_les_reglages(ctx),
             ActionDuMenu::Accueil => {
                 self.raccourcis.reessayer();
-                self.montrer_l_accueil(ctx);
+                if !self.defilement_retient(ctx, Sortie::Accueil) {
+                    self.montrer_l_accueil(ctx);
+                }
             }
-            ActionDuMenu::Quitter => self.quitter(ctx),
+            ActionDuMenu::Quitter => {
+                // Une relance qui attendait encore une réponse n'est plus demandée.
+                self.relancer = false;
+                self.quitter(ctx)
+            }
             ActionDuMenu::MiseAJour => match self.mise_a_jour.etat() {
                 mise_a_jour::Etat::Installee(_) => self.mise_a_jour.demander_la_relance(),
                 // L'accueil montre où en est l'installation.
                 _ => {
                     self.mise_a_jour.installer();
-                    self.montrer_l_accueil(ctx);
+                    let mut dit = Some(Message::dire(tr().defilement.mise_a_jour));
+                    if self.etat.dire_au_defilement(&mut dit) {
+                        self.ramener_le_defilement(ctx);
+                    } else {
+                        self.montrer_l_accueil(ctx);
+                    }
                 }
             },
             ActionDuMenu::EpinglerUnFichier => self.epingler_un_fichier(ctx),
@@ -2539,6 +2760,17 @@ impl Chaine {
     }
 
     fn quitter(&mut self, ctx: &egui::Context) {
+        if self.rayons.as_deref().is_some_and(la_bibliotheque_retient) {
+            // Elle passe devant et dit ce qui se perdrait. Abandonner reprend ici.
+            plateforme::au_premier_plan();
+            self.focaliser_la_bibliotheque = 3;
+            ctx.request_repaint_of(Gestionnaire::identifiant());
+            ctx.request_repaint();
+            return;
+        }
+        if self.defilement_retient(ctx, Sortie::Quitter) {
+            return;
+        }
         self.quitter = true;
         self.demander_a_l_annotation_de_fermer(ctx);
         if let Some(editeur) = &self.editeur {
@@ -2576,6 +2808,8 @@ impl Chaine {
                 self.rayons = Some(Arc::new(Mutex::new(Rayons {
                     gestionnaire: Gestionnaire::new(ctx, &racine, self.configuration.clone()),
                     ouvert: true,
+                    quitter: false,
+                    renonce: false,
                 })));
             }
         }
@@ -2653,7 +2887,7 @@ impl Chaine {
         );
         if self.focaliser_la_bibliotheque > 0 {
             self.focaliser_la_bibliotheque -= 1;
-            ctx.send_viewport_cmd_to(Gestionnaire::identifiant(), ViewportCommand::Focus);
+            plateforme::amener(ctx, Gestionnaire::identifiant());
             Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
             ctx.request_repaint();
         }
@@ -2669,19 +2903,25 @@ impl Chaine {
             .editeur
             .as_ref()
             .and_then(|e| verrou(e).appli.visible_ouverte());
-        let (ouvert, requetes, comparer) = {
+        let (ouvert, quittait, renonce, requetes, comparer) = {
             let mut rayons = verrou(partage);
             rayons
                 .gestionnaire
                 .ouverte_dans_l_editeur(dans_l_editeur.as_deref());
             (
                 rayons.ouvert,
+                rayons.quitter,
+                std::mem::take(&mut rayons.renonce),
                 rayons.gestionnaire.requetes(),
                 rayons.gestionnaire.demande_de_prise(),
             )
         };
         if ouvert && let Some(zone) = comparer {
             self.reprendre_pour_comparer(ctx, Cible::ComparerBibliotheque, zone);
+        }
+        if renonce {
+            // Une relance à laquelle on renonce ne reste pas en attente.
+            self.relancer = false;
         }
         if !ouvert {
             self.rayons = None;
@@ -2690,7 +2930,11 @@ impl Chaine {
             self.relire_les_recentes(true);
             Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
             ctx.request_repaint();
-            self.revenir_a_l_accueil(ctx);
+            if quittait {
+                self.quitter(ctx);
+            } else {
+                self.revenir_a_l_accueil(ctx);
+            }
         }
         for requete in requetes {
             match requete {
@@ -2773,8 +3017,15 @@ impl Chaine {
         }
         if self.en_tache_de_fond() {
             Chaine::racine(ctx, ViewportCommand::CancelClose);
-            self.au_repos(ctx);
-        } else if self.editeur.is_some() || matches!(self.etat, Etat::SurLEcran(_)) {
+            if !self.defilement_retient(ctx, Sortie::Repos) {
+                self.au_repos(ctx);
+            }
+        } else if self.editeur.is_some()
+            || (self.rayons.as_ref()).is_some_and(|r| verrou(r).ouvert)
+            || matches!(self.etat, Etat::SurLEcran(_))
+            || matches!(&self.etat, Etat::Defilement(d) if d.a_perdre())
+        {
+            // La bibliothèque ouverte a peut-être, elle aussi, de quoi retenir.
             Chaine::racine(ctx, ViewportCommand::CancelClose);
             self.quitter(ctx);
         }
@@ -3219,21 +3470,37 @@ impl eframe::App for Chaine {
                 }
             }
             Etat::Defilement(ref mut d) => {
-                if let Some(resultat) = d.afficher(ui, &self.configuration) {
+                if let Some(place) = self.a_cote {
+                    use crate::capture::nos_fenetres::ACCUEIL;
+                    let suivi = &mut self.suivi_de_l_accueil;
+                    let encore = plateforme::tenir_la_taille(ACCUEIL, PANNEAU_DU_DEFILEMENT, suivi);
+                    if plateforme::tenir_a(ACCUEIL, place, true, suivi) || encore {
+                        ctx.request_repaint();
+                    }
+                }
+                let demandait = d.vers();
+                let resultat = d.afficher(ui, &self.configuration);
+                if resultat.is_none() && demandait == Some(Sortie::Quitter) && d.vers().is_none() {
+                    // « Continuer » : une relance ne reste pas en attente.
+                    self.relancer = false;
+                }
+                if let Some(resultat) = resultat {
                     self.etat = Etat::Repos;
                     Chaine::racine(&ctx, ViewportCommand::WindowLevel(WindowLevel::Normal));
                     match resultat {
-                        Ok(Some(prise)) => {
+                        Some(prise) => {
                             self.ouvrir_l_editeur(&ctx, None);
                             if let Some(e) = &self.editeur {
                                 verrou(e).appli.ouvrir_prise_en_memoire(prise);
                             }
                             self.au_repos(&ctx);
                         }
-                        Ok(None) => self.au_repos(&ctx),
-                        Err(e) => {
-                            self.signaler(e);
-                            self.montrer_l_accueil(&ctx);
+                        None if demandait == Some(Sortie::Accueil) => self.montrer_l_accueil(&ctx),
+                        None => {
+                            self.au_repos(&ctx);
+                            if demandait == Some(Sortie::Quitter) {
+                                self.quitter(&ctx);
+                            }
                         }
                     }
                 }
@@ -3308,6 +3575,41 @@ mod tests {
         assert_eq!(par_prereglage.proteger(&profils), protegee);
     }
 
+    /// Une sélection dont aucune fenêtre n'existe se rend ; une seule suffit pour qu'elle
+    /// continue (issue #85).
+    #[test]
+    fn une_selection_sans_aucune_fenetre_se_reconnait() {
+        let preparation = preparer(&Factice::accordee(), Local::now()).unwrap();
+        let ctx = egui::Context::default();
+        let fenetres: Vec<_> = preparation
+            .ecrans
+            .into_iter()
+            .map(|e| Arc::new(Mutex::new(e)))
+            .collect();
+        let voir = |ouvertes: usize| {
+            let mut entree = egui::RawInput::default();
+            for (n, f) in fenetres.iter().enumerate() {
+                let densite = (n < ouvertes).then_some(1.5);
+                entree.viewports.insert(
+                    verrou(f).identifiant(),
+                    egui::ViewportInfo {
+                        native_pixels_per_point: densite,
+                        ..Default::default()
+                    },
+                );
+            }
+            let mut vu = None;
+            let mut sortie =
+                ctx.run_ui(entree, |ui| vu = Some(aucune_ouverte(ui.ctx(), &fenetres)));
+            sortie.textures_delta.clear();
+            vu.unwrap()
+        };
+        assert!(fenetres.len() > 1);
+        assert!(voir(0));
+        assert!(!voir(1));
+        assert!(!voir(fenetres.len()));
+    }
+
     // --- Aucun raccourci ne ferme de fenêtre (issue #65) --------------------------------
 
     /// `Ctrl+Q` tapé en AZERTY — la touche Q à la place du A — ne ferme pas la fenêtre qui
@@ -3333,6 +3635,113 @@ mod tests {
             !commandes.contains(&ViewportCommand::Close),
             "{commandes:?}"
         );
+    }
+
+    /// « Quitter » ne consultait que l'éditeur : une note tapée dans la bibliothèque, ou une
+    /// composition du Studio, disparaissait sans un mot.
+    #[test]
+    fn quitter_demande_aussi_a_la_bibliotheque() {
+        let racine = std::env::temp_dir().join(format!("cc-quitter-{}", std::process::id()));
+        std::fs::create_dir_all(&racine).unwrap();
+        let ctx = egui::Context::default();
+        let neuve = || {
+            let reglages = configuration::Partage::depuis(Err("".into()));
+            Gestionnaire::new(&ctx, &racine, reglages)
+        };
+        let rayons = Mutex::new(Rayons {
+            gestionnaire: neuve(),
+            ouvert: true,
+            quitter: false,
+            renonce: false,
+        });
+        assert!(!la_bibliotheque_retient(&rayons), "rien à perdre");
+        verrou(&rayons).gestionnaire.taper_une_note();
+        assert!(la_bibliotheque_retient(&rayons));
+        // Dite une fois, elle ne retient plus personne.
+        assert!(!la_bibliotheque_retient(&rayons));
+        // 108.3 : les prises d'une procédure disparaissaient de même.
+        verrou(&rayons).gestionnaire = neuve();
+        verrou(&rayons).gestionnaire.enregistrer_une_procedure();
+        assert!(la_bibliotheque_retient(&rayons));
+        assert!(!la_bibliotheque_retient(&rayons));
+        // Une fenêtre déjà fermée n'a plus rien à dire.
+        verrou(&rayons).gestionnaire = neuve();
+        verrou(&rayons).gestionnaire.taper_une_note();
+        verrou(&rayons).ouvert = false;
+        assert!(!la_bibliotheque_retient(&rayons));
+        let _ = std::fs::remove_dir_all(racine);
+    }
+
+    /// « Quitter » retenu par la bibliothèque s'arrêtait là : abandonner fermait la fenêtre, et
+    /// il fallait redemander à quitter. Continuer, lui, l'oublie.
+    #[test]
+    fn quitter_reprend_apres_la_reponse_dans_la_bibliotheque() {
+        let racine = std::env::temp_dir().join(format!("cc-reprendre-{}", std::process::id()));
+        std::fs::create_dir_all(&racine).unwrap();
+        for (bouton, quitte) in [
+            (tr().classement.fermer_sans_appliquer, true),
+            (tr().direct.rester, false),
+        ] {
+            let mut f = crate::composants::banc::Fenetre::nouvelle();
+            let reglages = configuration::Partage::depuis(Err("".into()));
+            let rayons = Mutex::new(Rayons {
+                gestionnaire: Gestionnaire::new(&f.contexte(), &racine, reglages),
+                ouvert: true,
+                quitter: false,
+                renonce: false,
+            });
+            verrou(&rayons).gestionnaire.taper_une_note();
+            assert!(la_bibliotheque_retient(&rayons));
+            for _ in 0..3 {
+                f.passe(vec![], |ui| dessiner_la_bibliotheque(ui, &rayons));
+            }
+            assert!(!verrou(&rayons).renonce, "la question attend");
+            f.cliquer(bouton, |ui| dessiner_la_bibliotheque(ui, &rayons));
+            f.passe(vec![], |ui| dessiner_la_bibliotheque(ui, &rayons));
+            let r = verrou(&rayons);
+            assert_eq!(
+                (r.ouvert, r.quitter, r.renonce),
+                (!quitte, quitte, !quitte),
+                "« {bouton} »"
+            );
+        }
+        let _ = std::fs::remove_dir_all(racine);
+    }
+
+    /// L'accueil, la croix et « Quitter » remplaçaient la capture défilante sans un mot. Un
+    /// message à dire la remplaçait aussi : il va dans son panneau, sans question.
+    #[test]
+    fn l_accueil_ne_remplace_pas_une_capture_defilante() {
+        let ctx = egui::Context::default();
+        let vide = || Some(Message::signaler("Presse-papiers vide."));
+        for vers in [Sortie::Repos, Sortie::Accueil, Sortie::Quitter] {
+            // L'inverse : ailleurs, ou sans une vue, rien ne retient.
+            for mut etat in [
+                Etat::Repos,
+                Etat::Accueil,
+                Etat::Defilement(Box::new(crate::defilement::pour_l_essai(&ctx, 0))),
+            ] {
+                let mut message = vide();
+                assert!(!etat.defilement_retient(vers) && !etat.dire_au_defilement(&mut message));
+                assert!(message.is_some(), "il se dit à l'accueil");
+            }
+            let d = crate::defilement::pour_l_essai(&ctx, 2);
+            let mut etat = Etat::Defilement(Box::new(d));
+            let mut message = vide();
+            assert!(etat.dire_au_defilement(&mut message), "l'accueil l'efface");
+            assert!(message.is_none(), "il se dit dans le panneau");
+            let vers_de = |e: &Etat| match e {
+                Etat::Defilement(d) => d.vers(),
+                _ => panic!("la capture défilante est partie"),
+            };
+            assert_eq!(vers_de(&etat), None, "un message ne demande rien");
+            assert!(
+                etat.defilement_retient(vers),
+                "{vers:?} : perdue sans un mot"
+            );
+            assert_eq!(vers_de(&etat), Some(vers));
+            assert!(!etat.defilement_retient(vers), "la redemande abandonne");
+        }
     }
 
     // --- Ce qui suit une capture (issue #34) --------------------------------------------
@@ -3463,6 +3872,46 @@ mod tests {
         assert!(attente_avant_de_figer(false, true) >= DISPARITION_DU_MENU);
         assert!(attente_avant_de_figer(true, true) >= DISPARITION);
         assert!(attente_avant_de_figer(true, true) >= DISPARITION_DU_MENU);
+    }
+
+    /// 97.2, 103.2 : une capture rangée, rouverte depuis la bibliothèque, sait encore d'où elle
+    /// vient, dans l'éditeur et dans la comparaison.
+    #[test]
+    fn une_capture_rangee_se_reprend_au_meme_endroit() {
+        let racine = dossier("meme-zone");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let preparation = preparer(&Factice::accordee(), maintenant()).unwrap();
+        let zone = RectPx {
+            x: 7,
+            y: 9,
+            largeur: 61,
+            hauteur: 43,
+        };
+        let entree = ranger_la_zone(
+            &preparation,
+            0,
+            zone,
+            None,
+            &Habillage::detoure(),
+            &bibliotheque,
+            &Tampon::AUCUN,
+        )
+        .unwrap();
+        let attendue = Some(DerniereZone::de(&preparation.ecrans[0], zone));
+        let reglages = configuration::Partage::depuis(Err("vierge".into()));
+        let mut appli = Appli::new(
+            &egui::Context::default(),
+            Some(entree.visible.clone()),
+            Ok(racine.clone()),
+            reglages.clone(),
+        );
+        appli.recapturer = true;
+        let demandee = appli.demande_de_prise().unwrap();
+        assert_eq!(demandee.zone, attendue);
+        assert_eq!(demandee.taille, Some([61, 43]));
+        let source = crate::comparaison::Source::fichier(&entree.visible, &reglages).unwrap();
+        assert_eq!(source.prise, attendue);
+        let _ = std::fs::remove_dir_all(&racine);
     }
 
     /// L'écran entier (issue #61) : celui du pointeur, tout entier — l'image rangée est celle

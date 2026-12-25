@@ -156,7 +156,11 @@ mémoire. L'outil doit les deux.
 **Annoter**
 
 - Flèche, ligne, rectangle, ellipse, texte, bulle, étape numérotée, surligneur, crayon,
-  projecteur, masquage, rognage, découpe de bande.
+  projecteur, masquage, rognage.
+- Retirer des lignes ou des colonnes au milieu d'une capture se fait dans l'atelier
+  [Raccourcir](raccourcir.md), pas par une annotation : la capture reste entière, et chaque
+  extrait garde ses coupes dans un projet privé (#192 à #203). L'issue #5 prévoyait une
+  treizième annotation, la découpe de bande : cet atelier la remplace.
 - Le rognage : on garde une zone de la capture, tirée par ses poignées, et le document garde
   l'image entière ([ADR 0059](adr/0059-le-rognage-est-une-zone-gardee-du-document-posee-apres-les-m.md) ;
   issue #83).
@@ -314,6 +318,27 @@ mémoire. L'outil doit les deux.
   quadrillée ; le skill voyage avec elle, dans chaque archive. Pas de serveur MCP
   ([ADR 0027](adr/0027-les-agents-pilotent-capture-craft-par-un-skill-qui-appelle-c.md) ; issue #29).
 
+**Reprendre et transformer**
+
+- [Comparer deux captures](comparaison.md) et rejouer un test visuel (#97 à #101 ;
+  [ADR 0070](adr/0070-comparaisons-et-essais-visuels.md)).
+- [Garder et réviser un guide](guides.md), l'enregistrer pendant qu'on fait le geste, le
+  partager dans un lecteur autonome (#102 à #114 ;
+  [ADR 0071](adr/0071-revisions-de-guides.md)).
+- Simplifier une capture en illustration, sans reprendre un seul de ses pixels (#115 à #121 ;
+  [ADR 0072](adr/0072-illustrations.md)).
+- [Déplacer des éléments et changer les textes](maquettes.md) d'une copie, distincte de ce
+  qui a été observé (#122 à #128 ; [ADR 0073](adr/0073-maquettes.md)).
+- [Assembler un contenu défilant](defilement.md) : l'utilisateur fait défiler, l'outil
+  assemble (#129 à #135 ; [ADR 0074](adr/0074-defilement.md)).
+- [Mesurer](mesures.md) distances, angles, contraste et couleurs (#136 à #142 ;
+  [ADR 0075](adr/0075-mesures.md)).
+- [Composer une présentation](studio.md) : fonds, formats imposés, mise en page, langues
+  (#143 à #150 ; [ADR 0076](adr/0076-studio.md)).
+- [Extraire du texte et des tableaux](extraction.md) (#168 à #179).
+- [Épingler et comparer pendant une recette](recette.md) (#180 à #191 ;
+  [ADR 0079](adr/0079-recette.md)).
+
 **Parler la langue de l'utilisateur**
 
 - L'interface en français et en anglais : la langue du système si l'outil la parle,
@@ -333,20 +358,13 @@ mémoire. L'outil doit les deux.
 
 ### 4.2 Ensuite
 
-- Capture défilante **manuelle** : l'utilisateur fait défiler, l'outil assemble.
-- Destinations : document Markdown — l'image rangée à côté du document, le lien dans le
-  presse-papiers — ; issue GitLab ou GitHub — téléversement, lien en retour — ; commande au
-  choix, lancée avec le chemin de l'image.
+- Destinations : téléversement dans une issue GitLab ou GitHub, lien en retour ; commande au
+  choix, lancée avec le chemin de l'image. Le document Markdown, son image à côté et le
+  brouillon de ticket sont faits ([Répercuter une correction](diffusion.md)).
 
 ### 4.3 Plus tard — non décidé
 
-- Habillage au-delà du cadre : papier peint, rapports d'aspect imposés, gabarits de mise en
-  page. Le fond dégradé, lui, est fait (issue #44).
-- Outils de mesure.
-- Capture défilante automatique.
-- Transformer le contenu d'une capture : déplacer des éléments, éditer le texte de l'image,
-  simplifier.
-- Mode opératoire enregistré pendant qu'on fait le geste.
+- Capture défilante automatique : l'outil assemble, l'utilisateur fait défiler.
 - Le mode opératoire en PDF ou en DOCX : il sort en Markdown
   ([ADR 0051](adr/0051-un-mode-operatoire-s-exporte-en-un-dossier-markdown-ses-lege.md)).
 - Détection des visages pour le masquage.
@@ -407,6 +425,9 @@ Elles valent pour toute fonction, présente ou à venir.
   l'application se quitte depuis le menu de son icône, ou en fermant l'accueil
   sous Linux quand la barre du bureau n'a pas de zone de notification
   (issue #65).
+- **Ouverte deux fois sous Hyprland, l'application ne pose ses raccourcis qu'une fois.** La
+  première instance les tient. La seconde le dit à l'accueil, et « Réessayer » les prend quand
+  la première est fermée (issue #228).
 - **⌘= et ⌘- zooment la toile de l'éditeur**, jamais l'interface entière ; ni `=` ni `-` ne
   demandent ⇧, en AZERTY comme en QWERTY. *Ajuster* n'a pas de raccourci : ⌘0 est sur la
   rangée des chiffres, et ne fait rien (issue #56).

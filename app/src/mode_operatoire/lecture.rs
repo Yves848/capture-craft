@@ -1,15 +1,15 @@
 //! Lecture manuelle par défaut. La progression ne contient que des identifiants,
 //! des indices de choix et des décisions. Aucun pixel observé n'en fait partie.
-use super::parcours::rendu;
+use super::verification::{Contenu, Raison, contenu, montre, rayon_des_coins};
 use super::*;
 use crate::{
     appli::partage,
-    capture::ciblee::{self, Cible, Perimetre},
+    capture::ciblee::{self, Cible, Empechement, Perimetre},
+    formulaire::Decimales,
 };
 use ccraft_coeur::{
     ImageRvba,
-    comparaison::{self, Verdict},
-    guide::{Etape as Instruction, Guide, parcours::Observation},
+    guide::{Etape as Instruction, Guide, langues::ImageLue, parcours::Observation},
 };
 use serde::{Deserialize, Serialize};
 
@@ -117,14 +117,14 @@ enum Constat {
     Correspond,
     Autre(usize),
     Inconnu,
-    Impossible,
+    Impossible(Raison),
 }
 
 fn comparer(
     g: &Guide,
     e: &Instruction,
-    actuelle: &ImageRvba,
-    mut charger: impl FnMut(&Instruction) -> Option<ImageRvba>,
+    (actuelle, echelle): (&ImageRvba, f64),
+    mut charger: impl FnMut(&Instruction) -> Result<Contenu, Raison>,
 ) -> Constat {
     let p = &e.parcours;
     let principal = p
@@ -137,28 +137,30 @@ fn comparer(
         .iter()
         .enumerate()
         .filter_map(|(i, c)| Some((c.image.as_ref()?, Constat::Autre(i))));
-    let mut resultat = Constat::Impossible;
-    let regles = p.regles();
+    let mut resultat = None;
     for (r, issue) in principal.chain(autres) {
-        let Some(reference) = r.retrouver(g).and_then(&mut charger) else {
-            return Constat::Impossible;
+        let e = r.retrouver(g).ok_or(Raison::Reference);
+        let (reference, rayon) = match e.and_then(&mut charger) {
+            Ok(r) => {
+                let rayon = rayon_des_coins(&r, echelle);
+                (r, rayon)
+            }
+            Err(raison) => return Constat::Impossible(raison),
         };
-        if comparaison::dimensions(&reference) != comparaison::dimensions(actuelle) {
-            return Constat::Impossible;
-        }
-        let Ok(b) = comparaison::comparer(&reference, actuelle, &regles) else {
-            return Constat::Impossible;
-        };
-        if b.verdict == Verdict::Identique && b.compares > 0 {
-            if matches!(resultat, Constat::Correspond | Constat::Autre(_)) {
+        // Une zone tracée à la main commence à un ou deux points du bord de la fenêtre.
+        match montre(&reference, actuelle, p, 2 * echelle.ceil() as u32, rayon) {
+            Err(raison) => return Constat::Impossible(raison),
+            Ok(true) if resultat.is_some_and(|c| c != Constat::Inconnu) => {
                 return Constat::Inconnu;
             }
-            resultat = issue;
-        } else if resultat == Constat::Impossible {
-            resultat = Constat::Inconnu;
+            Ok(true) => resultat = Some(issue),
+            Ok(false) => {
+                resultat.get_or_insert(Constat::Inconnu);
+            }
         }
     }
-    resultat
+    // Une attente n'est pas une réponse : il n'y a pas d'image à reconnaître.
+    resultat.unwrap_or(Constat::Impossible(Raison::Reference))
 }
 
 #[derive(Default)]
@@ -168,12 +170,19 @@ struct Controle {
     constat: Option<Constat>,
 }
 impl Controle {
-    fn panneau(&mut self, ui: &mut egui::Ui, g: &Guide, e: &Instruction, dir: &Path) {
+    fn panneau(
+        &mut self,
+        ui: &mut egui::Ui,
+        g: &Guide,
+        e: &Instruction,
+        charger: impl FnMut(&Instruction) -> Result<Contenu, Raison>,
+    ) {
         let t = &tr().lecture_guide;
         if ui.button(t.verifier).clicked() {
             self.proposition = None;
             self.fenetres = ciblee::lister();
-            self.constat = self.fenetres.is_empty().then_some(Constat::Impossible);
+            let vide = self.fenetres.is_empty();
+            self.constat = vide.then_some(Constat::Impossible(Raison::SansFenetre));
         }
         if !self.fenetres.is_empty() {
             ui.weak(t.portee);
@@ -186,26 +195,27 @@ impl Controle {
                     .clicked()
                 {
                     self.proposition = Perimetre::proposer(f.clone());
-                    self.constat = self.proposition.is_none().then_some(Constat::Impossible);
+                    let raison = Raison::Fenetre(Empechement::Illisible);
+                    self.constat =
+                        (self.proposition.is_none()).then_some(Constat::Impossible(raison));
                 }
             }
             if let Some(p) = &self.proposition {
                 let [x, y, w, h] = p.cible.cadre;
                 let [a, b] = p.pixels;
                 ui.label(format!(
-                    "({x}, {y}) · {w} × {h} · {a} × {b} px · {:.2}×",
-                    p.echelle
+                    "({x}, {y}) · {w} × {h} · {a} × {b} px · {}×",
+                    (tr().commun.centiemes)(p.echelle as f32)
                 ));
-                if ui.button(t.confirmer).clicked() {
+                if ui.button(t.confirmer).clicked()
+                    && let Some(p) = self.proposition.take()
+                {
                     self.fenetres.clear();
-                    self.constat = Some(
-                        self.proposition
-                            .take()
-                            .and_then(Perimetre::controler)
-                            .map_or(Constat::Impossible, |image| {
-                                comparer(g, e, &image, |i| rendu(dir, i).ok())
-                            }),
-                    );
+                    let echelle = p.echelle;
+                    self.constat = Some(match p.controler() {
+                        Ok(image) => comparer(g, e, (&image, echelle), charger),
+                        Err(e) => Constat::Impossible(Raison::Fenetre(e)),
+                    });
                 }
             }
             if ui.button(tr().commun.annuler).clicked() {
@@ -214,7 +224,10 @@ impl Controle {
         }
         if let Some(obs) = self.constat {
             let nom = match obs {
-                Constat::Impossible => t.impossible.into(),
+                Constat::Impossible(raison) => {
+                    ui.label(raison.dite());
+                    t.impossible.into()
+                }
                 Constat::Inconnu => t.different.into(),
                 Constat::Correspond => t.correspond.into(),
                 Constat::Autre(i) => format!("{} · {}", t.autre, e.parcours.choix[i].libelle),
@@ -229,7 +242,7 @@ impl Controle {
 
 #[derive(Default)]
 struct Vue {
-    id: String,
+    dossier: String,
     taille: Vec2,
     tuiles: Vec<(Rect, egui::TextureHandle)>,
 }
@@ -237,19 +250,19 @@ impl Vue {
     fn afficher(
         &mut self,
         ui: &mut egui::Ui,
-        e: &Instruction,
+        lue: &ImageLue,
         dir: &Path,
         zoom: f32,
     ) -> Result<(), String> {
-        if self.id != e.id {
-            let image = super::parcours::illustration(dir, e)?;
+        if self.dossier != lue.dossier {
+            let image = super::parcours::illustration(dir, lue)?;
             self.taille = Vec2::new(image.largeur() as f32, image.hauteur() as f32);
             self.tuiles = partage::charger(ui.ctx(), &image);
-            self.id = e.id.clone();
+            self.dossier = lue.dossier.clone();
         }
         let k = (ui.available_width() / self.taille.x).min(1.).max(0.001) * zoom;
         egui::ScrollArea::both()
-            .id_salt(&e.id)
+            .id_salt(&lue.dossier)
             .max_height((ui.ctx().content_rect().height() * 0.36).max(130.))
             .show(ui, |ui| {
                 let (r, _) = ui.allocate_exact_size(self.taille * k, Sense::hover());
@@ -268,11 +281,14 @@ impl Vue {
 
 pub(super) struct Lecteur {
     guide: Guide,
+    /// L'image de chaque étape, dans la langue suivie.
+    images: Vec<ImageLue>,
     dir: PathBuf,
     progression: Progression,
     sauvegarde: Option<PathBuf>,
     pause: bool,
     reduit: bool,
+    suivi: crate::plateforme::Suivi,
     devant: bool,
     message: Option<&'static str>,
     controle: Controle,
@@ -280,7 +296,7 @@ pub(super) struct Lecteur {
     zoom: f32,
 }
 impl Lecteur {
-    fn ouvrir(g: Guide, dir: PathBuf, persister: bool) -> Self {
+    fn ouvrir(g: Guide, images: Vec<ImageLue>, dir: PathBuf, persister: bool) -> Self {
         let t = &tr().lecture_guide;
         let sauvegarde = persister.then(|| dir.join("progression.json"));
         let mut message = None;
@@ -318,11 +334,13 @@ impl Lecteur {
         }
         Self {
             guide: g,
+            images,
             dir,
             progression,
             sauvegarde,
             pause,
             reduit: false,
+            suivi: Default::default(),
             devant: true,
             message,
             controle: Default::default(),
@@ -361,12 +379,6 @@ impl Lecteur {
                 .clicked()
             {
                 self.reduit = !self.reduit;
-                ui.ctx()
-                    .send_viewport_cmd(egui::ViewportCommand::InnerSize(if self.reduit {
-                        Vec2::new(385., 146.)
-                    } else {
-                        Vec2::new(440., 670.)
-                    }));
             }
             ui.checkbox(&mut self.devant, t.devant);
         });
@@ -448,13 +460,19 @@ impl Lecteur {
                 .corner_radius(6)
                 .inner_margin(6.)
                 .show(ui, |ui| {
-                    if let Err(erreur) = self.vue.afficher(ui, e, &self.dir, self.zoom) {
+                    if let Err(erreur) =
+                        self.vue.afficher(ui, &self.images[i], &self.dir, self.zoom)
+                    {
                         ui.colored_label(j.erreur, erreur);
                     }
                 });
             ui.horizontal(|ui| {
                 ui.label(RichText::new(tr().mode_operatoire.agrandir).color(j.texte_second));
-                ui.add(egui::Slider::new(&mut self.zoom, 1.0..=6.).suffix("×"));
+                ui.add(
+                    egui::Slider::new(&mut self.zoom, 1.0..=6.)
+                        .suffix("×")
+                        .decimales(),
+                );
             });
             if !p.resultat.is_empty() {
                 ui.strong(match p.observation {
@@ -474,7 +492,11 @@ impl Lecteur {
                 && (p.image.is_some() && p.observation == Observation::Reponse
                     || p.choix.iter().any(|ch| ch.image.is_some()))
             {
-                self.controle.panneau(ui, &self.guide, e, &self.dir);
+                self.controle.panneau(ui, &self.guide, e, |i| {
+                    let rang = self.guide.etapes.iter().position(|e| e.id == i.id);
+                    let lue = &self.images[rang.ok_or(Raison::Reference)?];
+                    contenu(&self.dir, &self.guide, lue)
+                });
             }
             ui.separator();
             if p.choix.is_empty() {
@@ -562,7 +584,13 @@ impl Dialogue {
             self.echec = Some(e);
             return;
         }
-        self.atelier.lecteur = Some(Lecteur::ouvrir(g, v.dossier.clone(), valide));
+        let langue = self.atelier.langue.as_deref().unwrap_or("original");
+        let Some(l) = g.lecture(Some(langue)) else {
+            self.echec = Some(tr().lecture_guide.manque_traduction.into());
+            return;
+        };
+        let dossier = v.dossier.clone();
+        self.atelier.lecteur = Some(Lecteur::ouvrir(l.guide, l.images, dossier, valide));
     }
     pub(super) fn suivre_lecture(&mut self, ctx: &egui::Context, c: &Partage) -> bool {
         let Some(mut lecteur) = self.atelier.lecteur.take() else {
@@ -571,17 +599,19 @@ impl Dialogue {
         if self.atelier.prive {
             return false;
         }
-        let niveau = if lecteur.devant {
-            egui::WindowLevel::AlwaysOnTop
+        let titre = tr().lecture_guide.lire;
+        let taille = if lecteur.reduit {
+            [385., 146.]
         } else {
-            egui::WindowLevel::Normal
+            [440., 670.]
         };
+        if crate::plateforme::tenir_la_taille(titre, taille.map(f64::from), &mut lecteur.suivi) {
+            ctx.request_repaint();
+        }
         let continuer = ctx.show_viewport_immediate(
             egui::ViewportId::from_hash_of("lecture-guide"),
-            egui::ViewportBuilder::default()
-                .with_title(tr().lecture_guide.lire)
-                .with_window_level(niveau)
-                .with_inner_size([440., 670.])
+            crate::plateforme::panneau(titre, lecteur.devant)
+                .with_inner_size(taille)
                 .with_min_inner_size([300., 120.]),
             |ui, _| {
                 egui::CentralPanel::default()
@@ -643,8 +673,26 @@ mod tests {
         g.etapes[1].parcours.facultative = true;
         g
     }
+    /// 119.3 : la langue choisie est celle qu'on suit, texte et image.
+    #[test]
+    fn suivre_le_guide_dans_la_langue_choisie() {
+        let mut b = super::super::langues::tests::Banc::nouveau("suivre");
+        b.traduire(2, |_| {});
+        b.dialogue.atelier.langue = Some("de".into());
+        b.dialogue.ouvrir_lecture();
+        let lecteur = b.dialogue.atelier.lecteur.as_ref().unwrap();
+        let lues: Vec<_> = (lecteur.guide.etapes.iter())
+            .map(|e| e.legende.as_str())
+            .collect();
+        assert_eq!(lues, ["Schritt 1", "Schritt 2", "Schritt 3"]);
+        assert_eq!(lecteur.guide.terme, "Schritt");
+    }
     fn image(c: u8) -> ImageRvba {
-        ImageRvba::new(8, 6, vec![c; 8 * 6 * 4]).unwrap()
+        ImageRvba::new(80, 60, vec![c; 80 * 60 * 4]).unwrap()
+    }
+    fn ouvrir(g: Guide, dir: &Path) -> Lecteur {
+        let images = g.etapes.iter().map(ImageLue::de).collect();
+        Lecteur::ouvrir(g, images, dir.to_owned(), true)
     }
     #[test]
     fn lecture_sans_permission_reprise_et_retour_sur_la_meme_version() {
@@ -652,7 +700,7 @@ mod tests {
         fs::create_dir(&dir).unwrap();
         let c = Partage::depuis(Ok(dir.join("configuration.json")));
         let mut g = notice();
-        let mut l = Lecteur::ouvrir(g.clone(), dir.clone(), true);
+        let mut l = ouvrir(g.clone(), &dir);
         assert!(l.controle.fenetres.is_empty() && l.controle.proposition.is_none());
         assert!(!l.progression.avancer(&g, EtatLu::Passe, None));
         assert!(l.progression.avancer(&g, EtatLu::Manuel, None));
@@ -660,36 +708,48 @@ mod tests {
         l.garder(&c);
         let b = fs::read_to_string(dir.join("progression.json")).unwrap();
         assert!(!b.contains("consigne") && !b.contains("Application") && !b.contains("png"));
-        let mut suite = Lecteur::ouvrir(g.clone(), dir.clone(), true);
+        let mut suite = ouvrir(g.clone(), &dir);
         assert!(suite.pause && suite.progression == l.progression);
         suite.progression.revenir();
         assert_eq!(suite.progression.position(&g), Some(1));
         assert!(suite.progression.avancer(&g, EtatLu::Inconnu, None));
         assert!(suite.progression.etape.is_none());
         g.revision = "v2".into();
-        let autre = Lecteur::ouvrir(g, dir.clone(), true);
+        let autre = ouvrir(g, &dir);
         assert!(autre.message.is_some() && autre.progression.chemin.is_empty());
         fs::remove_dir_all(dir).unwrap();
     }
     #[test]
     fn seul_un_resultat_unique_et_final_peut_etre_reconnu() {
         let mut g = notice();
+        let actuelle = image(255);
+        let vue = (&actuelle, 1.);
+        let connue = |c| {
+            Ok(Contenu {
+                image: image(c),
+                coin: [0; 2],
+                facteur: 1.,
+                rayon: 0.,
+                masquee: false,
+                propre: false,
+            })
+        };
         assert_eq!(
-            comparer(&g, &g.etapes[0], &image(255), |_| Some(image(255))),
+            comparer(&g, &g.etapes[0], vue, |_| connue(255)),
             Constat::Correspond
         );
         assert_eq!(
-            comparer(&g, &g.etapes[0], &image(255), |_| None),
-            Constat::Impossible
+            comparer(&g, &g.etapes[0], vue, |_| Err(Raison::Reference)),
+            Constat::Impossible(Raison::Reference)
         );
         assert_eq!(
-            comparer(&g, &g.etapes[0], &image(255), |_| Some(image(90))),
+            comparer(&g, &g.etapes[0], vue, |_| connue(90)),
             Constat::Inconnu
         );
         g.etapes[0].parcours.observation = Observation::EnCours;
         assert_eq!(
-            comparer(&g, &g.etapes[0], &image(255), |_| Some(image(255))),
-            Constat::Impossible
+            comparer(&g, &g.etapes[0], vue, |_| connue(255)),
+            Constat::Impossible(Raison::Reference)
         );
         g.etapes[0].parcours.observation = Observation::Reponse;
         let alternative = Reference::de(&g.etapes[2]);
@@ -699,13 +759,15 @@ mod tests {
             image: Some(alternative),
         });
         assert_eq!(
-            comparer(&g, &g.etapes[0], &image(255), |_| Some(image(255))),
+            comparer(&g, &g.etapes[0], vue, |_| connue(255)),
             Constat::Inconnu
         );
         assert_eq!(
-            comparer(&g, &g.etapes[0], &image(255), |e| Some(image(
-                if e.id == "b" { 90 } else { 255 }
-            ))),
+            comparer(&g, &g.etapes[0], vue, |e| connue(if e.id == "b" {
+                90
+            } else {
+                255
+            })),
             Constat::Autre(0)
         );
         let mut p = Progression::nouvelle(&g);

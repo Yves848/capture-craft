@@ -1,4 +1,5 @@
 use super::*;
+use crate::composants::banc::Fenetre;
 use std::fs;
 struct Essai(std::path::PathBuf);
 impl Drop for Essai {
@@ -81,7 +82,8 @@ fn deux_formats_proteges_dossier_complet_et_refus_ecrasement() {
         assert!(a.executer(&c, Sortie::Animation, &f).is_err());
         assert_eq!(fs::read(&f).unwrap(), octets);
         a.executer(&c, Sortie::DossierDemo, &parent).unwrap();
-        assert!(a.executer(&c, Sortie::DossierDemo, &parent).is_err());
+        let refus = a.executer(&c, Sortie::DossierDemo, &parent).unwrap_err();
+        assert_eq!(refus, tr().instant.destination);
         let dossier = parent.join("demo-courte");
         assert_eq!(
             fs::read(dossier.join(format!("demo.{ext}"))).unwrap(),
@@ -162,4 +164,46 @@ fn la_demo_protegee_marque_aussi_le_recadrage() {
             .iter()
             .any(|pixel| pixel[0] > 180)
     );
+}
+#[test]
+fn la_largeur_se_tape_sous_un_message_qui_s_efface() {
+    for protege in [false, true] {
+        let (_d, c, mut a) = essai(if protege { "largeur-p" } else { "largeur" });
+        a.onglet = Onglet::Demo;
+        a.protege = protege;
+        a.demo.panneau = Panneau::Export;
+        a.message = tr().instant.succes.into();
+        let mut f = Fenetre::nouvelle();
+        // L'examen des masques se fait sur un autre fil.
+        for _ in 0..3000 {
+            f.passe(vec![], |ui| a.afficher(ui, &c));
+            if f.affiche("240") {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        f.cliquer("240", |ui| a.afficher(ui, &c));
+        assert_eq!(a.message, tr().instant.succes);
+        f.taper("1280", |ui| a.afficher(ui, &c));
+        assert_eq!(a.demo.options.largeur, 1280);
+        assert!(a.message.is_empty());
+    }
+}
+#[test]
+fn le_poids_s_ecrit_avec_la_virgule_et_deux_decimales() {
+    let (_d, c, mut a) = essai("poids");
+    a.demo.controle.as_mut().unwrap().confirmes.push(4);
+    a.demo.valide = true;
+    let mut l = projet(&a)
+        .produire(&c, a.generation, &AtomicBool::new(false))
+        .unwrap();
+    l.animation.octets = vec![0; 31_000];
+    a.demo.livraison = Some(l);
+    a.demo.sequence = Some(a.sequence);
+    a.demo.evenements.clone_from(&a.evenements);
+    a.onglet = Onglet::Demo;
+    let mut f = Fenetre::nouvelle();
+    f.passe(vec![], |ui| a.afficher(ui, &c));
+    let poids = format!(" · 0,03 {}", tr().instant.unite);
+    assert!(f.textes.iter().any(|t| t.texte.ends_with(&poids)));
 }

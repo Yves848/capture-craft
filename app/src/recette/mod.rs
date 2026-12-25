@@ -12,11 +12,14 @@ use crate::{
     configuration::Partage,
     dialogues::{self, Demande, Dialogue, Place},
     epingle::{Partagee, atelier},
+    formulaire::{Decimales, a_la_virgule},
     langue::tr,
     plateforme,
-    selection::{DerniereZone, verrou},
+    selection::{DerniereZone, Reprise, verrou},
 };
-use ccraft_coeur::{ImageRvba, RectPx, empreinte_sha256, recette::*};
+use ccraft_coeur::{
+    ImageRvba, RectPx, diffusion::Cible as Destination, empreinte_sha256, recette::*,
+};
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2};
 use preuves::Suivi;
 pub(crate) use preuves::dossier_neuf;
@@ -25,19 +28,15 @@ use std::sync::{Arc, mpsc};
 
 pub fn prendre(cible: Cible) -> Result<Prise, String> {
     let erreur = || tr().recette.limite.to_owned();
-    let actuelle = atelier::suivre(&cible, &ciblee::lister()).ok_or_else(erreur)?;
+    let actuelle = ciblee::suivre(&cible, &ciblee::lister()).ok_or_else(erreur)?;
     if actuelle.cadre[2..] != cible.cadre[2..] {
         return Err(erreur());
     }
     let perimetre = ciblee::Perimetre::proposer(actuelle).ok_or_else(erreur)?;
     let k = perimetre.echelle;
-    let image =
-        perimetre
-            .controler()
-            .ok_or_else(erreur)?
-            .avec_densite(ccraft_coeur::Densite::depuis_ppp(
-                k * plateforme::PPP_DE_BASE,
-            ));
+    let image = perimetre.controler().map_err(|_| erreur())?.avec_densite(
+        ccraft_coeur::Densite::depuis_ppp(k * plateforme::PPP_DE_BASE),
+    );
     Prise::image(&image)
 }
 fn echelle(i: &ImageRvba) -> f64 {
@@ -90,6 +89,8 @@ pub struct Atelier {
     zoom: f32,
     opacite: f32,
     selection: RectPx,
+    /// La règle que la sélection corrige.
+    choisie: Option<usize>,
     depart: Option<Point>,
     pose: Option<usize>,
     points: [Option<Point>; 2],
@@ -105,6 +106,7 @@ pub struct Atelier {
     message: String,
     demande: bool,
     date: String,
+    destination: Destination,
     derniere_cible: Option<Cible>,
     pub cible_demandee: Option<Cible>,
     derniere: Option<DerniereZone>,
@@ -129,6 +131,7 @@ impl Atelier {
             zoom: 1.,
             opacite: 0.5,
             selection,
+            choisie: None,
             depart: None,
             pose: None,
             points: [None; 2],
@@ -144,6 +147,7 @@ impl Atelier {
             message: String::new(),
             demande: false,
             date: String::new(),
+            destination: Destination::GitLab,
             derniere_cible: None,
             cible_demandee: None,
             derniere: None,
@@ -189,8 +193,11 @@ impl Atelier {
         self.cible_demandee = cible;
         ctx.request_repaint_of(egui::ViewportId::ROOT);
     }
-    pub fn demande_de_prise(&mut self) -> Option<Option<DerniereZone>> {
-        std::mem::take(&mut self.demande).then(|| self.derniere.clone())
+    pub fn demande_de_prise(&mut self) -> Option<Reprise> {
+        std::mem::take(&mut self.demande).then(|| Reprise {
+            zone: self.derniere.clone(),
+            taille: Some([self.a.image.largeur(), self.a.image.hauteur()]),
+        })
     }
     pub fn recevoir(&mut self, r: Option<Result<Prise, String>>, c: &Partage, ctx: &egui::Context) {
         self.cible_demandee = None;
@@ -360,13 +367,31 @@ impl Atelier {
                         .fixed_decimals(2)
                         .speed(0.01)
                         .range(0.25..=8.)
-                        .suffix("×"),
+                        .suffix("×")
+                        .decimales(),
                 );
             });
         }
         if let Some(r) = &self.revue {
             ui.label(format!("{}   {:?} px", t.translation, r.bilan.translation));
         }
+    }
+    /// La règle que « Mettre à jour » remplace : celle du même cadre, ou celle qu'on a
+    /// choisie, tant que la sélection la recoupe encore. Deux règles ne se chevauchent pas :
+    /// la même sélection ne pourrait pas en ajouter une autre.
+    fn corrigee(&self) -> Option<usize> {
+        let s = self.selection;
+        let recoupe = |z: RectPx| {
+            s.x < z.x + z.largeur
+                && z.x < s.x + s.largeur
+                && s.y < z.y + z.hauteur
+                && z.y < s.y + s.hauteur
+        };
+        let zones = &self.plan.zones;
+        let meme = zones.iter().position(|z| z.cadre == s);
+        meme.or(self
+            .choisie
+            .filter(|&n| zones.get(n).is_some_and(|z| recoupe(z.cadre))))
     }
     fn zones(&mut self, ui: &mut egui::Ui) {
         let t = &tr().recette;
@@ -384,11 +409,7 @@ impl Atelier {
         ) {
             ui.add(egui::Slider::new(&mut self.tolerance, 0..=255).text(t.tolerance));
         }
-        let meme = self
-            .plan
-            .zones
-            .iter()
-            .position(|z| z.cadre == self.selection);
+        let meme = self.corrigee();
         if ui
             .button(if meme.is_some() {
                 t.actualiser
@@ -413,7 +434,10 @@ impl Atelier {
                 nouvelle.zones.push(zone);
             }
             match verifier_plan(&nouvelle, entier(&self.a.image)) {
-                Ok(()) => self.plan = nouvelle,
+                Ok(()) => {
+                    self.choisie = meme.or(Some(self.plan.zones.len()));
+                    self.plan = nouvelle
+                }
                 Err(m) => self.message = motif(m).into(),
             }
         }
@@ -422,18 +446,20 @@ impl Atelier {
         if self.plan.zones.is_empty() {
             ui.label(t.automatique);
         }
+        let corrigee = self.corrigee();
         let mut supprimer = None;
         for (n, z) in self.plan.zones.iter().enumerate() {
             ui.push_id(n, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     if ui
                         .selectable_label(
-                            z.cadre == self.selection,
+                            corrigee == Some(n),
                             format!("{} · {}", n + 1, t.types[z.regle as usize]),
                         )
                         .clicked()
                     {
                         self.selection = z.cadre;
+                        self.choisie = Some(n);
                         self.regle = z.regle;
                         self.tolerance = z.tolerance
                     }
@@ -446,6 +472,10 @@ impl Atelier {
         }
         if let Some(n) = supprimer {
             self.plan.zones.remove(n);
+            self.choisie = self
+                .choisie
+                .filter(|&c| c != n)
+                .map(|c| if c > n { c - 1 } else { c });
         }
     }
     pub fn afficher(&mut self, ui: &mut egui::Ui, c: &Partage) -> bool {
@@ -548,7 +578,8 @@ impl Atelier {
             ui.add(
                 egui::Slider::new(&mut self.zoom, 0.5..=12.)
                     .logarithmic(true)
-                    .suffix("×"),
+                    .suffix("×")
+                    .decimales(),
             );
             if ui.small_button(t.plein).clicked() {
                 self.zoom = 1.

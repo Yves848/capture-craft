@@ -219,6 +219,7 @@ impl Session {
         ui.horizontal_wrapped(|ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut self.nom)
+                    .id_salt("nom-du-modele")
                     .hint_text(t.nom)
                     .char_limit(60)
                     .desired_width(200.),
@@ -267,11 +268,16 @@ impl Session {
         }
         ui.label(t.export_aide);
         ui.label(t.dossier);
-        ui.add(egui::TextEdit::singleline(&mut self.dossier).desired_width(f32::INFINITY));
+        ui.add(
+            egui::TextEdit::singleline(&mut self.dossier)
+                .id_salt("dossier-des-zones")
+                .desired_width(f32::INFINITY),
+        );
         ui.horizontal_wrapped(|ui| {
             ui.label(t.base);
             ui.add(
                 egui::TextEdit::singleline(&mut self.prefixe)
+                    .id_salt("prefixe-des-zones")
                     .char_limit(60)
                     .desired_width(240.),
             );

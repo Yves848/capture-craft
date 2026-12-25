@@ -2,14 +2,34 @@
 //! désactivée jusqu'à une décision, y compris si un seul voisin correspond.
 use super::*;
 use ccraft_coeur::{Point, actualisation};
-struct Choix {
+pub(super) struct Choix {
     operation: Operation,
-    possibles: Vec<RectPx>,
+    pub possibles: Vec<RectPx>,
     deja: bool,
-    reprendre: bool,
+    pub reprendre: bool,
+}
+/// Ce que la nouvelle capture laisse voir d'une retouche.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Place {
+    /// Le contrôle la trouve déjà en place.
+    Faite,
+    /// Un seul endroit ressemble au composant d'origine.
+    Une,
+    Plusieurs,
+    Aucune,
+}
+impl Choix {
+    pub fn place(&self) -> Place {
+        match self.possibles.len() {
+            _ if self.deja => Place::Faite,
+            0 => Place::Aucune,
+            1 => Place::Une,
+            _ => Place::Plusieurs,
+        }
+    }
 }
 pub(super) struct Reprise {
-    choix: Vec<Choix>,
+    pub choix: Vec<Choix>,
     masques: bool,
     tuiles: Tuiles,
 }
@@ -58,30 +78,29 @@ impl Atelier {
             op.destination = adapter(o.destination);
             op.taille = ((op.taille as f32 * k).round() as u32).clamp(4, 512);
             op.superposer = false;
-            let deja = bilan
+            let mut constats = bilan
                 .criteres
                 .iter()
                 .filter(|c| c.operation == i + 1)
-                .all(|c| c.verdict == Verdict::Conforme);
-            let possibles = if deja {
-                vec![]
-            } else {
-                actualisation::par_voisinage(
-                    centre(o.source, a),
-                    self.scene.protegee(),
-                    n.protegee(),
-                    k,
-                )
-                .into_iter()
-                .map(|p| RectPx {
-                    x: b.x + (p.point.x - op.source.largeur as f32 / 2.).round().max(0.) as u32,
-                    y: b.y + (p.point.y - op.source.hauteur as f32 / 2.).round().max(0.) as u32,
-                    ..op.source
-                })
-                .filter(|r| n.libre(*r))
-                .take(8)
-                .collect()
-            };
+                .peekable();
+            let deja =
+                constats.peek().is_some() && constats.all(|c| c.verdict == Verdict::Conforme);
+            // Cherchées dans tous les cas : le contrôle peut se tromper, l'auteur tranche.
+            let possibles = actualisation::par_voisinage(
+                centre(o.source, a),
+                self.scene.protegee(),
+                n.protegee(),
+                k,
+            )
+            .into_iter()
+            .map(|p| RectPx {
+                x: b.x + (p.point.x - op.source.largeur as f32 / 2.).round().max(0.) as u32,
+                y: b.y + (p.point.y - op.source.hauteur as f32 / 2.).round().max(0.) as u32,
+                ..op.source
+            })
+            .filter(|r| n.libre(*r))
+            .take(8)
+            .collect();
             choix.push(Choix {
                 operation: op,
                 possibles,
@@ -105,15 +124,27 @@ impl Atelier {
         self.selection = None;
         self.nouvelle = None;
         self.candidats.clear();
+        self.repere = None;
+        self.a_revoir.clear();
         self.detecter = None;
         self.invalider();
-        self.modifie = true;
+        self.toucher();
+    }
+    fn mettre_de_cote(&mut self, nouvelle: bool) -> Precedent {
+        Precedent {
+            scene: self.scene.clone(),
+            projet: self.projet.clone(),
+            active: self.active,
+            retirees: std::mem::take(&mut self.retirees),
+            nouvelle,
+        }
     }
     pub(super) fn revenir(&mut self) {
-        if let Some((s, p, i)) = self.precedent.take() {
-            let suite = (self.scene.clone(), self.projet.clone(), self.active);
-            self.basculer(s, p, i);
-            self.precedent = Some(suite);
+        if let Some(p) = self.precedent.take() {
+            let ici = self.mettre_de_cote(!p.nouvelle);
+            self.basculer(p.scene, p.projet, p.active);
+            self.retirees = p.retirees;
+            self.precedent = Some(ici);
         }
     }
     pub(super) fn reprendre(&mut self, ui: &mut egui::Ui) {
@@ -137,50 +168,53 @@ impl Atelier {
                 .max_height(place.y - 5.)
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    for (i, c) in r.choix.iter_mut().enumerate() {
-                        ui.push_id(i, |ui| {
-                            ui.separator();
-                            ui.strong(format!("{} · {}", i + 1, nom(c.operation.action)));
-                            if c.deja {
-                                ui.label(t.deja);
-                                return;
-                            }
-                            ui.label(t.incertain);
-                            ui.horizontal_wrapped(|ui| {
-                                for &z in &c.possibles {
-                                    if ui.button(format!("{}, {}", z.x, z.y)).clicked() {
-                                        placer(&mut c.operation, z);
-                                        c.reprendre = false;
-                                        r.tuiles.clear();
+                    ui.vertical(|ui| {
+                        for (i, c) in r.choix.iter_mut().enumerate() {
+                            ui.push_id(i, |ui| {
+                                ui.separator();
+                                ui.strong(format!("{} · {}", i + 1, nom(c.operation.action)));
+                                ui.label(match c.place() {
+                                    Place::Faite => t.deja,
+                                    Place::Une => t.pertinente,
+                                    Place::Plusieurs => t.ambigue,
+                                    Place::Aucune => t.incertain,
+                                });
+                                ui.horizontal_wrapped(|ui| {
+                                    for &z in &c.possibles {
+                                        if ui.button(format!("{}, {}", z.x, z.y)).clicked() {
+                                            placer(&mut c.operation, z);
+                                            c.reprendre = false;
+                                            r.tuiles.clear();
+                                        }
                                     }
+                                });
+                                let mut z = c.operation.source;
+                                ui.horizontal(|ui| {
+                                    ui.add(
+                                        egui::DragValue::new(&mut z.x)
+                                            .range(0..=1_000_000)
+                                            .prefix("x "),
+                                    );
+                                    ui.add(
+                                        egui::DragValue::new(&mut z.y)
+                                            .range(0..=1_000_000)
+                                            .prefix("y "),
+                                    );
+                                });
+                                if z != c.operation.source {
+                                    placer(&mut c.operation, z);
+                                    c.reprendre = false;
+                                    r.tuiles.clear()
+                                }
+                                if ui.checkbox(&mut c.reprendre, t.garder).changed() {
+                                    r.tuiles.clear()
+                                }
+                                if c.reprendre {
+                                    e.operations.push(c.operation.clone())
                                 }
                             });
-                            let mut z = c.operation.source;
-                            ui.horizontal(|ui| {
-                                ui.add(
-                                    egui::DragValue::new(&mut z.x)
-                                        .range(0..=1_000_000)
-                                        .prefix("x "),
-                                );
-                                ui.add(
-                                    egui::DragValue::new(&mut z.y)
-                                        .range(0..=1_000_000)
-                                        .prefix("y "),
-                                );
-                            });
-                            if z != c.operation.source {
-                                placer(&mut c.operation, z);
-                                c.reprendre = false;
-                                r.tuiles.clear()
-                            }
-                            if ui.checkbox(&mut c.reprendre, t.garder).changed() {
-                                r.tuiles.clear()
-                            }
-                            if c.reprendre {
-                                e.operations.push(c.operation.clone())
-                            }
-                        });
-                    }
+                        }
+                    })
                 });
             ui.vertical(|ui| {
                 if r.tuiles.is_empty() {
@@ -210,8 +244,9 @@ impl Atelier {
         if conserver {
             let mut p = Projet::nouveau(n.document());
             p.variantes[0].modifier(e);
-            self.precedent = Some((self.scene.clone(), self.projet.clone(), self.active));
-            self.basculer(n.clone(), p, 0);
+            let n = n.clone();
+            self.precedent = Some(self.mettre_de_cote(false));
+            self.basculer(n, p, 0);
         } else if !annuler {
             self.reprise = Some(r)
         }

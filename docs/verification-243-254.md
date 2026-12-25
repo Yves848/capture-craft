@@ -3,7 +3,7 @@
 Le commit `3e9bccf` contient **Données d’exemple** et le correctif de
 collision des noms. Ouvrir la commande de la bibliothèque sans sélection
 pour retrouver le scénario E42. Voir le [manuel](donnees-exemple.md) et le
-[parcours d’essai](../essai/A-ESSAYER.md).
+[parcours d’essai](../essai/NOTES-PAR-VERSION.md).
 
 | Issue | Point à vérifier |
 | --- | --- |

@@ -77,18 +77,18 @@
       "titre": "Capturer une page qui défile",
       "intro": "Réunissez un long article ou un tableau plus large que l’écran en une seule image.",
       "etapes": [
-        "Pendant la sélection, appuyez sur **D**. Cadrez la zone défilante dans une seule fenêtre. Placez le suivi à côté et indiquez les bandes fixes, comme l’en-tête du tableau.",
+        "Pendant la sélection, appuyez sur **D**. Cadrez la zone défilante dans une seule fenêtre. Gardez le panneau de suivi à côté de cette zone et indiquez les bandes fixes, comme l’en-tête du tableau.",
         "Démarrez et faites défiler par petits pas. Gardez environ un tiers de l’image précédente dans la suivante. Pour un tableau, progressez aussi horizontalement.",
-        "Surveillez la carte. Si un trou apparaît, mettez en pause, revenez en arrière et reprenez à un point intermédiaire. Terminez quand toute la zone est couverte."
+        "Surveillez la carte : elle numérote les vues, hachure ce qui manque et indique dans quel sens défiler. Si un contenu a changé entre deux vues, comparez les deux extraits, annulez la dernière prise, puis reprenez. Terminez quand toute la zone est couverte, ou gardez la partie complète."
       ],
-      "note": "Le pilotage dépend du système et des autorisations. En mode manuel, laissez à chaque prise le temps de rejoindre la mosaïque."
+      "note": "Le pilotage dépend du système et des autorisations. En mode manuel, laissez à chaque prise le temps de rejoindre la mosaïque. Au-delà de 32 millions de pixels, l’éditeur ne prend plus l’image entière : découpez-la en pages."
     },
     "pagination": {
       "titre": "Découper et paginer en PDF",
       "intro": "Rendez une capture longue lisible sur papier sans couper les lignes importantes.",
       "etapes": [
         "Dans l’éditeur, masquez les informations privées sur l’image entière, puis ouvrez **Découper et paginer**.",
-        "Déplacez les coupures entre les lignes et faites répéter l’en-tête. Examinez les deux pages de part et d’autre de chaque coupure.",
+        "Glissez les coupures entre les lignes, ou tapez leur position, et faites répéter l’en-tête. Examinez les deux pages de part et d’autre de chaque coupure.",
         "Utilisez la recherche locale pour retrouver la dernière ligne. Exportez en PDF ou en images numérotées puis contrôlez le résultat dans un autre lecteur."
       ],
       "note": "Si un masque chevauche une coupure, vérifiez les deux morceaux dans le fichier final."
@@ -102,7 +102,7 @@
         "Après le geste, cliquez sur **Arrêter et relire**. Parcourez les miniatures avec les flèches gauche et droite. Les vues identiques successives partagent une miniature. Vérifiez le nombre de prises, les horaires et le zoom à 100 % ou 200 %.",
         "Utilisez **Copier cette vue** ou **Exporter cette vue** pour ne garder qu’une image. **Pause** suspend les prises. **Tout effacer** abandonne les images, le témoin et les réglages de la session."
       ],
-      "note": "La pellicule est limitée à 256 Mio. La durée choisie est un maximum. Les grandes fenêtres réduisent la cadence et un événement bref peut échapper à la prise. Le profil Confidentiel désactive cet atelier."
+      "note": "Fermer la bibliothèque avec une série non exportée vous demande d’abord ce que vous voulez en faire. La pellicule est limitée à 256 Mio. La durée choisie est un maximum. Les grandes fenêtres réduisent la cadence et un événement bref peut échapper à la prise. Le profil Confidentiel désactive cet atelier."
     },
     "rafale": {
       "titre": "Préparer un retardateur ou une rafale",
@@ -110,7 +110,7 @@
       "etapes": [
         "Dans **Saisir l’instant**, actualisez la liste et sélectionnez une fenêtre. Utilisez **Différé** pour une seule prise après un délai en secondes.",
         "Pour plusieurs prises, choisissez **Rafale** ou **Intervalles**. Réglez le délai initial, le nombre de prises et l’intervalle en millisecondes. Mille millisecondes correspondent à une seconde.",
-        "Cliquez sur **Démarrer**, puis réalisez le geste. Le panneau affiche le nombre de prises. La série s’arrête au nombre demandé. Vous pouvez aussi l’arrêter plus tôt ou l’effacer."
+        "Cliquez sur **Démarrer**, puis réalisez le geste. Le panneau affiche les prises faites sur le nombre demandé. La série s’arrête au nombre demandé. Vous pouvez aussi l’arrêter plus tôt ou l’effacer."
       ],
       "note": "Les prises programmées gardent leurs images jusqu’à la limite de mémoire. En cas de refus, réduisez la taille de la fenêtre ou le nombre de prises. Un changement de fenêtre ou une superposition peut interrompre la série."
     },
@@ -140,7 +140,7 @@
       "intro": "Montrez le déroulement d’un incident dans un ticket ou un guide.",
       "etapes": [
         "Dans **Pellicule**, sélectionnez la prise centrale et cliquez sur **Retenir comme incident**. Dans **Séquence**, relisez **Avant**, **Incident** et **Après**. Pour changer un voisin, choisissez une miniature puis affectez-la à l’étape voulue.",
-        "Activez **Montrer les écarts** pour situer les pixels modifiés. Les horaires indiquent le premier et le dernier échantillon de chaque état. Une seule prise ne permet pas de mesurer sa durée réelle.",
+        "Activez **Montrer les écarts** pour situer les pixels modifiés. Chaque endroit qui change a son cadre. Pour ne suivre qu’un détail, tracez **Zone à observer** autour de lui. Les horaires indiquent le premier et le dernier échantillon de chaque état. Une seule prise ne permet pas de mesurer sa durée réelle.",
         "Choisissez **Masquer** et tracez un rectangle sur les données privées. Il couvre les mêmes coordonnées sur toutes les vues. Si le contenu se déplace, couvrez toutes ses positions. Relisez chaque vue puis cochez la confirmation.",
         "Choisissez **Exporter le ticket** ou **Exporter le guide** et sélectionnez un dossier parent. Ouvrez `ticket-instant/ticket.md` ou `guide-instant/README.md` avec les trois PNG aplatis. Aucun ticket n’est envoyé automatiquement."
       ],
@@ -218,10 +218,10 @@
       "etapes": [
         "Dans la **Bibliothèque**, choisissez l’écran à droite du viseur ou utilisez **Ctrl + Maj + F8**. Si la combinaison est indisponible, passez par le bouton ou le menu de la bibliothèque.",
         "Choisissez **Essayer avec E42**. Le transfert est fictif. Cliquez sur **Ouvrir la fenêtre du public**. Placez les deux fenêtres côte à côte. Seul votre aperçu montre l’erreur.",
-        "Cliquez sur **Palette flottante**. Déplacez-la par sa barre de titre. **Réduire** garde les commandes essentielles. **Déployer** retrouve les outils et **Rattacher** les ramène dans la bibliothèque.",
+        "Cliquez sur **Palette flottante**. Déplacez-la par sa barre de titre ou un endroit vide. **Réduire** garde les commandes essentielles. **Déployer** retrouve les outils. **Rattacher** ou la croix les ramène dans la bibliothèque sans fermer la session.",
         "Pour passer à une vraie application, choisissez **Changer de source**, puis **Actualiser**. Sélectionnez une fenêtre entièrement visible. Vérifiez les protections avant de montrer son contenu."
       ],
-      "note": "Le raccourci active la présentation puis met le public en attente si elle est déjà ouverte. **Fermer et effacer** supprime le travail en mémoire. Créez le brouillon ou exportez la démo avant de quitter."
+      "note": "Le raccourci active la présentation puis met le public en attente si elle est déjà ouverte. **Fermer et effacer** ou la fermeture de la bibliothèque arrête la diffusion. Si des étapes ne sont pas enregistrées, la question se pose : créez le brouillon, ou fermez de nouveau pendant la question pour les effacer."
     },
     "dessiner-direct": {
       "titre": "Dessiner et rendre la main",
@@ -261,7 +261,7 @@
         "Placez l’aperçu privé, la palette et **Capture-Craft · Public** à côté de la source. Dans la visioconférence, partagez uniquement **Capture-Craft · Public**. Gardez le bureau, la source et les commandes hors du partage.",
         "Dans l’aperçu privé, cliquez sur **Masque opaque** puis faites glisser un rectangle sur chaque information sensible. **Retirer le dernier masque** permet de recommencer. Cochez **J’ai vérifié le cadre et les masques** et cliquez sur **Montrer au public**.",
         "Cliquez sur **Écran d’attente** avant d’ouvrir un autre dossier ou de faire défiler du contenu privé. Sélectionnez **Revoir les protections** puis vérifiez de nouveau le cadre avant de reprendre.",
-        "Si la source est recouverte, déplacée ou perdue, dégagez-la et sélectionnez-la de nouveau. Accordez au besoin la permission de capture au système. Le profil Confidentiel interdit le direct. Les règles de partage peuvent également bloquer une image."
+        "Si la source est recouverte ou déplacée, dégagez-la et choisissez-la de nouveau dans la liste. Accordez au besoin la permission de capture au système. Le profil Confidentiel interdit le direct. Les règles de partage peuvent également bloquer une image."
       ],
       "note": "Les masques restent fixes. Une donnée peut apparaître ailleurs. Le partage de tout le bureau exposerait aussi votre aperçu. Capture-Craft ne lance aucune visioconférence."
     },
@@ -415,7 +415,7 @@
         "Ouvrez l’aperçu avec **⌘ Maj P** ou **Ctrl Maj P**. Comparez **Presse-papiers** et **Fichier PNG**. Examinez le filigrane et les alertes, puis la lisibilité à 320, 640, 960 pixels et à 100 %.",
         "Remplacez les zones signalées par des aplats, puis recommencez le contrôle avant de copier, glisser ou exporter. Si la lecture a échoué, relisez toute l’image."
       ],
-      "note": "Les repères jaunes et la taille de prévisualisation ne changent pas le PNG. Une alerte bloquante empêche aussi le glisser-déposer."
+      "note": "Les repères jaunes et la taille de prévisualisation ne changent pas le PNG. Une alerte bloquante empêche aussi, depuis une vignette, de glisser, d’enregistrer et d’épingler. Passez alors par l’éditeur."
     },
     "confidentiel": {
       "titre": "Travailler en mémoire",
@@ -425,7 +425,7 @@
         "Annotez et masquez les informations privées. Vérifiez le rendu. Un changement d’espace ou de profil ne lève pas la protection de cette prise.",
         "Abandonnez pour ne rien conserver ou choisissez explicitement une copie ou un export PNG. Les ateliers qui exigent un stockage privé peuvent être indisponibles."
       ],
-      "note": "Le fichier exporté et le presse-papiers sortent de la session protégée. Tenez compte de l’historique et de la synchronisation du système."
+      "note": "Rien ne rejoint vos tampons, qui s’écrivent sur le disque. Le fichier exporté et le presse-papiers sortent de la session protégée. Tenez compte de l’historique et de la synchronisation du système."
     },
     "donnees-exemple": {
       "titre": "Protéger une série de captures",
@@ -454,7 +454,7 @@
       "intro": "Dans la série fictive, Léa Martin et Louis Martin partagent la même initiale.",
       "etapes": [
         "Comparez les deux premières vues. Les lignes ont changé de place. Le nom et le courriel de chaque personne conservent leur correspondance. Dépliez **Correspondances de la série** pour les relire.",
-        "À **2,8 s**, cliquez sur la notification encadrée. **L. Martin** peut désigner les deux personnes. Deux courriels distincts pour un même nom peuvent aussi demander un choix.",
+        "À **2,8 s**, cliquez sur la notification encadrée. **L. Martin** peut désigner les deux personnes. Un prénom seul, un identifiant abrégé ou deux courriels distincts pour un même nom demandent aussi un choix.",
         "Utilisez **Associer à…** pour choisir la bonne personne ou **Garder masqué** si vous hésitez. Une décision sur la notification concerne cette occurrence. Vérifiez les autres alertes avec **À corriger**."
       ],
       "note": "Un libellé ou un changement de modèle s’applique à la série et demande une nouvelle relecture. Fermer l’atelier efface le dictionnaire."
@@ -517,14 +517,14 @@
         "Cliquez sur une cellule pour revoir sa source agrandie. Séparez les cellules fusionnées avant de modifier les colonnes. Corrigez la valeur et cliquez sur **Appliquer**.",
         "Parcourez **Alerte suivante** et écartez les lignes parasites. Contrôlez les totaux dans l’aperçu. Exportez en XLSX pour conserver les fusions, ou en CSV ou TSV pour un échange texte."
       ],
-      "note": "Dans les formats texte, les cases couvertes par une fusion restent vides. Vérifiez les chiffres même en l’absence d’alerte."
+      "note": "Dans les formats texte, les cases couvertes par une fusion restent vides. Vérifiez les chiffres même en l’absence d’alerte. Une cellule coupée par un masque porte une alerte et bloque l’export."
     },
     "donnees": {
       "titre": "Lire du code, des journaux et des liens",
       "intro": "Choisissez la lecture adaptée à une trace d’erreur dans **Extraire**.",
       "etapes": [
         "En **Code**, contrôlez l’indentation estimée, les guillemets et les symboles. Ajustez le langage avant de copier le bloc Markdown.",
-        "Dans **Journaux**, rapprochez heure, niveau, identifiant de corrélation et message. Les lignes sans heure ni niveau prolongent l’entrée précédente.",
+        "Dans **Journaux**, rapprochez heure, niveau, identifiant de corrélation et message. Les lignes sans heure ni niveau en tête prolongent l’entrée précédente.",
         "Dans **Données**, sélectionnez une URL, une adresse IP, un chemin, un UUID, une référence de ticket ou une couleur. Copiez seulement la valeur vérifiée."
       ],
       "note": "L’outil n’exécute pas le code et n’ouvre pas les liens. Retirez les secrets des journaux avant de les transmettre."
@@ -554,7 +554,7 @@
       "intro": "Appliquez une étiquette aux nouvelles prises d’une application, par exemple Terminal.",
       "etapes": [
         "Filtrez sur l’application puis sélectionnez quelques résultats. Dans **Classer**, définissez l’étiquette ou le projet de destination.",
-        "Créez une règle avec ces critères. Simulez-la et relisez le bilan avant activation. Vérifiez les conflits avec les autres règles et les corrections manuelles.",
+        "Créez une règle avec ces critères. Simulez-la et relisez le bilan avant activation. Le bilan nomme les règles qui se contredisent. Vérifiez aussi les corrections manuelles.",
         "Activez la règle puis faites une prise témoin. Pour un critère fondé sur le texte, relancez la simulation une fois la reconnaissance terminée."
       ],
       "note": "Les corrections manuelles priment. Deux actions incompatibles bloquent le classement automatique. Les titres et notes ne sont pas repris dans la règle."
@@ -573,9 +573,9 @@
       "titre": "Vérifier les usages avant nettoyage",
       "intro": "Repérez les images encore utilisées dans un guide ou une présentation.",
       "etapes": [
-        "Dans **•••**, ouvrez **Versions et usages**. Consultez les documents liés. Après un changement de masque, examinez les éléments **À revoir**.",
-        "Demandez le bilan de stockage. Vérifiez chaque fichier et son projet, originaux compris. Un usage connu ou un diagnostic incertain protège la prise.",
-        "Confirmez uniquement les prises devenues inutiles. Si le traitement s’interrompt, refaites le bilan avant de reprendre. Les commandes ci-dessous lisent la bibliothèque indiquée."
+        "Dans **•••**, ouvrez **Versions et usages**. Consultez les documents liés. Après un changement de masque, examinez les éléments **À revoir**. Si un document a disparu, **Retirer ce lien** l’oublie.",
+        "Demandez le bilan de stockage. Vérifiez chaque fichier et son projet, originaux compris. Le bilan dit ce qui retient une prise : un usage connu, une version conservée, un favori ou une pile.",
+        "Confirmez uniquement les prises devenues inutiles. Si le traitement s’interrompt, refaites le bilan : il propose de jeter ce qui reste. Les commandes ci-dessous lisent la bibliothèque indiquée."
       ],
       "note": "Remplacez RACINE par son chemin. Les usages externes peuvent manquer. Le volume recensé ne prédit pas la place libérée et la corbeille peut encore contenir des données privées."
     },
@@ -603,9 +603,9 @@
       "titre": "Actualiser les images et le Markdown",
       "intro": "Mettez une procédure à jour après un changement d’interface, sans perdre les corrections de texte.",
       "etapes": [
-        "Dans le document, choisissez **Actualiser la capture** et donnez la nouvelle prise. Contrôlez les masques, puis replacez chaque annotation. Un PNG isolé ne contient aucun objet modifiable.",
-        "Dans le brouillon, utilisez **Actualiser la série**. Suspendez si nécessaire et reprenez les étapes sautées. Si une source est ambiguë, utilisez **Rattacher**.",
-        "Rapprochez le README modifié du nouveau guide. Comparez légendes, ajouts manuels et liens d’images. Résolvez les désaccords avant de créer la révision."
+        "Dans le document, choisissez **Actualiser la capture** et donnez la nouvelle prise. Contrôlez les masques, puis replacez chaque annotation. Si un bouton cité par la consigne a changé de nom, écrivez le nouveau ou gardez l’ancien. Pour une illustration, chaque forme est dite en place, déplacée, ambiguë ou manquante. Un PNG isolé ne contient aucun objet modifiable. Si le nouvel écran a une autre densité, les annotations changent de taille avec l’image. **Échelle des annotations** corrige ce choix.",
+        "Dans le brouillon, utilisez **Actualiser la série**. Suspendez si nécessaire et reprenez les étapes sautées, qu’un seul nouveau brouillon garde à vérifier. Si une source est ambiguë, utilisez **Rattacher**.",
+        "Rapprochez le README modifié du nouveau guide. Comparez légendes et ajouts manuels. Les liens vers une étape déplacée suivent, et ceux qui restent incertains sont signalés. Résolvez les désaccords avant de créer la révision."
       ],
       "note": "Si le README change après la prévisualisation, relisez-le avant de relancer l’export."
     },
@@ -615,7 +615,7 @@
       "etapes": [
         "Dans **Guides et versions**, choisissez **Enregistrer une procédure**. Autorisez uniquement la fenêtre voulue ou partez d’images de la bibliothèque et indiquez les gestes manuellement.",
         "Effectuez un clic puis un glissement. Suspendez avant un formulaire sensible. Si la fenêtre est recouverte, déplacée ou change d’échelle, vérifiez la cible avant de reprendre.",
-        "Arrêtez la prise. Corrigez les gestes et les légendes, créez un brouillon puis choisissez **Annoter** pour déplacer un numéro ou masquer une valeur."
+        "Arrêtez la prise. Créez les étapes avant de fermer la bibliothèque : les prises n’existent qu’en mémoire jusque-là. Chaque geste a son numéro et sa flèche à côté de la cible. Donnez une image aux gestes dont la prise a manqué. Corrigez les gestes et les légendes, créez un brouillon puis choisissez **Annoter** pour déplacer un numéro ou masquer une valeur."
       ],
       "note": "Les possibilités de prise dépendent des permissions. Sur Hyprland, utilisez la prise à la demande si elle est proposée ou fournissez les images vous-même."
     },
@@ -624,7 +624,7 @@
       "intro": "Guidez le lecteur selon ce qui apparaît après son geste.",
       "etapes": [
         "Associez une image du résultat attendu à une étape. Comparez-la à l’image de départ et excluez les parties variables comme l’horloge.",
-        "Ajoutez des choix concrets, par exemple « Fichier prêt » et « Accès refusé ». Reliez le second à une étape de dépannage.",
+        "Ajoutez des choix concrets, par exemple « Fichier prêt » et « Accès refusé ». Si un message lu dans l’image est proposé, regardez l’extrait qui le situe : il peut venir d’une notification. Reliez le second à une étape de dépannage.",
         "Prévoyez un retour ou une sortie. Parcourez les branches dans l’aperçu et corrigez les renvois cassés après toute suppression."
       ],
       "note": "Vérifiez le Markdown séparément si le guide doit aussi être lu en dehors du lecteur interactif."
@@ -633,9 +633,9 @@
       "titre": "Suivre un guide pas à pas",
       "intro": "Lisez une version validée à votre rythme et reprenez au même endroit.",
       "etapes": [
-        "Ouvrez la révision validée dans le lecteur. Parcourez-la avec les flèches, choisissez la branche correspondant à votre écran et passez les étapes facultatives si besoin.",
+        "Choisissez la langue, puis ouvrez la révision validée dans le lecteur. Parcourez-la avec les flèches, choisissez la branche correspondant à votre écran et passez les étapes facultatives si besoin.",
         "Mettez en pause puis rouvrez la même révision pour reprendre. La lecture seule ne demande aucune autorisation de capture.",
-        "Pour vérifier un résultat à l’écran, choisissez la fenêtre et déclenchez la prise. Si elle a bougé, sélectionnez-la à nouveau."
+        "Pour vérifier un résultat à l’écran, choisissez la fenêtre et déclenchez la prise. Si la vérification s’arrête, lisez sa raison : fenêtre couverte, déplacée ou d’une autre taille. Dégagez-la ou sélectionnez-la à nouveau."
       ],
       "note": "La comparaison indique une correspondance éventuelle. C’est toujours vous qui effectuez l’action dans la fenêtre cible."
     },
@@ -644,17 +644,17 @@
       "intro": "Remplacez les détails inutiles par des formes pour faire ressortir un bouton ou un trajet.",
       "etapes": [
         "Dans **Simplifier la capture**, comparez avec la prise protégée. Lancez la détection et acceptez uniquement les formes utiles.",
-        "Groupez et déplacez les formes, choisissez la palette et validez. Dans un guide, appliquez le style à la série et excluez les étapes qui doivent conserver leur aspect.",
+        "Groupez et déplacez les formes, choisissez la palette et validez. Dans un guide, passez la série en revue et excluez les étapes qui doivent conserver leur aspect. Pour une étape déjà illustrée, choisissez entre ses réglages et ceux de la série. **Rouvrir** reprend une étape traitée avec ses formes.",
         "Pour un SVG autonome, utilisez un fond uni et vérifiez la compatibilité des éléments. Exportez le dessin et contrôlez le fichier dans un lecteur SVG."
       ],
-      "note": "Une loupe peut interdire la sortie vectorielle. Conservez les masques et choisissez une sortie matricielle si le dessin dépend de pixels."
+      "note": "Une loupe, une flèche ou une cote interdit la sortie vectorielle : le message nomme les éléments en cause. Conservez les masques et choisissez une sortie matricielle si le dessin dépend de pixels."
     },
     "traduire": {
       "titre": "Traduire un guide",
       "intro": "Déclinez une révision sans écraser les légendes des autres langues.",
       "etapes": [
-        "Enregistrez la révision et ouvrez **Versions linguistiques** dans le parcours. Choisissez la langue à travailler.",
-        "Saisissez les textes traduits. Examinez les consignes, légendes et images, notamment les phrases qui occupent deux lignes.",
+        "Enregistrez la révision et ouvrez **Versions linguistiques** dans le parcours. Choisissez la langue à travailler. Les textes encore lisibles dans l’image sont signalés.",
+        "Saisissez les textes traduits. Examinez les consignes, légendes et images, notamment les phrases qui occupent deux lignes. Si l’écran diffère dans cette langue, donnez-lui le sien avec **Choisir une capture…**.",
         "Validez chaque langue puis comparez les dossiers exportés. Après une modification, reprenez les validations signalées."
       ],
       "note": "Corriger une légende locale ne touche que sa variante. Changer une consigne partagée peut demander une nouvelle relecture dans plusieurs langues."
@@ -664,7 +664,7 @@
       "intro": "Illustrez une proposition d’interface en gardant la capture observée comme témoin.",
       "etapes": [
         "Dans le menu de sortie de l’éditeur, choisissez **Retoucher une copie**. Comparez **Observé** et **Proposé**. Dans la proposition, tracez une zone ou choisissez **Repérer les composants**.",
-        "Cliquez sur le composant ou maintenez **Alt** pour viser son groupe. Dupliquez avec **⌘ D** ou **Ctrl D**. Déplacez avec les flèches et redimensionnez avec **Alt**.",
+        "Cliquez sur le composant ou maintenez **Alt** pour viser son groupe. Dupliquez avec **⌘ D** ou **Ctrl D**, retirez avec **Suppr**. Déplacez avec les flèches et redimensionnez avec **Alt**. Un composant posé sur un autre se signale en orange.",
         "Modifiez le texte ou utilisez la gomme. Vérifiez le fond reconstitué et les superpositions, notamment sur un dégradé. Nommez la variante et enregistrez une copie privée."
       ],
       "note": "La gomme reconstitue un fond plausible. Utilisez un vrai masque pour les données sensibles. Pour reprendre le projet, ouvrez d’abord la capture puis la maquette."
@@ -673,9 +673,9 @@
       "titre": "Préparer un ticket de correction",
       "intro": "Expliquez ce qui a été constaté et ce que vous demandez de changer.",
       "etapes": [
-        "Dans la maquette, choisissez la variante, rédigez le ticket et vérifiez les masques des deux rendus. Validez cette version de la proposition.",
+        "Dans la maquette, choisissez la variante. Le titre et la liste des retouches sont proposés : corrigez-les, puis expliquez pourquoi vous demandez ce changement. Vérifiez les masques des deux rendus et validez cette version.",
         "Créez le ticket local. Ouvrez ses deux PNG et vérifiez que le rôle de chacun est clair avant de transmettre les pièces.",
-        "À réception de la correction, ouvrez la nouvelle capture comme livraison et comparez-la à la proposition. Si nécessaire, repartez de la variante pour préciser la demande."
+        "À réception de la correction, ouvrez la nouvelle capture comme livraison et comparez-la à la proposition. Cadrez la même page : une page vide ou défilée donne « Non vérifié ». Relisez le commentaire proposé avant de l’exporter."
       ],
       "note": "Une modification de la source ou de la variante demande une nouvelle validation. Gardez les projets privés hors du ticket."
     },
@@ -684,20 +684,20 @@
       "intro": "Créez un visuel de présentation à partir d’une ou plusieurs captures protégées.",
       "etapes": [
         "Ouvrez **Studio de présentation** depuis l’éditeur ou le clic droit sur plusieurs captures. Dans **Composition**, ajoutez une page et choisissez un format.",
-        "Dans **Charte**, définissez le fond, les couleurs, la typographie et les espacements. Choisissez une disposition, par exemple une grille ou une comparaison.",
-        "Dans **Éléments**, combinez titres, images et détails agrandis. Sélectionnez avec **Maj**, déplacez avec les flèches et redimensionnez avec **Alt**. Vérifiez le cadrage à taille réelle."
+        "Dans **Charte**, définissez le fond, les couleurs, la typographie et les espacements. Choisissez une disposition, par exemple une grille ou une comparaison. **Reprendre cette charte** copie celle d’une autre composition du projet.",
+        "Dans **Éléments**, combinez titres, images et détails agrandis. Sélectionnez avec **Maj**, déplacez avec les flèches et redimensionnez avec **Alt**. **Tracer la cible** désigne sur la capture la zone à agrandir. **Verrouiller** retient la place d’un élément dans chaque variante."
       ],
-      "note": "Le projet garde des liens vers les prises. Une source absente ou modifiée suspend les visuels concernés. Un masque sur la cible empêche l’agrandissement."
+      "note": "Le projet garde des liens vers les prises. Si l’une n’est qu’en mémoire, **Enregistrer la capture** la lie. Une source absente ou modifiée suspend les visuels concernés. Un masque sur la cible empêche l’agrandissement."
     },
     "variantes": {
       "titre": "Décliner les formats et les langues",
       "intro": "Produisez par exemple six visuels avec trois formats et deux langues.",
       "etapes": [
-        "Dans **Composition**, ajoutez paysage, carré et portrait puis les deux langues. Renseignez les textes locaux et marquez comme communs les seuls contenus à partager.",
-        "Passez en portrait. Si le titre déborde, ajustez ses retours à la ligne ou sa taille dans cette variante. Rétablissez le placement partagé pour annuler une exception.",
-        "Vérifiez le lot puis exportez. Pour réutiliser la mise en page, choisissez **Créer un modèle sans contenu** et rouvrez-le avant de le transmettre."
+        "Dans **Composition**, ajoutez paysage, carré et portrait puis les deux langues. Renseignez les textes locaux et marquez comme communs les seuls contenus à partager. Pour un détail agrandi, acceptez la cible proposée dans l’autre langue ou tracez-la.",
+        "Passez en portrait. Si le titre déborde, ajustez ses retours à la ligne ou choisissez **Proposer une taille qui tient**. Si aucune taille ne convient, une autre disposition est proposée pour ce seul visuel. Rétablissez le placement partagé pour annuler une exception.",
+        "Vérifiez le lot, rangé par format puis par langue, et exportez. Pour réutiliser la mise en page, ouvrez **Charte**, choisissez **Ranger comme modèle** et donnez-lui un nom. **Nouvelle composition** repart de ce modèle."
       ],
-      "note": "Un modèle retire les textes et images privés. Un projet enregistré conserve ses liens et doit rester chez vous. La commande ci-dessous réutilise les sorties inchangées."
+      "note": "Un modèle ne garde ni textes ni images. Le modifier ne change pas les visuels déjà validés. **Exporter un modèle sans contenu…** sert à le transmettre. Un projet enregistré conserve ses liens et doit rester chez vous. La commande ci-dessous réutilise les sorties inchangées."
     },
     "mesurer": {
       "titre": "Mesurer une distance ou un angle",
@@ -724,7 +724,7 @@
       "intro": "Appliquez les mêmes critères à plusieurs systèmes sans confondre leurs échelles.",
       "etapes": [
         "Dans **Mesurer**, ouvrez le fichier de règles. Confirmez la plateforme d’origine de chaque vue et ses pixels par unité logique.",
-        "Vérifiez une couleur ou une distance connue. Relisez les résultats et les cas indéterminés avant de conserver la revue dans un dossier neuf.",
+        "Vérifiez une couleur ou une distance connue. Relisez les résultats et les cas indéterminés avant de conserver la revue dans un dossier neuf. L’historique nomme la capture de chaque revue : rouvrez-la pour revoir ses repères.",
         "Pour automatiser, remplacez les chemins et les densités de l’exemple par ceux de vos captures. Comparez les schémas produits par système."
       ],
       "note": "Le profil Confidentiel empêche l’enregistrement de la revue. Une règle sans mesure fiable demande une vérification manuelle."
@@ -733,7 +733,7 @@
       "titre": "Comparer deux captures",
       "intro": "Localisez un changement entre deux rendus annotés.",
       "etapes": [
-        "Dans la bibliothèque, choisissez deux images avec **⌘** ou **Ctrl** et un clic puis **Comparer**. Vérifiez l’ordre des côtés et les masques de chaque image.",
+        "Dans la bibliothèque, choisissez deux images avec **⌘** ou **Ctrl** et un clic puis **Comparer**. Dans l’éditeur, le menu de **Copier** compare aussi avec une nouvelle capture, au même endroit si la première date de cette session. Vérifiez l’ordre des côtés et les masques de chaque image. Entre un écran à 1× et un autre à 2×, choisissez l’alignement automatique.",
         "Déplacez le volet avec les flèches gauche et droite. Essayez la superposition, zoomez à la molette puis parcourez les régions modifiées avec haut et bas.",
         "Définissez une zone stricte pour le bouton et une exclusion pour l’heure. Retirez les chevauchements avant de conclure puis exportez le rapport sous un nom neuf."
       ],
@@ -757,7 +757,7 @@
         "Glissez l’image pour la déplacer et tournez la molette pour la redimensionner. Maintenez **Option** ou **Alt** avec la molette pour régler l’opacité.",
         "Au clic droit, réglez les coins, la bordure et l’ombre. Verrouillez pour cliquer au travers. Sur une épingle déverrouillée, double-cliquez pour annoter ou fermez avec **Échap**."
       ],
-      "note": "Avant d’épingler sur un écran partagé, vérifiez toutes les données visibles."
+      "note": "Avant d’épingler sur un écran partagé, vérifiez toutes les données visibles. Un profil qui exige un contrôle peut refuser l’épingle. Le profil Confidentiel refuse d’épingler un fichier ou le presse-papiers."
     },
     "epingles": {
       "titre": "Épingler un détail et suivre une fenêtre",
@@ -765,7 +765,7 @@
       "etapes": [
         "Dans l’éditeur, ouvrez **Actions** avec **⌘ K** ou **Ctrl K**, puis cherchez « recette ». Tracez un rectangle, nommez le groupe et choisissez **Épingler la sélection**.",
         "Activez **Barre flottante**. Essayez le volet, les contours et l’alternance. Revenez à **Image** pour déplacer l’épingle. Enregistrez le groupe pour retrouver son placement et son zoom.",
-        "Actualisez la liste des fenêtres et choisissez une cible. Si le suivi se suspend, vérifiez son identité. Une prise nécessite **Capturer cette fenêtre**."
+        "Actualisez la liste des fenêtres et choisissez une cible. L’épingle la suit et garde la position que vous ajustez à la main. Si le suivi se suspend, vérifiez son identité. Une prise nécessite **Capturer cette fenêtre**."
       ],
       "note": "Les épingles gardent les pixels d’origine de leur rendu aplati. Si vous ajoutez un masque plus tard, fermez les anciennes épingles et recréez-les. Un groupe restauré nécessite un nouveau rattachement."
     },
@@ -783,7 +783,7 @@
       "titre": "Choisir les règles de contrôle",
       "intro": "Définissez ce qui peut changer dans chaque zone non chevauchante de la référence.",
       "etapes": [
-        "Pour une identité au pixel près, choisissez **Stricte** avec des densités identiques. Pour tolérer un écart de couleur, utilisez **Chromatique** et fixez l’écart maximal par canal RGBA.",
+        "Pour une identité au pixel près, choisissez **Stricte**. Comme **Mobile**, elle demande des densités identiques, sinon le résultat reste **Non vérifié**. Pour tolérer un écart de couleur, utilisez **Chromatique** et fixez l’écart maximal par canal RGBA.",
         "Choisissez **Géométrique** pour contrôler les bords, **Dynamique** pour accepter un contenu variable dans un cadre fixe, **Mobile** pour tolérer un déplacement sans changement de taille ni de contenu.",
         "Écartez une horloge avec **Ignorée**. Couvrez un secret avec **Confidentielle** sur toutes ses positions possibles. Examinez la zone commune et les résultats incertains."
       ],
@@ -793,8 +793,8 @@
       "titre": "Exporter les preuves et rejouer le contrôle",
       "intro": "Joignez au ticket un constat reproductible sans transmettre le projet de travail.",
       "etapes": [
-        "Après vérification, ouvrez **Preuve**. Examinez la référence, l’observation recalée et les écarts. Utilisez **Copier le ticket** pour relire le texte avant envoi.",
-        "Choisissez **Exporter les preuves** dans un nouveau dossier. Contrôlez les trois PNG, `controle.json` et `ticket.md`. **Conserver ce contrôle** en garde un historique local.",
+        "Après vérification, ouvrez **Preuve**. Examinez la référence, l’observation recalée et les écarts. Choisissez la **Destination**, puis utilisez **Copier le ticket** pour relire le texte avant envoi.",
+        "Choisissez **Exporter les preuves** dans un nouveau dossier. Contrôlez les trois PNG, `controle.json` et `ticket.md`, ou `ticket.txt` pour Jira. **Conserver ce contrôle** en garde un historique local.",
         "Rouvrez la même référence. Dans **Résultats**, choisissez **Reprendre ces règles**, puis vérifiez une nouvelle observation pour distinguer correction et régression."
       ],
       "note": "Un changement de prise ou de critères invalide la preuve courante. Rien n’est envoyé automatiquement. Le profil Confidentiel interdit cet atelier."
@@ -805,7 +805,8 @@
       "etapes": [
         "**Rien ne se passe au raccourci.** Essayez le menu de l’icône. Si la capture fonctionne, libérez le raccourci système et choisissez **Réessayer** dans l’accueil.",
         "**La capture est indisponible.** Sur Mac, vérifiez la permission d’enregistrement de l’écran puis relancez. Sous Linux, vérifiez Hyprland et grim. Sur un autre bureau, ouvrez un PNG dans l’éditeur pour continuer.",
-        "**Le texte manque ou contient des erreurs.** Cadrez plus près, augmentez la taille du texte à la source puis refaites la prise. Sous Linux, vérifiez Tesseract et les données de langue."
+        "**Le texte manque ou contient des erreurs.** Cadrez plus près, augmentez la taille du texte à la source puis refaites la prise. Sous Linux, vérifiez Tesseract et les données de langue.",
+        "**L’application s’est arrêtée d’un coup.** Elle se relance seule et l’accueil l’indique. Les captures rangées sont intactes, une annotation non enregistrée est perdue. La cause est écrite dans `incidents.log`, à côté de la configuration. Ce fichier reste sur votre machine."
       ],
       "note": "Pour demander de l’aide, indiquez la version, le système, le raccourci utilisé et ce qui apparaît à l’écran. Reproduisez le problème avec des données fictives."
     },
@@ -837,7 +838,7 @@
         "Pour un nouveau tampon, entourez l’objet en gardant un bord de fond uni. Réglez la tolérance en regardant le damier de transparence puis ajoutez-le à **Mes tampons**.",
         "Cliquez pour le poser à sa taille ou faites glisser pour conserver ses proportions à une autre taille. Ajustez l’opacité dans **Style**."
       ],
-      "note": "Le dessin posé voyage avec le document. Un tampon « Confidentiel » reste une indication visuelle. Masquez séparément les données privées."
+      "note": "Le dessin posé voyage avec le document. Un tampon « Confidentiel » reste une indication visuelle. Masquez séparément les données privées. Le profil Confidentiel n’ajoute aucun tampon, et une règle de partage peut en bloquer un."
     },
     "projets": {
       "titre": "Ranger les prises par projet",
@@ -895,7 +896,7 @@
       "titre": "Commenter une page hors ligne",
       "intro": "Vous avez reçu une page de relecture. Vous pouvez donner votre avis dans un navigateur sans installer Capture-Craft.",
       "etapes": [
-        "Ouvrez le fichier HTML reçu dans un navigateur avec JavaScript activé. Changez de langue si nécessaire. Choisissez la vue par son nom ou avec les flèches gauche et droite du clavier. **+** et **−** règlent le zoom. **0** ajuste la capture.",
+        "Ouvrez le fichier HTML reçu dans un navigateur avec JavaScript activé. Changez de langue si nécessaire. Choisissez la vue par son nom ou avec les flèches gauche et droite du clavier. **+** et **−** règlent le zoom. Une fois l’image agrandie, les quatre flèches la parcourent. **0** ajuste la capture.",
         "Saisissez votre nom ou votre pseudonyme. Choisissez **Vue entière**, **Point** ou **Rectangle**. Cliquez sur un détail ou tracez une zone de la capture. Choisissez une suggestion, une question, un problème ou un blocage.",
         "Saisissez votre texte et cliquez sur **Ajouter**. Cliquez sur un numéro ou sa remarque pour **Répondre**. **Nouveau** commence un autre fil. **Annuler** efface le texte en cours.",
         "Cliquez sur **Télécharger mes retours** avant de fermer la page. Pour poursuivre plus tard, ouvrez la même page et choisissez **Reprendre un retour** avec votre fichier JSON. Renvoyez le dernier JSON à la personne qui a demandé votre avis."
@@ -985,7 +986,7 @@
       "etapes": [
         "Après la recherche des usages, ouvrez **achat.md** dans la liste. Comparez les vues **En place** et **Correction**. Lisez le texte de départ près du numéro de ligne.",
         "Si la lecture locale retrouve un seul libellé à cet endroit, vérifiez la proposition avant de choisir **Utiliser la suggestion**. Pour garder la formulation actuelle, laissez simplement la proposition de côté.",
-        "Relisez séparément **Texte alternatif** et **Légende précédente**. Si la reconnaissance est absente ou imprécise, saisissez la correction à la main. Le second champ apparaît pour un paragraphe simple juste avant une image isolée.",
+        "Relisez séparément **Texte alternatif** et **Légende précédente**. Si la reconnaissance est absente ou imprécise, saisissez la correction à la main. Seuls les mots modifiés sont réécrits. Le second champ apparaît pour un paragraphe simple juste avant une image isolée.",
         "Cochez **Créer une révision pour cet usage** quand le résultat convient. Si vous modifiez encore le texte, cochez à nouveau la case. Passez à la fiche support et décidez séparément."
       ],
       "note": "Les titres, listes et paragraphes éloignés peuvent encore mentionner l’ancien bouton. Relisez l’article entier avant diffusion."
@@ -1006,7 +1007,7 @@
       "intro": "Revenez sur un essai sans perdre une modification faite ensuite par un autre auteur.",
       "etapes": [
         "Dans **Répercuter une correction**, ouvrez **Historique**. Sélectionnez le même dossier que lors de la création. Identifiez l’opération par sa date, son type et ses fichiers.",
-        "Vérifiez les utilisations extérieures au dossier et les pièces jointes déjà publiées. Choisissez **Vérifier le retrait**. Une sortie absente, modifiée ou reprise dans un autre article Markdown détecté bloque le retrait.",
+        "Vérifiez les utilisations extérieures au dossier et les pièces jointes déjà publiées. Choisissez **Vérifier le retrait**. Une sortie absente, modifiée ou appelée par un autre article Markdown détecté, même par un simple lien, bloque le retrait.",
         "Si tout est en ordre, choisissez **Confirmer le retrait**. Le journal indique **Lot retiré**. Les documents de départ restent disponibles, et les fichiers retirés sont conservés sous des noms cachés dans leur dossier.",
         "Pour tester le blocage, créez un nouveau lot, ajoutez une note dans sa révision et relancez la vérification. La note doit rester en place."
       ],

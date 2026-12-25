@@ -1,5 +1,6 @@
 use super::*;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -82,9 +83,33 @@ impl Regle {
     /// Tous les critères utilisent la même géométrie. Les plages occultées ne
     /// participent ni à la comparaison, ni au dénominateur de la proportion.
     pub fn ecart(&self, a: &ImageRvba, b: &ImageRvba) -> Result<Ecart, Refus> {
-        self.mesurer(a, Some(b))
+        self.mesurer(a, Some(b), |_, _| {})
     }
-    fn mesurer(&self, a: &ImageRvba, b: Option<&ImageRvba>) -> Result<Ecart, Refus> {
+    /// L'écart, et un cadre par endroit qui change : ce qui les sépare n'a pas bougé.
+    pub fn localiser(&self, a: &ImageRvba, b: &ImageRvba) -> Result<(Ecart, Vec<RectPx>), Refus> {
+        let colonnes = a.largeur().div_ceil(PAVE);
+        let mut grille = vec![None; (colonnes * a.hauteur().div_ceil(PAVE)) as usize];
+        let ecart = self.mesurer(a, Some(b), |x, y| {
+            let point = [x, y, x, y];
+            let bornes = &mut grille[(y / PAVE * colonnes + x / PAVE) as usize];
+            *bornes = Some(bornes.map_or(point, |b| unir(b, point)));
+        })?;
+        let paves = (0..).zip(grille);
+        Ok((
+            ecart,
+            endroits(
+                paves
+                    .filter_map(|(i, b)| Some(((i % colonnes, i / colonnes), b?)))
+                    .collect(),
+            ),
+        ))
+    }
+    fn mesurer(
+        &self,
+        a: &ImageRvba,
+        b: Option<&ImageRvba>,
+        mut change: impl FnMut(u32, u32),
+    ) -> Result<Ecart, Refus> {
         self.verifier(taille(a))?;
         if b.is_some_and(|im| taille(im) != taille(a)) {
             return Err(Refus::Taille);
@@ -115,6 +140,7 @@ impl Regle {
                         && p[2].abs_diff(q[2]) <= self.tolerance;
                     if meme == b.is_none() {
                         pixels += 1;
+                        change(x, y);
                         x0 = x0.min(x);
                         y0 = y0.min(y);
                         x1 = x1.max(x + 1);
@@ -141,6 +167,67 @@ impl Regle {
                 hauteur: y1 - y0,
             }),
         })
+    }
+}
+
+/// Deux changements dans des pavés voisins font un seul endroit : une lettre n'en est pas un,
+/// une ligne de texte si.
+const PAVE: u32 = 16;
+/// Au-delà, les cadres couvriraient l'image : les pavés s'élargissent.
+const ENDROITS: usize = 24;
+/// Pour chaque pavé qui change, les bornes de ses pixels modifiés, comprises.
+type Paves = BTreeMap<(u32, u32), [u32; 4]>;
+
+fn unir(a: [u32; 4], b: [u32; 4]) -> [u32; 4] {
+    [
+        a[0].min(b[0]),
+        a[1].min(b[1]),
+        a[2].max(b[2]),
+        a[3].max(b[3]),
+    ]
+}
+fn endroits(mut paves: Paves) -> Vec<RectPx> {
+    loop {
+        let mut reste = paves.clone();
+        let mut trouves: Vec<[u32; 4]> = vec![];
+        while let Some((pave, mut bornes)) = reste.pop_first() {
+            let mut file = vec![pave];
+            while let Some((x, y)) = file.pop() {
+                for v in y.saturating_sub(1)..=y + 1 {
+                    for u in x.saturating_sub(1)..=x + 1 {
+                        if let Some(autres) = reste.remove(&(u, v)) {
+                            bornes = unir(bornes, autres);
+                            file.push((u, v));
+                        }
+                    }
+                }
+            }
+            // Un endroit en équerre peut en contenir un autre : un seul cadre pour les deux.
+            while let Some(i) = trouves.iter().position(|t| {
+                t[0] <= bornes[2] && bornes[0] <= t[2] && t[1] <= bornes[3] && bornes[1] <= t[3]
+            }) {
+                bornes = unir(bornes, trouves.swap_remove(i));
+            }
+            trouves.push(bornes);
+        }
+        if trouves.len() <= ENDROITS {
+            trouves.sort_unstable_by_key(|t| (t[1], t[0]));
+            return trouves
+                .into_iter()
+                .map(|[x0, y0, x1, y1]| RectPx {
+                    x: x0,
+                    y: y0,
+                    largeur: x1 - x0 + 1,
+                    hauteur: y1 - y0 + 1,
+                })
+                .collect();
+        }
+        let mut larges = Paves::new();
+        for ((x, y), bornes) in paves {
+            let large = larges.entry((x / 2, y / 2)).or_insert(bornes);
+            *large = unir(*large, bornes);
+        }
+        paves = larges;
     }
 }
 
@@ -191,7 +278,7 @@ impl Detecteur {
                     Critere::Temoin => !r
                         .ecart(image, temoin.ok_or(Refus::Temoin)?)?
                         .atteint(r.pour_mille),
-                    Critere::Couleur => r.mesurer(image, None)?.atteint(r.pour_mille),
+                    Critere::Couleur => r.mesurer(image, None, |_, _| {})?.atteint(r.pour_mille),
                     Critere::Texte => {
                         let motif = r.texte.trim().to_lowercase();
                         if motif.is_empty() {

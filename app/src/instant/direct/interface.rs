@@ -1,6 +1,7 @@
 use super::*;
 use crate::{
     composants::{bouton_icone, bouton_principal},
+    formulaire::Decimales,
     icones::Icone,
 };
 use scene::COULEURS;
@@ -24,16 +25,20 @@ fn montrer_image(
     ui.interact(r, ui.make_persistent_id("miroir"), sens)
 }
 
+/// La fenêtre que le public regarde.
+pub(super) fn fenetre_du_public() -> egui::ViewportBuilder {
+    crate::plateforme::panneau(tr().direct.public, false)
+        .with_inner_size([740., 410.])
+        .with_min_inner_size([320., 180.])
+}
+
 impl Presentation {
     fn fenetre(&mut self, ctx: &egui::Context, c: &Partage) {
         let t = &tr().direct;
         let mut fermer = false;
         ctx.show_viewport_immediate(
             egui::ViewportId::from_hash_of("public-direct"),
-            egui::ViewportBuilder::default()
-                .with_title(t.public)
-                .with_inner_size([740., 410.])
-                .with_min_inner_size([320., 180.]),
+            fenetre_du_public(),
             |ui, _| {
                 fermer = ui.input(|i| i.viewport().close_requested());
                 egui::CentralPanel::default()
@@ -63,14 +68,33 @@ impl Presentation {
 
     fn flottante(&mut self, ctx: &egui::Context) {
         let t = &tr().direct;
-        let h = if self.reduite { 54. } else { 145. };
-        let w = if self.reduite { 400. } else { 635. };
+        let taille = if self.reduite {
+            [400., 54.]
+        } else {
+            [635., 145.]
+        };
+        let a_tenir = taille.map(f64::from);
+        if !self.palette_montree {
+            // Au milieu de l'écran, elle couvrirait la source, et la diffusion s'arrêterait.
+            self.suivi = Default::default();
+            self.place_de_la_palette = (self.cible.as_ref())
+                .and_then(|c| crate::plateforme::place_a_cote(c.cadre, a_tenir));
+        }
+        let mut encore = crate::plateforme::tenir_la_taille(t.titre, a_tenir, &mut self.suivi);
+        if let Some(place) = self.place_de_la_palette {
+            if crate::plateforme::tenir_a(t.titre, place, true, &mut self.suivi) {
+                encore = true;
+            } else {
+                self.place_de_la_palette = None;
+            }
+        }
+        if encore {
+            ctx.request_repaint();
+        }
         ctx.show_viewport_immediate(
             egui::ViewportId::from_hash_of("palette-direct"),
-            egui::ViewportBuilder::default()
-                .with_title(t.titre)
-                .with_always_on_top()
-                .with_inner_size([w, h])
+            crate::plateforme::panneau(t.titre, true)
+                .with_inner_size(taille)
                 .with_min_inner_size([320., 50.]),
             |ui, _| {
                 if ui.input(|i| i.viewport().close_requested()) {
@@ -80,6 +104,14 @@ impl Presentation {
                     self.choisir(Mode::Main)
                 }
                 egui::CentralPanel::default().show(ui, |ui| {
+                    // Hyprland ne lui donne pas de barre de titre : elle se tient par son fond.
+                    let fond = ui.make_persistent_id("fond");
+                    if ui
+                        .interact(ui.max_rect(), fond, Sense::drag())
+                        .drag_started()
+                    {
+                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                    }
                     egui::ScrollArea::vertical().show(ui, |ui| {
                         ui.horizontal_wrapped(|ui| {
                             if ui
@@ -87,14 +119,6 @@ impl Presentation {
                                 .clicked()
                             {
                                 self.reduite = !self.reduite;
-                                let taille = if self.reduite {
-                                    [400., 54.]
-                                } else {
-                                    [635., 145.]
-                                };
-                                ui.ctx().send_viewport_cmd(egui::ViewportCommand::InnerSize(
-                                    taille.into(),
-                                ));
                             }
                             if self.direct {
                                 if ui.button(t.attente).clicked() {
@@ -106,10 +130,9 @@ impl Presentation {
                             if ui.button(t.ancrer).clicked() {
                                 self.palette = false;
                             }
-                            if bouton_icone(ui, Icone::Fermer, false, true, t.quitter, None)
-                                .clicked()
-                            {
-                                self.quitter = true;
+                            let nom = t.fermer_la_palette;
+                            if bouton_icone(ui, Icone::Fermer, false, true, nom, None).clicked() {
+                                self.palette = false;
                             }
                         });
                         if !self.reduite {
@@ -236,7 +259,8 @@ impl Presentation {
                 ui.add(
                     egui::DragValue::new(&mut s.largeur)
                         .range(1.0..=12.0)
-                        .speed(0.2),
+                        .speed(0.2)
+                        .decimales(),
                 );
                 if self.revue.is_none() {
                     ui.label(t.duree);
@@ -251,7 +275,11 @@ impl Presentation {
         if mode == Mode::Texte {
             ui.horizontal_wrapped(|ui| {
                 ui.label(t.texte);
-                ui.add(egui::TextEdit::singleline(&mut self.stylet.texte).char_limit(180));
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.stylet.texte)
+                        .id_salt("texte-du-direct")
+                        .char_limit(180),
+                );
                 let texte = self.stylet.texte.trim().to_owned();
                 if ui
                     .add_enabled(!texte.is_empty(), egui::Button::new(t.editer))
@@ -395,11 +423,7 @@ impl Presentation {
             .clicked()
             {
                 self.fenetres = Atelier::lister();
-                self.message = if self.fenetres.is_empty() {
-                    tr().instant.perdu.into()
-                } else {
-                    String::new()
-                };
+                self.message = Atelier::constat(&self.fenetres, ciblee::refus());
             }
             if ui.button(t.essai).clicked()
                 && let Err(e) = self.simuler()
@@ -422,9 +446,7 @@ impl Presentation {
                     self.message = e
                 }
             } else {
-                self.changer();
-                self.cible = Some(f);
-                self.capturer();
+                self.prendre_pour_source(&f, Atelier::lister());
             }
         }
         ui.add_space(12.);
@@ -573,7 +595,10 @@ impl Presentation {
         if let Some(i) = self.revue {
             ui.horizontal_wrapped(|ui| {
                 ui.label(t.legende);
-                ui.text_edit_singleline(&mut self.etapes[i].legende);
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.etapes[i].legende)
+                        .id_salt(("legende-du-direct", i)),
+                );
                 if ui.button(t.supprimer).clicked() {
                     self.etapes.remove(i);
                     self.revue = self.etapes.len().checked_sub(1).map(|j| j.min(i));
@@ -584,7 +609,7 @@ impl Presentation {
         if !self.etapes.is_empty() {
             ui.horizontal_wrapped(|ui| {
                 ui.label(t.titre_guide);
-                ui.text_edit_singleline(&mut self.titre);
+                ui.add(egui::TextEdit::singleline(&mut self.titre).id_salt("titre-du-direct"));
                 if ui
                     .add_enabled(!self.titre.trim().is_empty(), egui::Button::new(t.guide))
                     .clicked()
@@ -640,6 +665,7 @@ impl Presentation {
     }
     fn contenu(&mut self, ui: &mut egui::Ui, c: &Partage, ms: u64) -> Suite {
         let t = &tr().direct;
+        ui.visuals_mut().selection.stroke.color = crate::apparence::jetons().sur_accent;
         ui.add_space(6.);
         ui.horizontal_wrapped(|ui| {
             ui.heading(t.titre);
@@ -668,10 +694,12 @@ impl Presentation {
             {
                 self.palette = !self.palette;
             }
-            if ui.button(t.quitter).clicked() {
-                self.quitter = true;
+            let libre = !self.question_posee();
+            if (ui.add_enabled(libre, egui::Button::new(t.quitter))).clicked() {
+                self.demander_la_fin();
             }
         });
+        self.question(ui);
         ui.separator();
         if self.scene().is_none() {
             if self.prise.is_some() {
@@ -728,13 +756,11 @@ impl Presentation {
             self.suspendre();
             return Suite::Fermer;
         }
-        if self.palette && self.scene().is_some() {
+        let palette = self.palette && self.scene().is_some();
+        if palette {
             self.flottante(&ctx)
         }
-        if self.quitter {
-            self.suspendre();
-            return Suite::Fermer;
-        }
+        self.palette_montree = palette;
         if let Err(e) = self.rendre(&ctx, c, ms) {
             self.suspendre();
             self.message = e;

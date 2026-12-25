@@ -49,19 +49,45 @@ du [modèle de Machado, Oliveira et Fernandes](https://doi.org/10.1109/TVCG.2009
 à sévérité maximale en sRGB linéaire. Elles aident à examiner les symboles
 et légendes. Elles ne constituent pas une certification.
 
-Les composants proposés et leurs groupes restent modifiables. La distance
-au repère, le centre ou l'espacement sont mesurés sur le groupe choisi.
-L'épaisseur d'encre, la régularité des espacements et la hauteur des bandes
-donnent des hypothèses typographiques. La famille exacte et les métriques
-de la police d'origine restent inconnues. Une valeur fréquente n'ajoute
-aucune exigence au projet.
+Les composants proposés et leurs groupes restent modifiables. Chaque bord
+et chaque centre se mesure depuis le repère, en largeur ou en hauteur.
+L'espacement est le vide entre un composant et le précédent de la liste,
+dans la direction choisie. Le premier composant n'en a pas, ni deux
+composants qui se recouvrent dans cette direction : un tiret remplace
+la valeur. Une valeur fréquente n'ajoute aucune exigence au projet.
+
+L'encre donne des hypothèses typographiques, signe par signe. Un accent,
+un jambage ou une seconde ligne ne les changent pas.
+
+- La **taille** vient de la hauteur des lettres, à 10 % près environ selon la police, et à
+  deux pixels près pour un petit texte. Quand toutes les lettres ont la même
+  hauteur, comme dans `PARTAGER` ou `annexe`, l'image ne dit pas si ce sont
+  des capitales : l'inspecteur montre les deux tailles possibles. Il n'en
+  montre aucune quand les lignes n'ont pas le même corps.
+- La **graisse** vient de l'épaisseur du trait. Elle reste non déterminée
+  quand les deux tailles possibles donnent deux réponses.
+- L'**interligne** va d'une ligne de base à la suivante. Il reste non
+  déterminé quand l'écart n'est pas régulier.
+- La **ligne de base** est la première rangée sous les lettres de la première
+  ligne, jambages exclus.
+
+La famille exacte et les métriques de la police d'origine restent inconnues.
+
+Dans l'inspecteur, une cote se lit et se copie avec la virgule en français.
+Écrite sur l'image annotée, elle garde le point : le rendu d'un document ne
+dépend pas de la langue de l'interface.
 
 ## Règles et revues
 
 Choisir le projet, la propriété et les deux repères. Relire le résultat
 puis valider la règle. Enregistrer une copie privée et la rouvrir si le
 projet est déplacé. Une modification change la révision. La revue conserve
-l'empreinte des règles de sa création. Une variante de maquette ne sert
+l'empreinte des règles de sa création. L'historique de la session nomme pour
+chaque revue sa capture, son système, son heure et la révision des règles.
+L'extrait d'une revue ne se dessine que sur la capture contrôlée. Quand une
+autre est ouverte, l'inspecteur dit laquelle rouvrir. Le nom de la capture
+reste dans la fenêtre et n'entre dans aucun export. Une revue déjà exportée
+dans un dossier ne s'y réécrit pas. Une variante de maquette ne sert
 jamais de nouvelle prise. Le profil Confidentiel garde le travail en mémoire
 et refuse l'écriture des règles, de la palette et des revues.
 
@@ -78,7 +104,9 @@ de 56 caractères au plus. Choisir des noms sans donnée privée.
   recherchent une transition unique par direction dans le voisinage des
   points. Un aplat ou plusieurs bords voisins empêchent la vérification.
 - `taille`, `base`, `interligne` et `rayon` sont des estimations dans la
-  zone AB. Les unités de longueur sont `px` et `logique`.
+  zone AB. Les unités de longueur sont `px` et `logique`. Une taille à deux
+  solutions ou un interligne irrégulier donne `non_verifie`, avec le motif
+  `indetermine`.
 - `couleur` compare le pixel A à `teinte` en hexadécimal. L'unité `canal`
   mesure le plus grand écart absolu RGBA à partir de zéro.
 - `{"contraste":{"usage":"texte","aaa":false}}` compare A et B. L'usage
@@ -113,5 +141,8 @@ Les codes sont 0 pour un lot conforme, 1 pour un contrôle impossible,
 2 pour une syntaxe incorrecte et 3 pour un écart. Un contrôle incomplet
 prime sur un écart, et les deux figurent dans les résultats. Les diagnostics
 techniques vont sur la sortie d'erreur. `--rapport` exige un dossier neuf
-et crée le bilan et un schéma PNG par contrôle. Le [job GitLab CI](../essai/inspection.gitlab-ci.yml)
+et crée le bilan et un schéma PNG par contrôle, en français. Le schéma d'un contrôle
+incomplet dit sa raison. Exporté par l'application, il suit la langue de l'interface.
+Les nombres du schéma prennent la virgule en français, ceux du JSON gardent le point.
+Le [job GitLab CI](../essai/inspection.gitlab-ci.yml)
 utilise des données fictives et des artefacts privés même en cas d'échec.

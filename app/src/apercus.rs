@@ -28,6 +28,9 @@ pub const CADRE: [u32; 2] = [480, 300];
 /// Celui de l'accueil, dont les cases sont deux fois plus petites : réduit de plus de deux fois par
 /// la carte graphique, un aperçu se hache.
 pub const PETIT_CADRE: [u32; 2] = [240, 150];
+/// L'image d'une étape dans l'aperçu d'un guide : entière, à deux pixels par point de la largeur du
+/// dialogue. La hauteur laisse à une capture défilante de quoi rester lisible.
+const ENTIERE: [u32; 2] = [1600, 6400];
 /// Au-delà, les textures vues il y a le plus longtemps sont rendues.
 const TEXTURES_MAX: usize = 240;
 /// Une demande qu'aucune image n'a renouvelée depuis ce nombre d'images n'est plus à
@@ -90,6 +93,21 @@ impl Apercus {
     /// `fenetre` : celle qui montre les aperçus, que les fils réveillent. `cadre` : leur taille, en
     /// pixels.
     pub fn lancer(ctx: &egui::Context, fenetre: egui::ViewportId, cadre: [u32; 2]) -> Apercus {
+        Self::demarrer(ctx, fenetre, move |image| cadrer(image, cadre))
+    }
+
+    /// Des images entières, réduites au besoin : relire une étape demande de la voir jusqu'au bord.
+    pub fn entiers(ctx: &egui::Context) -> Apercus {
+        Self::demarrer(ctx, ctx.viewport_id(), |image| {
+            reduire_lisse(image, ENTIERE)
+        })
+    }
+
+    fn demarrer(
+        ctx: &egui::Context,
+        fenetre: egui::ViewportId,
+        reduire: impl Fn(&ImageRvba) -> ImageRvba + Clone + Send + 'static,
+    ) -> Apercus {
         let partage = Arc::new(Partage {
             file: Mutex::new(File::default()),
             signal: Condvar::new(),
@@ -104,9 +122,10 @@ impl Apercus {
             let partage = Arc::clone(&partage);
             let envoi = envoi.clone();
             let ctx = ctx.clone();
+            let reduire = reduire.clone();
             thread::Builder::new()
                 .name(format!("apercus-{rang}"))
-                .spawn(move || travailler(&partage, &envoi, &ctx, fenetre, cadre))
+                .spawn(move || travailler(&partage, &envoi, &ctx, fenetre, &reduire))
                 .expect("un fil des aperçus démarre");
         }
         Apercus {
@@ -210,7 +229,7 @@ fn travailler(
     envoi: &Sender<Recu>,
     ctx: &egui::Context,
     fenetre: egui::ViewportId,
-    cadre: [u32; 2],
+    reduire: &impl Fn(&ImageRvba) -> ImageRvba,
 ) {
     loop {
         let demande = {
@@ -232,7 +251,8 @@ fn travailler(
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
             }
         };
-        let resultat = lire(&demande.chemin, cadre).map(|image| {
+        let resultat = protegee(&demande.chemin).map(|image| {
+            let image = reduire(&image);
             ctx.load_texture(
                 format!("apercu:{}", demande.chemin.display()),
                 egui::ColorImage::from_rgba_unmultiplied(
@@ -291,10 +311,6 @@ pub fn protegee(chemin: &Path) -> Result<ImageRvba, String> {
     }
     let octets = std::fs::read(chemin).map_err(|e| e.to_string())?;
     Ok(decoder_png(&octets).map_err(|e| e.to_string())?.image)
-}
-fn lire(chemin: &Path, cadre: [u32; 2]) -> Result<ImageRvba, String> {
-    let image = protegee(chemin)?;
-    Ok(cadrer(&image, cadre))
 }
 
 /// L'aperçu d'une image : elle remplit `cadre`, et ce qui en dépasse — à droite ou en bas — n'y est
@@ -419,6 +435,40 @@ mod tests {
         let r = cadrer(&ImageRvba::new(l, h, octets).unwrap(), CADRE);
         assert_eq!(r.pixel(0, 0), [0, 0, 0, 255]);
         assert_eq!(r.pixel(CADRE[0] - 1, CADRE[1] - 1), [0, 0, 0, 255]);
+    }
+
+    /// 117.5 : l'aperçu d'un guide montre chaque image jusqu'à son bord droit, là où l'écran de la
+    /// bibliothèque la recadre.
+    #[test]
+    fn l_image_d_un_guide_se_montre_entiere() {
+        let dossier = std::env::temp_dir().join(format!("ccraft-entiere-{}", std::process::id()));
+        std::fs::create_dir_all(&dossier).unwrap();
+        let ctx = egui::Context::default();
+        for (rang, (l, h)) in [(1920, 1080), (1000, 560), (2560, 700)]
+            .into_iter()
+            .enumerate()
+        {
+            let chemin = dossier.join(format!("{rang}.png"));
+            let png = ccraft_coeur::encoder_png(&unie(l, h, [1, 2, 3, 255])).unwrap();
+            std::fs::write(&chemin, png).unwrap();
+            let mut entiers = Apercus::entiers(&ctx);
+            let signature = signature_protegee(&chemin).unwrap();
+            let taille = (0..500).find_map(|_| {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                entiers.nouvelle_image();
+                match entiers.apercu(&chemin, signature) {
+                    Apercu::Pret(t) => Some(t.size_vec2()),
+                    _ => None,
+                }
+            });
+            let taille = taille.expect("l'image se lit");
+            let (vu, vrai) = (taille.x / taille.y, l as f32 / h as f32);
+            assert!((vu - vrai).abs() < 0.01, "{l} × {h} montrée en {taille:?}");
+        }
+        ctx.run_ui(Default::default(), |_| {})
+            .textures_delta
+            .clear();
+        std::fs::remove_dir_all(&dossier).unwrap();
     }
 
     /// Un filet d'un pixel dans une image réduite au quart ne disparaît pas : il pâlit.

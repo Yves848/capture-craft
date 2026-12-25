@@ -6,7 +6,7 @@ Les deux vues d’exemple sont chargées. Copie `essai/diffusion` à un endroit
 où tu peux écrire et choisis cette copie comme dossier de documents.
 
 Le [manuel](diffusion.md) détaille les destinations, les règles de sélection,
-la ligne de commande et les limites de l’analyse. Les [consignes d’essai](../essai/A-ESSAYER.md)
+la ligne de commande et les limites de l’analyse. Les [consignes d’essai](../essai/NOTES-PAR-VERSION.md)
 donnent le parcours court.
 
 ## Points à contrôler

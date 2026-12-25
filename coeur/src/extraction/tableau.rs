@@ -77,6 +77,14 @@ impl Cellule {
         true
     }
 }
+/// S, B et G ne se lisent comme 5, 8 et 6 qu'entre deux chiffres d'un même
+/// nombre. Au bord, « 16 GB », « B12 » ou « S24 » sont des écritures justes.
+fn dans_un_nombre(p: &str, i: usize) -> bool {
+    let meme = |c: char| c.is_alphanumeric() || matches!(c, ',' | '.');
+    let chiffre = |c: char| c.is_ascii_digit();
+    p[..i].chars().rev().take_while(|c| meme(*c)).any(chiffre)
+        && p[i + 1..].chars().take_while(|c| meme(*c)).any(chiffre)
+}
 /// Une hypothèse, jamais une substitution dans le texte reconnu.
 fn correction(s: &str) -> Option<String> {
     let mut change = false;
@@ -84,20 +92,25 @@ fn correction(s: &str) -> Option<String> {
         .split_inclusive(char::is_whitespace)
         .map(|p| {
             let chiffres = p.chars().filter(char::is_ascii_digit).count();
-            if chiffres >= 2
-                && p.chars().all(|c| {
-                    c.is_ascii_digit() || "OlIZo.,-+€$%:/".contains(c) || c.is_whitespace()
-                })
-            {
-                let t = p
-                    .replace(['O', 'o'], "0")
-                    .replace(['I', 'l'], "1")
-                    .replace('Z', "2");
-                change |= p != t;
-                t
-            } else {
-                p.to_string()
+            if chiffres < 2 {
+                return p.to_string();
             }
+            let lu: Option<String> = p
+                .char_indices()
+                .map(|(i, c)| match c {
+                    'O' | 'o' => Some('0'),
+                    'I' | 'l' => Some('1'),
+                    'Z' => Some('2'),
+                    'S' if dans_un_nombre(p, i) => Some('5'),
+                    'B' if dans_un_nombre(p, i) => Some('8'),
+                    'G' if dans_un_nombre(p, i) => Some('6'),
+                    _ => (c.is_ascii_digit() || ".,-+€$%:/".contains(c) || c.is_whitespace())
+                        .then_some(c),
+                })
+                .collect();
+            let t = lu.unwrap_or_else(|| p.to_string());
+            change |= p != t;
+            t
         })
         .collect();
     change.then_some(v)
@@ -213,7 +226,21 @@ impl Grille {
         true
     }
 }
+/// Le blanc au-delà duquel deux mots sont dans deux cellules différentes.
+fn blanc(hauteur: u32) -> u32 {
+    hauteur * 5 / 4
+}
 impl Page {
+    /// Un masque collé à la cellule cache son début ou sa fin. S'il ne laisse
+    /// à un mot aucune place avant la colonne voisine, c'est elle qu'il cache.
+    /// `voisines` donne la fin de la colonne précédente et le début de la suivante.
+    fn entamee(&self, z: RectPx, voisines: [Option<u32>; 2]) -> bool {
+        let portee = blanc(z.hauteur);
+        let [avant, apres] = self.masques_proches(z, portee);
+        self.masques.iter().any(|m| touche(z, *m))
+            || avant.is_some_and(|x| voisines[0].is_none_or(|c| x > c + portee))
+            || apres.is_some_and(|x| voisines[1].is_none_or(|c| x + portee < c))
+    }
     pub fn tableau(&self) -> Grille {
         // La rangée la plus découpée donne les axes. Une cellule qui couvre
         // plusieurs axes est une fusion probable, réversible dans la grille.
@@ -225,7 +252,7 @@ impl Page {
                 let mut debut = 0;
                 for k in 1..r.len() {
                     let (a, b) = (r[k - 1].zone, r[k].zone);
-                    if b.x.saturating_sub(droite(a)) > a.hauteur.max(b.hauteur) * 5 / 4 {
+                    if b.x.saturating_sub(droite(a)) > blanc(a.hauteur.max(b.hauteur)) {
                         cases.push(&r[debut..k]);
                         debut = k;
                     }
@@ -265,7 +292,11 @@ impl Page {
                     .unwrap_or(j);
                 let mut c = Cellule::structuree(m);
                 c.largeur = fin - j + 1;
-                if self.masques.iter().any(|a| touche(z, *a)) {
+                let voisines = [
+                    j.checked_sub(1).map(|k| droite(axes[k])),
+                    axes.get(fin + 1).map(|a| a.x),
+                ];
+                if self.entamee(z, voisines) {
                     c.signaler(Alerte::Masque)
                 }
                 ligne[j] = c;

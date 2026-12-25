@@ -19,7 +19,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 button:disabled{opacity:.55;cursor:default}
 .primary,.primary:hover:enabled{color:white;background:#1262cf;border-color:#186edb}
 main{display:grid;grid-template-columns:minmax(0,1fr) clamp(315px,29vw,420px)}
-section{background:var(--bg);display:flex;flex-direction:column;min-width:0}
+section{background:var(--bg);display:flex;flex-direction:column;min-width:0;min-height:0}
 nav,.foot{padding:11px 16px}
 #view{flex:1;min-width:100px}
 #surface{flex:1;min-height:220px;overflow:auto;display:flex;align-items:safe center;justify-content:safe center;padding:18px}
@@ -254,6 +254,15 @@ $('view').onchange=()=>move(+$('view').value);$('fit').onclick=()=>{zoom=0;fit()
 for(const [id,k] of [['more',1.4],['less',1/1.4]])$(id).onclick=()=>{zoom=Math.min(8,Math.max(0.01,$('image').width/$('image').naturalWidth*k));fit()};
 document.addEventListener('keydown',e=>{
  if(e.target.closest('input,textarea,select')||e.ctrlKey||e.metaKey||e.altKey)return;
+ // Une image plus grande que son cadre se parcourt : changer de vue perdrait le zoom.
+ const s=$('surface'),pas={'ArrowLeft':[-1,0],'ArrowRight':[1,0],'ArrowUp':[0,-1],'ArrowDown':[0,1]}[e.key];
+ if(pas&&(s.scrollWidth>s.clientWidth||s.scrollHeight>s.clientHeight)&&!(pas[1]&&e.target.closest('aside'))){
+  const avant=s.scrollTop;
+  s.scrollBy(80*pas[0],80*pas[1]);
+  // Au bout de l’image, haut et bas reviennent à la page.
+  if(pas[0]||s.scrollTop!==avant)e.preventDefault();
+  return;
+ }
  const key={'ArrowLeft':'prev','ArrowRight':'next','+':'more','-':'less','0':'fit'}[e.key];if(key){e.preventDefault();$(key).click()}
 });
 window.addEventListener('beforeunload',e=>{if(dirty||$('text').value.trim()){e.preventDefault();e.returnValue=true}});

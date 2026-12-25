@@ -17,7 +17,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 
@@ -158,10 +158,21 @@ pub struct Moniteur {
     /// Son pointeur est dessiné dans l'image de l'écran, et pas posé par-dessus par la carte
     /// graphique : une capture l'emporte.
     pub pointeur_dessine: bool,
+    /// Un écran sans carte graphique derrière lui : celui d'un bureau à distance.
+    pub sans_carte: bool,
+}
+
+impl Moniteur {
+    /// La place la plus proche de `place` d'où une fenêtre de cette taille tient sur l'écran.
+    fn contenir(&self, [x, y]: [f64; 2], [l, h]: [f64; 2]) -> [f64; 2] {
+        let [a, b, el, eh] = self.zone_utile;
+        [x.min(a + el - l).max(a), y.min(b + eh - h).max(b)]
+    }
 }
 
 impl From<MoniteurDit> for Moniteur {
     fn from(m: MoniteurDit) -> Moniteur {
+        let sans_carte = m.name.starts_with("HEADLESS");
         // Un quart de tour échange la largeur et la hauteur : les transformations impaires.
         let (l, h) = if m.transform % 2 == 1 {
             (m.height, m.width)
@@ -184,7 +195,9 @@ impl From<MoniteurDit> for Moniteur {
             actif: m.focused,
             espace: m.active_workspace.name,
             special: Some(m.special_workspace.name).filter(|n| !n.is_empty()),
-            pointeur_dessine: !m.pointeur_materiel,
+            // Un écran sans carte se dit « matériel » lui aussi, et le dessine pourtant.
+            pointeur_dessine: !m.pointeur_materiel || sans_carte,
+            sans_carte,
         }
     }
 }
@@ -341,11 +354,38 @@ pub fn a_l_ecran<'a>(clients: &'a [Client], moniteurs: &[Moniteur]) -> Vec<&'a C
 
 /// Notre fenêtre titrée `titre`.
 fn la_notre(titre: &str) -> Option<Client> {
+    les_notres().ok()?.into_iter().find(|c| c.titre == titre)
+}
+
+/// Nos fenêtres, sans celles des sélections déjà fermées.
+fn les_notres() -> Result<Vec<Client>, String> {
     let pid = i64::from(std::process::id());
-    clients()
-        .ok()?
+    Ok(sans_les_partantes(clients()?, pid, &mut verrou(&PARTANTES)))
+}
+
+/// Les adresses des fenêtres de sélection fermées que Hyprland listait encore à l'ouverture de la
+/// suivante.
+static PARTANTES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Celles de `clients` qui sont à une sélection : à l'ouverture d'une autre, elles s'en vont.
+fn partantes(clients: &[Client], pid: i64) -> Vec<String> {
+    let prefixe = format!("{}-", Ephemere::Selection.prefixe());
+    clients
+        .iter()
+        .filter(|c| c.pid == pid && c.titre.starts_with(&prefixe))
+        .map(|c| c.adresse.clone())
+        .collect()
+}
+
+/// Nos fenêtres parmi `clients`. Une sélection rouverte aussitôt a les titres de la précédente :
+/// prise pour elle, une fenêtre détruite changerait de taille, et winit s'arrête net. Une adresse
+/// que Hyprland ne liste plus peut resservir : elle s'oublie.
+fn sans_les_partantes(clients: Vec<Client>, pid: i64, partantes: &mut Vec<String>) -> Vec<Client> {
+    partantes.retain(|adresse| clients.iter().any(|c| c.adresse == *adresse));
+    clients
         .into_iter()
-        .find(|c| c.pid == pid && c.titre == titre)
+        .filter(|c| c.pid == pid && !partantes.contains(&c.adresse))
+        .collect()
 }
 
 // --- Les règles de nos fenêtres -----------------------------------------------------------------
@@ -361,11 +401,16 @@ const NUE: &str = "no_anim=true, no_blur=true, no_dim=true, border_size=0, \
 
 /// Une règle de fenêtre, en Lua. `titre` : une expression régulière.
 fn regle(nom: &str, titre: &str, effets: &str) -> String {
+    regle_sur(nom, "title", &format!("^{titre}$"), effets)
+}
+
+/// Une règle pour celles de nos fenêtres dont le `critere` vaut `valeur`.
+fn regle_sur(nom: &str, critere: &str, valeur: &str, effets: &str) -> String {
     format!(
-        "hl.window_rule({{name={}, match={{class={}, title={}}}, {effets}}})",
+        "hl.window_rule({{name={}, match={{class={}, {critere}={}}}, {effets}}})",
         texte_lua(&format!("capture-craft-{nom}")),
         texte_lua(&format!("^{APPLICATION}$")),
-        texte_lua(&format!("^{titre}$")),
+        texte_lua(valeur),
     )
 }
 
@@ -390,6 +435,17 @@ fn regles_permanentes() -> Vec<(&'static str, String)> {
                 "vignettes",
                 &Ephemere::Vignette.titre(numero),
                 &format!("float=true, pin=true, rounding={RAYON_DES_CARTES}, {NUE}"),
+            ),
+        ),
+        // Une fenêtre de travail écartée passe par les coulisses : elle continue de se dessiner,
+        // sans quoi eframe attendrait sa prochaine image, et l'application avec.
+        (
+            ECARTEE,
+            regle_sur(
+                ECARTEE,
+                "tag",
+                &format!("{APPLICATION}-{ECARTEE}"),
+                "no_anim=true, render_unfocused=true",
             ),
         ),
         (
@@ -479,6 +535,9 @@ pub fn preparer_la_selection<'a>(
     ecrans: impl IntoIterator<Item = (usize, &'a str, bool)>,
 ) -> Result<(), String> {
     let moniteurs = moniteurs()?;
+    // Sans cette liste, la capture part quand même.
+    let listees = clients().unwrap_or_default();
+    *verrou(&PARTANTES) = partantes(&listees, i64::from(std::process::id()));
     let mut remplaces = Vec::new();
     for (rang, ecran, clavier) in ecrans {
         poser_la_regle(
@@ -501,6 +560,99 @@ pub fn preparer_la_selection<'a>(
 /// inventés de la capture factice, que Hyprland ne connaît pas.
 pub fn selection_preparee(rang: usize) -> bool {
     verrou(&REGLES).contains_key(&format!("selection-{rang}"))
+}
+
+/// Veille à ce que Hyprland montre la sélection, et rend le clavier à la fenêtre de l'écran
+/// `rang`, celui du pointeur, si aucune de celles-ci ne l'a. Les nôtres s'effacent avant elle, et
+/// Hyprland rend le clavier à la fenêtre d'avant, parfois sur un autre écran, qu'il active : la
+/// sélection s'ouvrait alors sans clavier, `Échap` et les lettres sans effet jusqu'au premier
+/// mouvement de la souris. Rend faux si cette sélection n'est pas de Hyprland : il n'y a pas à y
+/// revenir.
+pub fn tenir_la_selection(rang: usize) -> bool {
+    #[derive(Deserialize)]
+    struct Active {
+        #[serde(default)]
+        title: String,
+        #[serde(default)]
+        pid: i64,
+    }
+    if !selection_preparee(rang) {
+        return false;
+    }
+    let Ok(active) = lire::<Active>("activewindow") else {
+        return true;
+    };
+    let nous = i64::from(std::process::id());
+    let titre = (active.pid == nous).then_some(active.title);
+    let (Ok(moniteurs), Ok(nos)) = (moniteurs(), les_notres()) else {
+        return true;
+    };
+    let voulu = Ephemere::Selection.titre(rang);
+    let Some(fenetre) = nos.iter().find(|c| c.titre == voulu) else {
+        return true;
+    };
+    let ouverts = (verrou(&REMPLACE).as_ref()).map_or_else(Vec::new, |r| r.ecrans.clone());
+    let mut gestes = gestes_pour_remontrer(&ouverts, &nos, &moniteurs);
+    // Remontrer active un autre écran : le clavier est à redonner.
+    let titre = titre.filter(|_| gestes.is_empty());
+    gestes.extend(gestes_pour_le_clavier(
+        titre.as_deref(),
+        fenetre,
+        &moniteurs,
+    ));
+    if !gestes.is_empty() {
+        faire_sans_le_pointeur(&gestes);
+    }
+    true
+}
+
+/// Ce qui remontre l'espace d'une sélection ouverte que son écran ne montre pas. Hyprland le
+/// referme parfois en l'ouvrant : il active au passage la dernière fenêtre de l'espace d'en
+/// dessous, si elle est affichée sur un autre écran. La sélection restait alors invisible, et rien
+/// ne le disait ; sa fenêtre n'a pas non plus reçu le plein écran de sa règle.
+fn gestes_pour_remontrer(
+    ouverts: &[(String, Option<String>, String)],
+    nos: &[Client],
+    moniteurs: &[Moniteur],
+) -> Vec<String> {
+    ouverts
+        .iter()
+        .filter_map(|(ecran, _, espace)| {
+            let m = moniteurs.iter().find(|m| m.nom == *ecran)?;
+            let fenetre = nos.iter().find(|c| c.espace == *espace)?;
+            (m.special.as_ref() != Some(espace)).then(|| {
+                let nom = espace.strip_prefix("special:").unwrap_or(espace);
+                [
+                    format!("focus({{monitor={}}})", texte_lua(ecran)),
+                    format!("workspace.toggle_special({})", texte_lua(nom)),
+                    format!(
+                        "window.fullscreen({{mode=\"fullscreen\", action=\"set\", window={}}})",
+                        fenetre_lua(fenetre)
+                    ),
+                ]
+            })
+        })
+        .flatten()
+        .collect()
+}
+
+/// `active` : le titre de la nôtre qui a le clavier. L'écran d'abord : viser une fenêtre d'un
+/// espace spécial quand un autre écran est actif amène cet espace sur cet autre écran.
+fn gestes_pour_le_clavier(
+    active: Option<&str>,
+    selection: &Client,
+    moniteurs: &[Moniteur],
+) -> Vec<String> {
+    let prefixe = format!("{}-", Ephemere::Selection.prefixe());
+    if active.is_some_and(|titre| titre.starts_with(&prefixe)) {
+        return Vec::new();
+    }
+    let ecran = moniteurs.iter().find(|m| m.id == selection.moniteur);
+    ecran
+        .map(|m| format!("focus({{monitor={}}})", texte_lua(&m.nom)))
+        .into_iter()
+        .chain([format!("focus({{window={}}})", fenetre_lua(selection))])
+        .collect()
 }
 
 // --- Les espaces de la sélection -----------------------------------------------------------------
@@ -718,6 +870,9 @@ pub fn fermer_la_selection() {
 
 // --- Le pointeur des captures --------------------------------------------------------------------
 
+/// Ce que met un écran sans carte à se redessiner sans son pointeur.
+const IMAGE_SUIVANTE: std::time::Duration = std::time::Duration::from_millis(450);
+
 /// Le pointeur, caché tant que ceci vit.
 pub struct SansPointeur(());
 
@@ -734,10 +889,21 @@ impl SansPointeur {
         }
         let deja =
             lire::<Reglage>("getoption cursor:invisible").is_ok_and(|r| r.bool || r.int != 0);
-        (moniteurs.iter().any(|m| m.pointeur_dessine)
+        let cache = moniteurs.iter().any(|m| m.pointeur_dessine)
             && !deja
-            && evaluer("hl.config({cursor={invisible=true}})").is_ok())
-        .then_some(SansPointeur(()))
+            && evaluer("hl.config({cursor={invisible=true}})").is_ok();
+        // Un écran sans carte ne se redessine pas aussitôt : son image garde le pointeur
+        // jusqu'à 0,4 s. On ne paie cette attente que si le pointeur y est.
+        if cache
+            && let Ok([x, y]) = pointeur()
+            && moniteurs.iter().any(|m| {
+                let [gauche, haut, l, h] = m.cadre;
+                m.sans_carte && (gauche..gauche + l).contains(&x) && (haut..haut + h).contains(&y)
+            })
+        {
+            std::thread::sleep(IMAGE_SUIVANTE);
+        }
+        cache.then_some(SansPointeur(()))
     }
 }
 
@@ -781,10 +947,29 @@ pub struct Suivi {
     posee: Option<[f64; 2]>,
     essais: u16,
     taille: Option<[f64; 2]>,
+    /// Son coin quand une autre taille lui a été demandée, et quand on l'a retenu.
+    coin: Option<([f64; 2], Instant)>,
+}
+
+impl Suivi {
+    /// Le coin à garder pendant qu'elle change de taille. Hyprland la recentre à chaque taille
+    /// qu'elle demande, et un cran de molette en demande une vingtaine : relu à chaque fois, le
+    /// coin dériverait. Passé [`CALME`], elle est où on l'a mise.
+    fn tenir_le_coin(&mut self, actuel: [f64; 2], maintenant: Instant) -> [f64; 2] {
+        match self.coin {
+            Some((coin, quand)) if maintenant.duration_since(quand) < CALME => coin,
+            _ => {
+                self.coin = Some((actuel, maintenant));
+                actuel
+            }
+        }
+    }
 }
 
 /// Les passes pendant lesquelles on attend qu'une fenêtre annoncée s'ouvre.
 const ESSAIS: u16 = 600;
+/// Après une taille demandée, le temps que Hyprland la donne.
+const CALME: Duration = Duration::from_millis(300);
 
 /// Tient à `place` la fenêtre titrée `titre`, à appeler à chaque passe avant de la montrer.
 /// `clavier` : elle le prend en s'ouvrant. Rend vrai s'il faut y revenir.
@@ -829,22 +1014,46 @@ pub fn tenir_la_taille(titre: &str, taille: [f64; 2], suivi: &mut Suivi) -> bool
     let Some(client) = la_notre(titre) else {
         return suivi.essais < ESSAIS;
     };
-    let [_, _, l, h] = client.cadre;
-    if (l - taille[0]).abs() <= 1.0 && (h - taille[1]).abs() <= 1.0 {
+    let [x, y, l, h] = client.cadre;
+    let pres = |a: f64, b: f64| (a - b).abs() <= 1.0;
+    let prete = pres(l, taille[0]) && pres(h, taille[1]);
+    let coin = suivi.tenir_le_coin([x, y], Instant::now());
+    let place = a_l_interieur(coin, taille, &moniteurs().unwrap_or_default()).map(f64::round);
+    // À l'ouverture, elle est où sa règle l'a mise, fût-ce en partie hors de l'écran.
+    if prete && (suivi.taille.is_none() || place == [x, y]) {
         suivi.taille = Some(taille);
         suivi.essais = 0;
         return false;
     }
-    let _ = faire(&[format!(
-        "window.resize({{x={}, y={}, window={}}})",
-        taille[0],
-        taille[1],
-        fenetre_lua(&client)
-    )]);
-    // La redimensionner peut la déplacer.
-    suivi.posee = None;
+    let _ = faire(&gestes_pour_la_taille(&client, place, taille));
+    // Sa place ne se repose pas : son coin n'a pas bougé, et elle a pu être déplacée à la main.
     suivi.essais += 1;
     suivi.essais < ESSAIS
+}
+
+/// La fenêtre titrée `titre` va changer de taille : retient son coin avant qu'egui ne le dise à
+/// Hyprland, qui la recentre aussitôt.
+pub fn retenir_le_coin(titre: &str, suivi: &mut Suivi) {
+    if let Some(client) = la_notre(titre) {
+        let ([x, y, ..], maintenant) = (client.cadre, Instant::now());
+        let coin = suivi.tenir_le_coin([x, y], maintenant);
+        suivi.coin = Some((coin, maintenant));
+    }
+}
+
+/// Au bord de l'écran, une fenêtre grandit vers l'intérieur : ses commandes en sortiraient.
+fn a_l_interieur(coin: [f64; 2], taille: [f64; 2], moniteurs: &[Moniteur]) -> [f64; 2] {
+    le_plus_proche(coin, moniteurs).map_or(coin, |m| m.contenir(coin, taille))
+}
+
+/// Hyprland redimensionne autour du milieu : le bouton qui réduit une palette s'en irait de
+/// dessous le pointeur.
+fn gestes_pour_la_taille(client: &Client, place: [f64; 2], [l, h]: [f64; 2]) -> [String; 2] {
+    let fenetre = fenetre_lua(client);
+    [
+        format!("window.resize({{x={l}, y={h}, window={fenetre}}})"),
+        deplacement(&fenetre, place),
+    ]
 }
 
 /// `move` compte depuis le coin de l'écran où la fenêtre s'ouvre, et les places de
@@ -960,6 +1169,36 @@ pub fn deplacer(titre: &str, place: [f64; 2]) -> bool {
     la_notre(titre).is_some_and(|c| faire(&[deplacement(&fenetre_lua(&c), place)]).is_ok())
 }
 
+/// Amène notre fenêtre titrée `titre` là où l'on est, si aucun écran ne la montre, et lui donne
+/// le clavier. egui ne peut que le demander, et Hyprland la laisse alors sur son espace.
+pub fn amener(titre: &str) -> bool {
+    let (Some(client), Ok(moniteurs)) = (la_notre(titre), moniteurs()) else {
+        return false;
+    };
+    faire_sans_le_pointeur(&gestes_pour_amener(&client, &moniteurs));
+    true
+}
+
+fn gestes_pour_amener(client: &Client, moniteurs: &[Moniteur]) -> Vec<String> {
+    let fenetre = fenetre_lua(client);
+    let montree = moniteurs
+        .iter()
+        .any(|m| m.espace == client.espace || m.special.as_ref() == Some(&client.espace));
+    let actif = moniteurs.iter().find(|m| m.actif).or(moniteurs.first());
+    let mut gestes = Vec::new();
+    if let Some(actif) = actif
+        && !montree
+        && !client.epinglee
+    {
+        gestes.push(format!(
+            "window.move({{workspace={}, follow=false, window={fenetre}}})",
+            espace_lua(&actif.espace)
+        ));
+    }
+    gestes.push(format!("focus({{window={fenetre}}})"));
+    gestes
+}
+
 /// Donne le clavier à notre fenêtre titrée `titre`.
 fn focaliser(titre: &str) -> bool {
     la_notre(titre)
@@ -1045,7 +1284,7 @@ fn gestes_pour_montrer(
     let fenetre = fenetre_lua(client);
     let mut gestes = vec![format!(
         "window.move({{workspace={}, follow=false, window={fenetre}}})",
-        texte_lua(&ecran.espace)
+        espace_lua(&ecran.espace)
     )];
     if epinglee {
         gestes.push(deplacement(&fenetre, [client.cadre[0], client.cadre[1]]));
@@ -1055,6 +1294,195 @@ fn gestes_pour_montrer(
         gestes.push(format!("focus({{window={fenetre}}})"));
     }
     Some(gestes)
+}
+
+/// Montre notre fenêtre titrée `titre` devant toutes les autres, à côté de `zone`, et rend la
+/// place où la tenir : Hyprland n'écoute pas une fenêtre qui demande à rester devant, et celle
+/// qu'on vise la couvrirait au premier clic.
+pub fn montrer_a_cote(titre: &str, zone: [f64; 4], taille: [f64; 2]) -> Option<[f64; 2]> {
+    let place = place_a_cote(zone, taille, &moniteurs().ok()?)?;
+    if !montrer(titre, false) {
+        return None;
+    }
+    tenir_devant(titre, true);
+    deplacer(titre, place);
+    Some(place)
+}
+
+/// Tient devant notre fenêtre titrée `titre`, déjà ouverte, ou ne l'y tient plus.
+pub fn tenir_devant(titre: &str, oui: bool) {
+    if let Some(client) = la_notre(titre) {
+        let gestes = geste_du_panneau(&client, oui);
+        if !gestes.is_empty() {
+            let _ = faire(&gestes);
+        }
+    }
+}
+
+/// Où ouvrir une fenêtre de cette `taille` à côté de `zone`.
+pub fn a_cote(zone: [f64; 4], taille: [f64; 2]) -> Option<[f64; 2]> {
+    place_a_cote(zone, taille, &moniteurs().ok()?)
+}
+
+/// Où poser une fenêtre de cette `taille` pour qu'elle laisse voir `zone` : à droite, à gauche,
+/// dessous ou dessus, le premier côté où elle tient, sinon celui où elle en couvre le moins. Plus
+/// large que haute, elle commence par dessous et dessus.
+fn place_a_cote(zone: [f64; 4], [l, h]: [f64; 2], moniteurs: &[Moniteur]) -> Option<[f64; 2]> {
+    let [x, y, zl, zh] = zone;
+    let ecran = le_plus_proche([x + zl / 2., y + zh / 2.], moniteurs)?;
+    const ECART: f64 = 12.;
+    let commun = |v: f64, n: f64, w: f64, m: f64| ((v + n).min(w + m) - v.max(w)).max(0.);
+    let couvert = |[p, q]: [f64; 2]| commun(p, l, x, zl) * commun(q, h, y, zh);
+    let mut cotes = [
+        [x + zl + ECART, y],
+        [x - l - ECART, y],
+        [x, y + zh + ECART],
+        [x, y - h - ECART],
+    ];
+    if l > h {
+        cotes.rotate_left(2);
+    }
+    cotes
+        .map(|place| ecran.contenir(place, [l, h]))
+        .into_iter()
+        .min_by(|p, q| couvert(*p).total_cmp(&couvert(*q)))
+}
+
+// --- Écarter une fenêtre de travail ----------------------------------------------------------------
+
+/// Le nom de la règle d'une fenêtre écartée, et la fin de l'étiquette qui l'y soumet.
+const ECARTEE: &str = "ecartee";
+
+/// Le temps que les fenêtres voisines prennent sa place : les animations de Hyprland durent
+/// 0,8 seconde si rien ne les règle, et l'image les prendrait en chemin.
+const LES_VOISINES_S_ETENDENT: Duration = Duration::from_millis(1000);
+
+/// Les fenêtres écartées, telles qu'elles étaient.
+static ECARTEES: Mutex<Vec<Client>> = Mutex::new(Vec::new());
+
+/// Écarte notre fenêtre titrée `titre`, d'où l'on demande une nouvelle prise, et dit combien de
+/// temps attendre avant de figer les écrans. Elle va dans les [`COULISSES`] : rangée, elle rend
+/// leur place à celles qu'on veut reprendre, qui retrouvent la taille de la première prise.
+pub fn ecarter(titre: &str) -> Option<Duration> {
+    let client = la_notre(titre)?;
+    faire(&gestes_pour_ecarter(&client)).ok()?;
+    let rangee = !client.flottante;
+    verrou(&ECARTEES).push(client);
+    Some(if rangee {
+        LES_VOISINES_S_ETENDENT
+    } else {
+        Duration::ZERO
+    })
+}
+
+fn gestes_pour_ecarter(client: &Client) -> Vec<String> {
+    // L'étiquette d'abord : cachée sans elle, la fenêtre ne se dessinerait plus.
+    let mut gestes = vec![etiqueter(client, true)];
+    gestes.extend(gestes_pour_cacher(client));
+    gestes
+}
+
+fn etiqueter(client: &Client, oui: bool) -> String {
+    let etiquette = format!("{}{APPLICATION}-{ECARTEE}", if oui { '+' } else { '-' });
+    format!(
+        "window.tag({{tag={}, window={}}})",
+        texte_lua(&etiquette),
+        fenetre_lua(client)
+    )
+}
+
+/// Ramène les fenêtres écartées, chacune à sa place, et leur rend le clavier.
+pub fn ramener() {
+    for avant in std::mem::take(&mut *verrou(&ECARTEES)) {
+        faire_sans_le_pointeur(&gestes_pour_ramener(&avant));
+        // Hyprland la range là où il rangerait une nouvelle fenêtre : elle a pu changer de côté.
+        if !avant.flottante
+            && let Ok(clients) = clients()
+            && let Some(geste) = echange(&avant, &clients)
+        {
+            faire_sans_le_pointeur(&[geste]);
+        }
+    }
+}
+
+fn gestes_pour_ramener(avant: &Client) -> Vec<String> {
+    let fenetre = fenetre_lua(avant);
+    let mut gestes = vec![format!(
+        "window.move({{workspace={}, follow=false, window={fenetre}}})",
+        espace_lua(&avant.espace)
+    )];
+    if avant.flottante && !avant.plein_ecran {
+        gestes.push(deplacement(&fenetre, [avant.cadre[0], avant.cadre[1]]));
+    }
+    if avant.epinglee {
+        gestes.push(format!("window.pin({{window={fenetre}}})"));
+    }
+    gestes.push(etiqueter(avant, false));
+    gestes.push(format!("focus({{window={fenetre}}})"));
+    gestes
+}
+
+/// Rend sa place à une fenêtre rangée : elle l'échange avec celle qui l'a prise.
+fn echange(avant: &Client, clients: &[Client]) -> Option<String> {
+    let place = |c: &&Client| c.cadre == avant.cadre && c.espace == avant.espace;
+    let occupant = clients.iter().filter(|c| !c.flottante).find(place)?;
+    (occupant.adresse != avant.adresse).then(|| {
+        format!(
+            "window.swap({{target={}, window={}}})",
+            fenetre_lua(occupant),
+            fenetre_lua(avant)
+        )
+    })
+}
+
+/// Un espace, tel que le désigne un geste : son numéro, ou son nom.
+fn espace_lua(nom: &str) -> String {
+    let designe = if nom.starts_with("special") || nom.parse::<i64>().is_ok() {
+        nom.to_owned()
+    } else {
+        format!("name:{nom}")
+    };
+    texte_lua(&designe)
+}
+
+// --- Les panneaux flottants ------------------------------------------------------------------------
+
+/// Annonce un panneau titré `titre`, à appeler à chaque passe avant de le montrer : il flotte,
+/// et `devant`, il reste au-dessus des autres fenêtres, sur tous les espaces.
+pub fn tenir_un_panneau(titre: &str, devant: bool) {
+    let nom = format!("panneau-{titre}");
+    let lua = regle_du_panneau(&nom, titre, devant);
+    if verrou(&REGLES).get(&nom) == Some(&lua) || poser_la_regle(&nom, lua).is_err() {
+        return;
+    }
+    // La règle ne vaut qu'à l'ouverture : celui qui est déjà là change par un geste.
+    if let Some(client) = la_notre(titre) {
+        let _ = faire(&geste_du_panneau(&client, devant));
+    }
+}
+
+fn regle_du_panneau(nom: &str, titre: &str, devant: bool) -> String {
+    let mut motif = String::new();
+    for c in titre.chars() {
+        if r".+*?()|[]{}^$\".contains(c) {
+            motif.push('\\');
+        }
+        motif.push(c);
+    }
+    let effets = if devant {
+        "float=true, pin=true"
+    } else {
+        "float=true"
+    };
+    regle(nom, &motif, effets)
+}
+
+fn geste_du_panneau(client: &Client, devant: bool) -> Vec<String> {
+    // Le geste bascule.
+    (client.epinglee != devant)
+        .then(|| format!("window.pin({{window={}}})", fenetre_lua(client)))
+        .into_iter()
+        .collect()
 }
 
 /// Ce que Hyprland dessine d'une fenêtre, en plus de son contenu.
@@ -1211,8 +1639,52 @@ fn tenue_par(touche: &Touche, liens: &[LienDit]) -> Option<String> {
 /// La description de nos raccourcis : ce qui les distingue de ceux de l'utilisateur.
 const DESCRIPTION: &str = "Capture-Craft";
 
+/// Qui pose nos raccourcis, quand l'application est ouverte deux fois.
+#[derive(Debug)]
+enum Tenant {
+    /// Celle-ci, tant que ce fichier reste ouvert.
+    Nous(#[allow(dead_code)] std::fs::File),
+    /// Une autre, encore ouverte.
+    Autre,
+    /// Le dossier d'exécution ne prend pas de verrou : on fait comme si l'on était seul.
+    Inconnu,
+}
+
+/// Le verrou de nos raccourcis. Le noyau le rend à la fin de l'application, même arrêtée net :
+/// ce qu'elle a laissé à Hyprland est alors à reprendre.
+static TENANT: Mutex<Option<Tenant>> = Mutex::new(None);
+
+fn verrouiller(chemin: &std::path::Path) -> Tenant {
+    let ouvrir = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(chemin);
+    let Ok(fichier) = ouvrir else {
+        return Tenant::Inconnu;
+    };
+    match fichier.try_lock() {
+        Ok(()) => Tenant::Nous(fichier),
+        Err(std::fs::TryLockError::WouldBlock) => Tenant::Autre,
+        Err(std::fs::TryLockError::Error(_)) => Tenant::Inconnu,
+    }
+}
+
+/// Vrai si nos raccourcis sont à cette instance. Deux qui posent la même touche se la prennent :
+/// Hyprland la retire à toutes les deux quand l'une se ferme.
+fn a_nous_les_raccourcis() -> bool {
+    let mut tenant = verrou(&TENANT);
+    if !matches!(*tenant, Some(Tenant::Nous(_)))
+        && let Some(dossier) = dossier()
+    {
+        *tenant = Some(verrouiller(&dossier.join("capture-craft.verrou")));
+    }
+    !matches!(*tenant, Some(Tenant::Autre))
+}
+
 /// Pourquoi un raccourci ne s'est pas posé.
 pub enum Refus {
+    /// Une autre instance de l'application tient nos raccourcis.
+    DejaOuverte,
     /// La touche sert déjà : la description de son raccourci.
     Tenue(String),
     Echec(String),
@@ -1220,6 +1692,9 @@ pub enum Refus {
 
 /// Pose un raccourci : `touche` pressée, l'événement `marque` arrive par [`ecouter`].
 pub fn lier(touche: &Touche, marque: &str) -> Result<(), Refus> {
+    if !a_nous_les_raccourcis() {
+        return Err(Refus::DejaOuverte);
+    }
     let liens: Vec<LienDit> = lire("binds").map_err(Refus::Echec)?;
     match tenue_par(touche, &liens) {
         // Le nôtre, laissé par une application arrêtée net : il ne sert plus à personne.
@@ -1257,6 +1732,24 @@ mod tests {
 
     pub fn ecrans() -> Vec<Moniteur> {
         ranger_les_moniteurs(serde_json::from_str(MONITEURS).unwrap())
+    }
+
+    /// Hyprland 0.57 dit « matériel » le pointeur d'un écran sans carte graphique, et le dessine
+    /// pourtant dans son image : la capture l'emportait.
+    #[test]
+    fn un_ecran_sans_carte_dessine_le_pointeur_dans_son_image() {
+        let lire = |nom: &str, materiel: bool| {
+            let dit: MoniteurDit = serde_json::from_value(serde_json::json!({
+                "id": 0, "name": nom, "x": 0, "y": 0, "width": 1920, "height": 1080, "scale": 1.0,
+                "transform": 0, "focused": true, "activeWorkspace": {"id": 1, "name": "1"},
+                "hardwareCursorsInUse": materiel,
+            }))
+            .unwrap();
+            Moniteur::from(dit).pointeur_dessine
+        };
+        assert!(!lire("eDP-1", true));
+        assert!(lire("eDP-1", false));
+        assert!(lire("HEADLESS-2", true));
     }
 
     #[test]
@@ -1416,6 +1909,189 @@ mod tests {
         assert!(autre.contains("no_initial_focus=true"), "{autre}");
     }
 
+    /// 97.2, 100.2 : la fenêtre d'où l'on demande une prise sort de l'écran, puis revient telle
+    /// qu'elle était.
+    #[test]
+    fn une_fenetre_ecartee_revient_a_sa_place() {
+        let coulisses = r#"window.move({workspace="name:capture-craft-coulisses", follow=false, window="address:0xa"})"#;
+        let rangee = Client {
+            adresse: "0xa".into(),
+            ..client("a.png — Capture-Craft", "1", 0)
+        };
+        assert_eq!(
+            gestes_pour_ecarter(&rangee),
+            [
+                r#"window.tag({tag="+capture-craft-ecartee", window="address:0xa"})"#,
+                coulisses
+            ]
+        );
+        assert_eq!(
+            gestes_pour_ramener(&rangee),
+            [
+                r#"window.move({workspace="1", follow=false, window="address:0xa"})"#,
+                r#"window.tag({tag="-capture-craft-ecartee", window="address:0xa"})"#,
+                r#"focus({window="address:0xa"})"#,
+            ]
+        );
+        // Flottante et épinglée, sur un espace nommé.
+        let flottante = Client {
+            espace: "travail".into(),
+            flottante: true,
+            epinglee: true,
+            ..rangee
+        };
+        // Une fenêtre épinglée ne quitte pas l'écran.
+        let gestes = gestes_pour_ecarter(&flottante);
+        assert_eq!(gestes[1], r#"window.pin({window="address:0xa"})"#);
+        assert_eq!(gestes[2], coulisses);
+        assert_eq!(
+            gestes_pour_ramener(&flottante),
+            [
+                r#"window.move({workspace="name:travail", follow=false, window="address:0xa"})"#,
+                r#"window.move({x=10, y=20, window="address:0xa"})"#,
+                r#"window.pin({window="address:0xa"})"#,
+                r#"window.tag({tag="-capture-craft-ecartee", window="address:0xa"})"#,
+                r#"focus({window="address:0xa"})"#,
+            ]
+        );
+    }
+
+    /// Hyprland range une fenêtre qui revient du côté du pointeur : elle a changé de côté.
+    #[test]
+    fn une_fenetre_rangee_reprend_sa_place_a_celle_qui_l_a_prise() {
+        let place = |titre: &str, x: f64| Client {
+            cadre: [x, 20.0, 300.0, 200.0],
+            ..client(titre, "1", 0)
+        };
+        let avant = place("a", 10.0);
+        assert_eq!(
+            echange(&avant, &[place("b", 10.0), place("a", 320.0)]).as_deref(),
+            Some(r#"window.swap({target="address:0xb", window="address:0xa"})"#)
+        );
+        assert_eq!(
+            echange(&avant, &[place("a", 10.0), place("b", 320.0)]),
+            None
+        );
+        // Celle d'un autre espace n'a rien pris, et sans personne à sa place, rien à échanger.
+        let ailleurs = Client {
+            espace: "2".into(),
+            ..place("b", 10.0)
+        };
+        assert_eq!(echange(&avant, &[ailleurs, place("a", 320.0)]), None);
+    }
+
+    /// 113.6 : « Suivre le guide » s'ouvrait en grand, rangé, et « Toujours devant » n'y
+    /// faisait rien.
+    #[test]
+    fn un_panneau_flotte_et_reste_devant_si_on_le_demande() {
+        let regle = |devant| regle_du_panneau("p", "Suivre (le) guide", devant);
+        assert_eq!(
+            regle(true),
+            r#"hl.window_rule({name="capture-craft-p", match={class="^capture-craft$", title="^Suivre \\(le\\) guide$"}, float=true, pin=true})"#
+        );
+        assert!(regle(false).ends_with("float=true})"), "{}", regle(false));
+        let libre = client("p", "1", 0);
+        let bascule = [r#"window.pin({window="address:0xp"})"#];
+        assert_eq!(geste_du_panneau(&libre, true), bascule);
+        assert!(geste_du_panneau(&libre, false).is_empty());
+        let epingle = Client {
+            epinglee: true,
+            ..libre
+        };
+        assert_eq!(geste_du_panneau(&epingle, false), bascule);
+        assert!(geste_du_panneau(&epingle, true).is_empty());
+    }
+
+    /// Une vignette ferme avec le clavier, Hyprland le rend à une fenêtre de l'autre écran, et la
+    /// sélection s'ouvre sans lui : `Échap` ne la ferme plus (suivi #303).
+    #[test]
+    fn la_selection_ouverte_sans_le_clavier_le_reprend() {
+        let moniteurs = ecrans();
+        let espace = espace_de_selection(1);
+        let selection = Client {
+            adresse: "0xa".into(),
+            ..client(&Ephemere::Selection.titre(1), &espace, moniteurs[1].id)
+        };
+        let gestes = |active| gestes_pour_le_clavier(active, &selection, &moniteurs);
+        let repris = [
+            format!(r#"focus({{monitor="{}"}})"#, moniteurs[1].nom),
+            r#"focus({window="address:0xa"})"#.to_owned(),
+        ];
+        assert_eq!(gestes(None), repris);
+        assert_eq!(gestes(Some("capture.png — Capture-Craft")), repris);
+        // Le pointeur a pu passer sur un autre écran : sa sélection a le clavier, et le garde.
+        for rang in 0..2 {
+            let titre = Ephemere::Selection.titre(rang);
+            assert!(gestes_pour_le_clavier(Some(&titre), &selection, &moniteurs).is_empty());
+        }
+    }
+
+    /// Hyprland referme l'espace de la sélection en l'ouvrant : elle restait invisible, le
+    /// raccourci sans effet (suivi #303).
+    #[test]
+    fn une_selection_que_son_ecran_ne_montre_pas_se_remontre() {
+        let mut moniteurs = ecrans();
+        let ouverts: Vec<_> = (moniteurs.iter().enumerate())
+            .map(|(rang, m)| (m.nom.clone(), None, espace_de_selection(rang)))
+            .collect();
+        let nos: Vec<_> = (moniteurs.iter().enumerate())
+            .map(|(rang, m)| {
+                let titre = Ephemere::Selection.titre(rang);
+                client(&titre, &espace_de_selection(rang), m.id)
+            })
+            .collect();
+        for (rang, m) in moniteurs.iter_mut().enumerate() {
+            m.special = Some(espace_de_selection(rang));
+        }
+        assert!(gestes_pour_remontrer(&ouverts, &nos, &moniteurs).is_empty());
+        moniteurs[0].special = None;
+        assert_eq!(
+            gestes_pour_remontrer(&ouverts, &nos, &moniteurs),
+            [
+                format!(r#"focus({{monitor="{}"}})"#, moniteurs[0].nom),
+                r#"workspace.toggle_special("capture-craft-selection-0")"#.to_owned(),
+                r#"window.fullscreen({mode="fullscreen", action="set", window="address:0xcapture-craft-selection-0"})"#.to_owned(),
+            ]
+        );
+        // Pas encore ouverte : son espace n'a rien à montrer.
+        assert!(gestes_pour_remontrer(&ouverts, &nos[1..], &moniteurs).is_empty());
+    }
+
+    /// Rouvrir la capture dès `Échap` arrêtait l'application : la veille remontrait les fenêtres de
+    /// la sélection d'avant, encore listées sous les mêmes titres, et leur donnait le plein écran.
+    #[test]
+    fn une_selection_fermee_ne_passe_pas_pour_la_suivante() {
+        let moniteurs = ecrans();
+        let espace = espace_de_selection(0);
+        let ouverts = [(moniteurs[0].nom.clone(), None, espace.clone())];
+        let de_la_selection = |adresse: &str| Client {
+            adresse: adresse.into(),
+            ..client(&Ephemere::Selection.titre(0), &espace, moniteurs[0].id)
+        };
+        let accueil = client("Capture-Craft", COULISSES, 0);
+        let etrangere = Client {
+            pid: 2,
+            ..de_la_selection("0xe")
+        };
+        let listees = [accueil.clone(), etrangere, de_la_selection("0xa")];
+        let mut parties = partantes(&listees, 1);
+        assert_eq!(parties, ["0xa"]);
+        let mut nos = |listees: &[Client]| sans_les_partantes(listees.to_vec(), 1, &mut parties);
+
+        let restent = nos(&listees);
+        assert_eq!(restent, [accueil]);
+        assert!(gestes_pour_remontrer(&ouverts, &restent, &moniteurs).is_empty());
+        // La nouvelle, à côté de l'ancienne, puis seule.
+        let nouvelle = [de_la_selection("0xb")];
+        assert_eq!(
+            nos(&[de_la_selection("0xa"), nouvelle[0].clone()]),
+            nouvelle
+        );
+        assert_eq!(nos(&nouvelle), nouvelle);
+        // L'adresse de l'ancienne resservie est celle d'une fenêtre vivante.
+        assert_eq!(nos(&[de_la_selection("0xa")]), [de_la_selection("0xa")]);
+    }
+
     /// Une vignette qui s'ouvrirait dans l'espace de la sélection le garderait ouvert : le
     /// bureau resterait assombri, et sans clavier.
     #[test]
@@ -1554,6 +2230,73 @@ mod tests {
         assert!(accueil.iter().any(|g| g.starts_with("focus(")));
     }
 
+    /// Un espace nommé se dit `name:web` : sous son seul nom, le geste échoue, et la fenêtre
+    /// reste cachée.
+    #[test]
+    fn une_fenetre_revient_aussi_sur_un_espace_nomme() {
+        let mut ecrans = ecrans();
+        ecrans[0].espace = "web".into();
+        let cachee = client("a", COULISSES, 0);
+        for epinglee in [true, false] {
+            let gestes = gestes_pour_montrer(&cachee, &ecrans, epinglee).unwrap();
+            assert!(gestes[0].contains(r#"workspace="name:web""#), "{gestes:?}");
+        }
+    }
+
+    /// Vu sous Hyprland : « Réduire » rétrécissait la palette autour de son milieu, et le bouton
+    /// pour la déployer n'était plus sous le pointeur.
+    #[test]
+    fn une_fenetre_redimensionnee_garde_son_coin() {
+        let palette = client("palette", "1", 0);
+        let ecrans = ecrans();
+        let gestes = |coin, taille| {
+            gestes_pour_la_taille(&palette, a_l_interieur(coin, taille, &ecrans), taille)
+        };
+        let vers = |place| deplacement(&fenetre_lua(&palette), place);
+        let reduite = gestes([644., 618.], [400., 54.]);
+        assert!(reduite[0].starts_with("window.resize({x=400, y=54, "));
+        assert_eq!(reduite[1], vers([644., 618.]));
+        // Au bord, elle grandit vers l'intérieur : ses commandes sortiraient de l'écran.
+        assert_eq!(gestes([1000., 750.], [635., 145.])[1], vers([805., 665.]));
+    }
+
+    /// Vu sous Hyprland : une épingle glissée puis réduite dérivait de quelques points à chaque
+    /// cran, et revenait avant cela à l'endroit de son ouverture.
+    #[test]
+    fn le_coin_tenu_est_celui_d_avant_le_changement_de_taille() {
+        let (mut suivi, debut) = (Suivi::default(), Instant::now());
+        assert_eq!(suivi.tenir_le_coin([629., 334.], debut), [629., 334.]);
+        // Hyprland l'a recentrée entre deux passes.
+        let ensuite = debut + CALME / 2;
+        assert_eq!(suivi.tenir_le_coin([635., 338.], ensuite), [629., 334.]);
+        // Plus tard, elle a été glissée ailleurs : c'est là qu'elle reste.
+        let apres = debut + CALME;
+        assert_eq!(suivi.tenir_le_coin([700., 400.], apres), [700., 400.]);
+    }
+
+    /// 129.1 : au milieu de l'écran, le panneau couvrait la zone, et la prise s'arrêtait.
+    #[test]
+    fn le_panneau_du_defilement_s_ouvre_a_cote_de_la_zone() {
+        const PANNEAU: [f64; 2] = [475., 560.];
+        let place = |zone| place_a_cote(zone, PANNEAU, &ecrans()).unwrap();
+        // À droite, à gauche, puis où il reste de la place.
+        assert_eq!(place([100., 100., 600., 500.]), [712., 100.]);
+        assert_eq!(place([700., 300., 600., 400.]), [213., 250.]);
+        assert_eq!(place([1500., 40., 900., 500.]), [1500., 552.]);
+        assert_eq!(place([1500., 700., 900., 500.]), [1500., 128.]);
+        // Nulle part : il reste sur l'écran, et couvre le moins possible de la zone.
+        assert_eq!(place([300., 60., 900., 740.]), [0., 60.]);
+    }
+
+    /// 237.2 : la palette du direct revenait au milieu, sur la source qu'on venait de choisir.
+    /// Plus large que haute, elle va d'abord dessous ou dessus, loin des commandes.
+    #[test]
+    fn la_palette_du_direct_s_ouvre_sous_la_source() {
+        let place = |zone| place_a_cote(zone, [635., 145.], &ecrans()).unwrap();
+        assert_eq!(place([700., 200., 600., 300.]), [700., 512.]);
+        assert_eq!(place([700., 400., 600., 400.]), [700., 243.]);
+    }
+
     #[test]
     fn seuls_nos_evenements_comptent() {
         assert_eq!(evenement("configreloaded>>"), Some(Evenement::Rechargee));
@@ -1583,6 +2326,49 @@ mod tests {
             description: "Screenshot".into(),
             mouse: false,
         }
+    }
+
+    /// Critère 228.1 : le raccourci du direct ouvrait l'atelier sur l'espace où était restée la
+    /// bibliothèque, hors de vue.
+    #[test]
+    fn une_fenetre_restee_ailleurs_vient_ou_l_on_est() {
+        let gestes = |espace: &str| gestes_pour_amener(&client("b", espace, 0), &ecrans());
+        assert_eq!(
+            gestes("4"),
+            [
+                r#"window.move({workspace="1", follow=false, window="address:0xb"})"#,
+                r#"focus({window="address:0xb"})"#
+            ]
+        );
+        // Un écran la montre déjà : elle y reste.
+        for montree in ["1", "2", "special:notes"] {
+            assert_eq!(
+                gestes(montree),
+                [r#"focus({window="address:0xb"})"#],
+                "{montree}"
+            );
+        }
+        // Un espace nommé se désigne par son nom.
+        let mut nomme = ecrans();
+        nomme[0].espace = "travail".into();
+        assert!(gestes_pour_amener(&client("b", "4", 0), &nomme)[0].contains(r#""name:travail""#));
+    }
+
+    /// Critère 228.1 : la seconde instance, en se fermant, retirait les raccourcis de la
+    /// première, qui se disait encore prête.
+    #[test]
+    fn une_seule_instance_tient_les_raccourcis() {
+        let chemin = std::env::temp_dir().join(format!("cc-verrou-{}", std::process::id()));
+        let premiere = verrouiller(&chemin);
+        assert!(matches!(premiere, Tenant::Nous(_)), "{premiere:?}");
+        assert!(matches!(verrouiller(&chemin), Tenant::Autre));
+        // Finie, même arrêtée net : la suivante les prend.
+        drop(premiere);
+        assert!(matches!(verrouiller(&chemin), Tenant::Nous(_)));
+        // Un dossier qui ne s'écrit pas ne prive personne de ses raccourcis.
+        let nulle_part = chemin.join("verrou");
+        assert!(matches!(verrouiller(&nulle_part), Tenant::Inconnu));
+        std::fs::remove_file(chemin).unwrap();
     }
 
     /// Omarchy lie Impr. écran à sa propre capture : deux raccourcis sur la même touche
@@ -1659,6 +2445,30 @@ pub fn superpositions() -> Option<Vec<[f64; 4]>> {
         }
     }
     Some(cadres)
+}
+
+/// Un écran, tel que le reconnaît la disposition de l'éditeur.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Reperes {
+    pub nom: String,
+    /// En points, avant toute rotation : comme winit la donne.
+    pub taille: [f64; 2],
+    pub echelle: f64,
+}
+
+/// L'écran où est notre fenêtre titrée `titre`, d'une seule réponse : winit garde la taille d'un
+/// écran débranché.
+pub fn ecran_de(titre: &str) -> Option<Reperes> {
+    let moniteur = la_notre(titre)?.moniteur;
+    let dits: Vec<MoniteurDit> = lire("monitors").ok()?;
+    let m = dits
+        .into_iter()
+        .find(|m| m.id == moniteur && !m.disabled && m.scale > 0.0)?;
+    Some(Reperes {
+        taille: [m.width / m.scale, m.height / m.scale],
+        echelle: m.scale,
+        nom: m.name,
+    })
 }
 
 pub fn echelle_de_la_fenetre([x, y, w, h]: [f64; 4]) -> Option<f64> {

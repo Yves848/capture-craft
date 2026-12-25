@@ -24,6 +24,11 @@ La variable `CAPTURE_CRAFT_CONFIGURATION` désigne un autre fichier. Un fichier 
 configuration par défaut : aucun filigrane nulle part. `ccraft rendre DOCUMENT
 --filigrane CONFIGURATION.json` pose le filigrane d'un tel fichier sur l'image rendue.
 
+À côté de ce fichier, `incidents.log` paraît après un arrêt imprévu de l'application : la date, la
+version, la cause, et les derniers avertissements des bibliothèques graphiques. Il garde 64 Kio, ne
+part nulle part de lui-même et peut s'effacer sans risque
+([ADR 0080](adr/0080-un-arret-imprevu-s-ecrit-sur-la-machine-et-l-application-se.md)).
+
 ## Ce qu'elle refuse
 
 Comme le document, la configuration refuse ce qu'elle ne connaît pas : un champ inconnu, une
@@ -395,3 +400,10 @@ si le risque correspondant est constaté. La valeur fausse prévient dans l’ap
 En l’absence de règles, l’ouverture est à la demande sans blocage. Le profil fourni
 Confidentiel impose toujours l’aperçu. Il bloque par défaut les secrets détectés et la
 pixelisation. Un changement de profil conserve ses protections pour la capture en cours.
+
+Les règles valent aussi hors de l’éditeur. Sur une vignette, *Copier*, *Glisser*,
+*Enregistrer*, *Enregistrer sous…* et *Épingler* attendent le même contrôle, comme
+l’épingle d’un fichier ou du presse-papiers. Un refus renvoie vers l’éditeur, où l’aperçu
+permet de décider. Un tampon détouré dans la capture suit les blocages, sans second aperçu :
+son dialogue montre déjà le morceau. En Confidentiel, aucun tampon ne s’ajoute, parce qu’il
+s’écrirait sur le disque.

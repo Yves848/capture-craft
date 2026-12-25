@@ -1,4 +1,5 @@
-//! Écrire jusqu'au disque, et renommer malgré Windows — A-24.
+//! Écrire jusqu'au disque, et renommer malgré Windows — A-24. Commun à l'application et à
+//! `ccraft` : ce que l'une sait écrire sur un NAS, l'autre aussi (issue #81).
 //!
 //! Les pannes gardées ici :
 //!
@@ -68,7 +69,9 @@ pub fn renommer(de: &Path, vers: &Path) -> io::Result<()> {
     patienter(|| fs::rename(de, vers), tenu, &std::thread::sleep)
 }
 
-fn forcer(fichier: &File) -> io::Result<()> {
+/// Force jusqu'au disque ce qui vient d'être écrit dans `fichier`, autant que son volume le sait
+/// faire. À employer partout à la place de `File::sync_all`, qui prend ce refus pour un échec.
+pub fn forcer(fichier: &File) -> io::Result<()> {
     forcer_par(|| fichier.sync_all(), || simplement(fichier))
 }
 

@@ -31,7 +31,7 @@ use serde::Deserialize;
 use crate::configuration::Partage;
 use crate::langue::tr;
 
-pub use systeme::attendre_la_fin;
+pub use systeme::{application_a_relancer, attendre_la_fin, commande_de_relance};
 
 /// La release que lisent les installations : la dernière publiée du projet. L'API de GitLab
 /// répond sans jeton, le projet étant public (ADR 0015).

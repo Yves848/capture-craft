@@ -52,18 +52,43 @@ impl Atelier {
             )
         });
         if supprimer {
-            e.operations.remove(i);
+            // C'est le composant qui s'en va, d'où qu'il soit arrivé : retirer la seule
+            // retouche le ramènerait à son départ. La croix de la liste fait cela.
+            if o.active
+                && matches!(
+                    o.action,
+                    Action::Deplacer | Action::Libelle | Action::Aspect
+                )
+            {
+                let mut gomme = Operation::nouvelle(Action::Effacer, o.source);
+                // Le fond d'une apparence est la nouvelle couleur, pas ce qu'il y a dessous.
+                gomme.fond = o.fond.filter(|_| o.action != Action::Aspect);
+                *o = gomme
+            } else {
+                e.operations.remove(i);
+            }
+            // Une touche tenue s'arrête là.
             self.selection = None;
         } else if dupliquer {
             let mut copie = o.clone();
             copie.action = Action::Dupliquer;
-            deplacer(&mut copie, 12, 12, false);
+            self.poser_a_cote(&e, &mut copie);
             self.selection = Some(e.operations.len());
             e.operations.push(copie)
         } else if x != 0 || y != 0 {
             deplacer(o, x, y, taille)
         }
         self.modifier(e);
+    }
+    /// Pose une copie à la première place libre ; sans place, un peu décalée, et signalée.
+    pub(super) fn poser_a_cote(&self, e: &EtatPrive, copie: &mut Operation) {
+        match self.scene.place_libre(e, copie) {
+            Some(place) => {
+                copie.destination = place;
+                copie.superposer = false
+            }
+            None => deplacer(copie, 12, 12, false),
+        }
     }
     pub(super) fn dessiner(&mut self, ui: &mut egui::Ui, place: Vec2) {
         self.clavier(ui);
@@ -76,9 +101,13 @@ impl Atelier {
         if self.toile.tuiles.is_empty() {
             let image = match self.vue {
                 Vue::Observee | Vue::Nouvelle => scene.rendre(&EtatPrive::default(), true),
-                Vue::Proposee => scene.rendre(self.etat(), true),
+                Vue::Proposee => scene.apercu(self.etat()).map(|(image, fautives)| {
+                    self.fautives = fautives;
+                    image
+                }),
             };
             self.refus = image.as_ref().err().copied();
+            self.refus = self.refus.or(self.fautives.first().map(|f| f.1));
             let Ok(image) = image.or_else(|_| scene.rendre(&EtatPrive::default(), true)) else {
                 return;
             };
@@ -144,6 +173,9 @@ impl Atelier {
                         }
                     })
                     .map(|(i, _)| i);
+                if let Some(r) = self.repere {
+                    p.rect_stroke(vue(r), 2., Stroke::new(2., accent), StrokeKind::Outside);
+                }
                 for (i, c) in self.candidats.iter().enumerate() {
                     p.rect_stroke(
                         vue(c.zone),
@@ -166,7 +198,8 @@ impl Atelier {
                     .enumerate()
                     .filter(|(_, o)| o.active)
                 {
-                    if Some(i) == self.selection || Some(i) == survol {
+                    let fautive = self.fautives.iter().any(|f| f.0 == i);
+                    if fautive || Some(i) == self.selection || Some(i) == survol {
                         let a = vue(o.source);
                         let b = vue(o.destination);
                         if a != b {
@@ -176,7 +209,7 @@ impl Atelier {
                         p.rect_stroke(
                             b,
                             2.,
-                            Stroke::new(2., if self.refus.is_some() { ambre } else { accent }),
+                            Stroke::new(2., if fautive { ambre } else { accent }),
                             StrokeKind::Outside,
                         );
                         p.rect_filled(Rect::from_center_size(b.max, Vec2::splat(9.)), 1., accent);
@@ -186,8 +219,7 @@ impl Atelier {
                     if let Some(i) = survol {
                         self.selection = Some(i)
                     } else if let Some(i) = candidat {
-                        let c = &self.candidats[i];
-                        self.ajouter(c.zone, c.texte.clone())
+                        self.prendre(i)
                     } else {
                         self.selection = None
                     }
@@ -217,12 +249,7 @@ impl Atelier {
                         };
                         deplacer(o, d.x.round() as i64, d.y.round() as i64, taille);
                         let cible = vue(o.destination);
-                        let conflit = !self.scene.libre(o.destination)
-                            || self.etat().operations.iter().enumerate().any(|(j, a)| {
-                                j != i
-                                    && a.active
-                                    && illustration::touche(o.destination, a.destination)
-                            });
+                        let conflit = self.scene.gene(&e, i).is_some();
                         p.rect_filled(
                             cible,
                             3.,

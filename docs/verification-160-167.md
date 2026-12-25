@@ -1,6 +1,6 @@
 # Vérifier les issues 160 à 167
 
-La version d’essai vient de la révision `0ae3d6d`. Le [parcours guidé](../essai/A-ESSAYER.md)
+La version d’essai vient de la révision `0ae3d6d`. Le [parcours guidé](../essai/NOTES-PAR-VERSION.md)
 utilise uniquement les fichiers fictifs fournis. Le [choix du format et des emplacements](adr/0078-espaces-et-objets.md)
 explique ce qui suit le document et ce qui reste sur le poste.
 

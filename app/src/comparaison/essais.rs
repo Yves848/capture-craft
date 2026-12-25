@@ -1,7 +1,10 @@
 //! Chaque exécution explicitement conservée est un dossier immuable. On
 //! rouvrira les deux PNG et on vérifiera leur identité avant tout recalcul.
 use super::*;
-use crate::{disque, selection::DerniereZone};
+use crate::{
+    disque,
+    selection::{DerniereZone, Reprise},
+};
 use ccraft_coeur::comparaison::Reference;
 use std::fs;
 use std::path::PathBuf;
@@ -263,6 +266,7 @@ impl Comparaison {
             if ui
                 .add(
                     egui::TextEdit::singleline(&mut self.essais.nom)
+                        .id_salt("nom-de-l-essai")
                         .hint_text(t.nom_essai)
                         .char_limit(120)
                         .desired_width(165.),
@@ -361,14 +365,54 @@ impl Comparaison {
         }
     }
 
-    pub fn demande_de_prise(&mut self) -> Option<Option<DerniereZone>> {
+    pub fn demande_de_prise(&mut self) -> Option<Reprise> {
         std::mem::take(&mut self.essais.recapturer).then(|| {
-            self.sources[1]
-                .prise
-                .clone()
-                .or_else(|| self.sources[0].prise.clone())
+            let [avant, apres] = &self.sources;
+            Reprise {
+                zone: apres.prise.clone().or_else(|| avant.prise.clone()),
+                taille: Some([avant.image.largeur(), avant.image.hauteur()]),
+            }
         })
     }
+}
+
+/// Deux captures de bibliothèque dont le document retient quelque chose : une illustration jamais
+/// relue, et un masque pixelisé.
+#[cfg(test)]
+pub(crate) fn captures_a_retenir(racine: &Path) -> [PathBuf; 2] {
+    use ccraft_coeur::{Annotation, GenreMasque, Provenance, ZoneMasque};
+    let mut minute = 0;
+    [true, false].map(|illustree| {
+        minute += 1;
+        let entree = bibliotheque::Bibliotheque::a(racine.to_owned())
+            .ranger(
+                &ImageRvba::new(40, 30, [210; 40 * 30 * 4].to_vec()).unwrap(),
+                ccraft_coeur::Horodatage::new(2026, 11, 19, 14, minute, 0).unwrap(),
+                Provenance {
+                    date: "2026-11-19T14:02:00+01:00".into(),
+                    application: None,
+                    fenetre: None,
+                },
+                &crate::configuration::Tampon::AUCUN,
+            )
+            .unwrap();
+        let mut d = Document::lire(&fs::read_to_string(&entree.document).unwrap()).unwrap();
+        if illustree {
+            d.illustration = Some(Default::default());
+        } else {
+            d.annotations.push(Annotation::Masque {
+                zone: ZoneMasque::Rectangle(RectPx {
+                    x: 2,
+                    y: 2,
+                    largeur: 12,
+                    hauteur: 12,
+                }),
+                motif: GenreMasque::Pixelisation { grain: 6 },
+            });
+        }
+        fs::write(&entree.document, d.ecrire()).unwrap();
+        entree.visible
+    })
 }
 
 #[cfg(test)]
@@ -402,6 +446,22 @@ mod tests {
             &c.sources[1].image,
             &c.regles,
         ));
+    }
+
+    /// Une seule région se dit au singulier, dans les deux langues.
+    #[test]
+    fn une_seule_region_se_dit_au_singulier() {
+        use crate::langue::Langue;
+        for (langue, une, deux) in [
+            (Langue::Francais, "1 région ", "2 régions "),
+            (Langue::Anglais, "1 region ", "2 regions "),
+        ] {
+            let bilan = langue.textes().comparaison.bilan;
+            for (n, attendu) in [(1, une), (2, deux)] {
+                let texte = bilan(n, 1, 2, 50.);
+                assert!(texte.starts_with(attendu), "{texte}");
+            }
+        }
     }
 
     #[test]

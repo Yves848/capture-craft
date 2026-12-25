@@ -1,5 +1,9 @@
 use super::*;
 use crate::{LigneLue, decouper};
+mod bandes;
+mod carte;
+mod coupures;
+mod raccords;
 fn extrait(x: u32, y: u32, w: u32, h: u32, fixes: bool) -> ImageRvba {
     let mut pixels = vec![];
     let n = u32::from(fixes);

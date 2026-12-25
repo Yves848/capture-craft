@@ -23,14 +23,17 @@ pub enum Ephemere {
     Selection,
     /// Le menu d'une vignette ou d'une épingle, sous Linux (ADR 0057).
     Menu,
+    /// Les commandes flottantes d'une épingle de l'atelier.
+    Palette,
 }
 
 impl Ephemere {
-    const TOUTES: [Ephemere; 4] = [
+    const TOUTES: [Ephemere; 5] = [
         Ephemere::Vignette,
         Ephemere::Epingle,
         Ephemere::Selection,
         Ephemere::Menu,
+        Ephemere::Palette,
     ];
 
     /// Le début de son titre, et des identifiants de son menu.
@@ -40,6 +43,7 @@ impl Ephemere {
             Ephemere::Epingle => "capture-craft-epingle",
             Ephemere::Selection => "capture-craft-selection",
             Ephemere::Menu => "capture-craft-menu",
+            Ephemere::Palette => "capture-craft-palette",
         }
     }
 

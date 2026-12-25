@@ -102,7 +102,9 @@ fn reveiller(p: &Partage, titre: &str) {
 #[derive(Default)]
 struct Fil {
     pointeur: Option<wl_pointer::WlPointer>,
-    /// L'offre au-dessus de nos fenêtres, si elle porte des fichiers.
+    /// L'offre au-dessus de nos fenêtres, prise ou non. Le protocole la rend quand elle les
+    /// quitte : la rendre plus tôt annule le glisser entier sous Sway (wlroots), y compris celui
+    /// d'une vignette qui part vers une autre application en passant sur sa propre fenêtre.
     offre: Option<wl_data_offer::WlDataOffer>,
 }
 
@@ -281,7 +283,7 @@ impl Dispatch<wl_data_device::WlDataDevice, ()> for Fil {
                     .filter(|titre| verrou(partage()).fenetres.contains_key(titre));
                 let Some(titre) = titre else {
                     offre.accept(serial, None);
-                    offre.destroy();
+                    fil.offre = Some(offre);
                     return;
                 };
                 offre.accept(serial, Some(FICHIERS.into()));
@@ -312,8 +314,11 @@ impl Dispatch<wl_data_device::WlDataDevice, ()> for Fil {
             }
             wl_data_device::Event::Drop => {
                 let titre = verrou(partage()).arrivee.survolee.take();
-                if let (Some(offre), Some(titre)) = (fil.offre.take(), titre) {
-                    recevoir(connexion, offre, titre);
+                match (fil.offre.take(), titre) {
+                    (Some(offre), Some(titre)) => recevoir(connexion, offre, titre),
+                    // Lâché là où rien ne le prend.
+                    (Some(offre), None) => offre.destroy(),
+                    (None, _) => {}
                 }
             }
             // Le presse-papiers passe par `wlr-data-control` : celui-ci ne nous sert pas.

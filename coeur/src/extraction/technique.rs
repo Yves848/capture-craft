@@ -65,16 +65,49 @@ static HORLOGE: LazyLock<Regex> = LazyLock::new(|| {
     )
     .unwrap()
 });
+const GRAVES: &str = "WARN(?:ING)?|ERR(?:OR)?|FATAL|CRIT(?:ICAL)?|SEVERE";
+/// Un niveau seul : ni « Logger.error( », ni « /api/error », ni « error.log ».
+/// Monolog écrit « production.ERROR: », en capitales.
 static NIVEAU: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(?:TRACE|DEBUG|INFO|WARN(?:ING)?|ERR(?:OR)?|FATAL|CRITICAL|SEVERE)\b")
-        .unwrap()
+    let niveaux = format!("TRACE|DEBUG|INFO|{GRAVES}");
+    Regex::new(&format!(
+        r"(?:^|[^\w./\\])((?i:{niveaux}))(?:$|[^\w./\\(])|\.({niveaux}):"
+    ))
+    .unwrap()
 });
+static GRAVE: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!("^(?i:{GRAVES})$")).unwrap());
+/// Ce mot est-il un niveau d'erreur ou d'avertissement ?
+pub(crate) fn grave(mot: &str) -> bool {
+    GRAVE.is_match(mot)
+}
+/// Ce qui précède un niveau en tête de ligne : rien, un cadre entre crochets
+/// ou le service que nomme Docker Compose, ou bien la clé qui le porte.
+static TETE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"(?i)^\W*(?:\[[^\]]*\]\W*|[\w.-]+\s*\|\W*)*$|\b(?:level|lvl|severity|niveau)["']?\s*[:=]\s*["']?$"#,
+    )
+    .unwrap()
+});
+/// Les lignes d'une trace, qui citent des classes et des fichiers.
+static SUITE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)^\W*(?:at|caused by|suppressed|file|traceback|raise|throw|from)\b"#).unwrap()
+});
+/// Sans heure, un niveau n'ouvre un événement qu'en tête de ligne, ou en
+/// capitales parmi les premiers mots. Ailleurs, c'est un mot du message.
+fn ouvre(avant: &str, niveau: &str) -> bool {
+    TETE.is_match(avant)
+        || niveau.chars().all(char::is_uppercase)
+            && avant.split_whitespace().count() <= 3
+            && !SUITE.is_match(avant)
+}
 static LIEN: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         r#"(?i)\b(?:correlation|trace|request|span|corr)[-_]?id["']?\s*[:=]\s*["']?([\w.-]+)"#,
     )
     .unwrap()
 });
+/// Un chemin s'ouvre au début d'un mot : « et/ou », « km/h » et une date n'en
+/// portent pas. Relatif, il se reconnaît à l'extension de son fichier.
 static VALEURS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         r#"(?ix)
@@ -83,12 +116,32 @@ static VALEURS: LazyLock<Regex> = LazyLock::new(|| {
     |(?P<IP>\b(?:\d{1,3}\.){3}\d{1,3}\b|(?:[a-f0-9]{0,4}:){2,7}[a-f0-9]{0,4})
     |(?P<HEX>\#(?:[a-f0-9]{8}|[a-f0-9]{6}|[a-f0-9]{4}|[a-f0-9]{3})\b)
     |(?P<Ticket>(?-i:\b[A-Z][A-Z0-9_]{1,15}-\d+\b)|\#\d+\b)
-    |(?P<Path>(?:[a-z]:[\\/]|\\\\|(?:~|\.{1,2})?/)[^\s<>"']+)
+    |(?:^|[\s(\[\{"'`=:,;|>])(?P<Path>
+        (?:[a-z]:[\\/]|\\\\|(?:~|\.{1,2})?/)[^\s<>"'/][^\s<>"']*
+        |[\w.-]+(?:[\\/][\w.-]+)*[\\/][\w-]+(?:\.[\w-]+)*\.[a-z][a-z0-9]*(?::\d+)*)
     |(?P<Email>[\w.+-]+@[\w.-]+\.[a-z]{2,})
 "#,
     )
     .unwrap()
 });
+
+/// Ce qui annonce une couleur juste avant elle, en CSS ou en toutes lettres.
+static COULEUR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"(?i)(?:colou?r|couleur|background|\bfond|fill|stroke|border|shadow)[\w-]*\s*(?:["'(]*|[:=][^\#;]*)$"#,
+    )
+    .unwrap()
+});
+/// « #303 » est un ticket, « #333 » un gris : sans une lettre de a à f, seul
+/// un motif répété ou une propriété de couleur désigne une couleur.
+fn couleur(v: &str, avant: &str) -> bool {
+    let c = v.trim_start_matches('#').as_bytes();
+    c.iter().any(|b| !b.is_ascii_digit())
+        || c.iter().all(|b| *b == c[0])
+        || c.len() == 6 && (c[..2] == c[2..4] && c[2..4] == c[4..])
+        || c.len() == 6 && c.chunks(2).all(|p| p[0] == p[1])
+        || COULEUR.is_match(avant)
+}
 
 impl Page {
     pub fn lignes(&self, code: bool) -> Grille {
@@ -141,7 +194,24 @@ impl Page {
             let s = joindre(r);
             let zone = cadre(r);
             let heure = HORLOGE.find(&s).map_or("", |m| m.as_str());
-            let niveau = NIVEAU.find(&s).map_or("", |m| m.as_str());
+            let mut niveaux = NIVEAU
+                .captures_iter(&s)
+                .filter_map(|c| c.get(1).or(c.get(2)))
+                .peekable();
+            let premier = niveaux.peek().copied().filter(|_| !heure.is_empty());
+            let mut niveau = niveaux
+                .find(|m| ouvre(&s[..m.start()], m.as_str()))
+                .or(premier)
+                .map_or("", |m| m.as_str());
+            // Node écrit « Error: … » sous l'erreur du journal qu'il détaille.
+            if heure.is_empty()
+                && s.starts_with("Error:")
+                && let Some(p) = g.lignes.last()
+                && !p[0].valeur.is_empty()
+                && grave(&p[1].valeur)
+            {
+                niveau = "";
+            }
             let lien = LIEN
                 .captures(&s)
                 .map(|c| c[1].to_owned())
@@ -168,26 +238,47 @@ impl Page {
     }
     pub fn donnees(&self) -> Grille {
         let mut g = Grille::avec(&["Type", "Value"]);
-        for m in self.mots.iter().flatten() {
-            for c in VALEURS.captures_iter(&m.texte) {
-                let Some(nom) = VALEURS
-                    .capture_names()
-                    .flatten()
-                    .find(|k| c.name(k).is_some())
-                else {
-                    continue;
-                };
-                let v = c[0].trim_end_matches([',', ';', ')', ']', '.']);
-                if nom == "IP" && v.parse::<std::net::IpAddr>().is_err() {
-                    continue;
-                }
-                g.lignes.push(
-                    [nom, v]
-                        .map(|s| Cellule::nouvelle(s.into(), Some(m.zone)))
-                        .to_vec(),
-                );
+        let espace = self.espace();
+        for r in &self.mots {
+            let mut avant = String::new();
+            for m in r {
+                self.valeurs(m, &avant, espace, &mut g);
+                avant.push_str(&m.texte);
+                avant.push(' ');
             }
         }
         g
+    }
+    fn valeurs(&self, m: &Mot, avant: &str, espace: f32, g: &mut Grille) {
+        let [gauche, droit] = self.masques_proches(m.zone, portee(m.zone, espace));
+        for c in VALEURS.captures_iter(&m.texte) {
+            let Some((nom, v)) = VALEURS
+                .capture_names()
+                .flatten()
+                .find_map(|k| Some((k, c.name(k)?)))
+            else {
+                continue;
+            };
+            let coupee =
+                gauche.is_some() && v.start() == 0 || droit.is_some() && v.end() == m.texte.len();
+            let (devant, suite) = (&m.texte[..v.start()], &m.texte[v.end()..]);
+            let v = v.as_str().trim_end_matches([',', ';', ')', ']', '.']);
+            // « std::fs » contient « d::f », qui se lit comme une adresse.
+            let colle =
+                devant.ends_with(char::is_alphanumeric) || suite.starts_with(char::is_alphanumeric);
+            if nom == "IP" && (colle || v.parse::<std::net::IpAddr>().is_err()) {
+                continue;
+            }
+            let nom = if nom == "HEX" && !couleur(v, &format!("{avant}{devant}")) {
+                "Ticket"
+            } else {
+                nom
+            };
+            let mut r = [nom, v].map(|s| Cellule::nouvelle(s.into(), Some(m.zone)));
+            if coupee {
+                r[1].signaler(Alerte::Masque)
+            }
+            g.lignes.push(r.to_vec());
+        }
     }
 }

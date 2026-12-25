@@ -134,7 +134,8 @@ impl Inspecteur {
                 ui.add(
                     egui::DragValue::new(&mut g.angle)
                         .range(0.0..=360.0)
-                        .suffix("°"),
+                        .suffix("°")
+                        .decimales(),
                 );
                 choisir(ui, &mut g.a);
             });
@@ -180,7 +181,11 @@ impl Inspecteur {
             ui.push_id(i, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     choisir(ui, &mut nuance.couleur);
-                    ui.add(egui::TextEdit::singleline(&mut nuance.nom).desired_width(96.));
+                    ui.add(
+                        egui::TextEdit::singleline(&mut nuance.nom)
+                            .id_salt("nom-de-la-nuance")
+                            .desired_width(96.),
+                    );
                     for (id, nom, ok) in [
                         (0, "↑", i > 0),
                         (1, "↓", i + 1 < n),
@@ -261,7 +266,7 @@ impl Inspecteur {
         };
         exemple(ui, a, b);
         if let Some(ratio) = contraste(a, b) {
-            ui.heading(format!("{ratio:.3} ∶ 1"));
+            ui.heading(a_la_virgule(format_args!("{ratio:.3} ∶ 1")));
             let points = self.points_fond();
             let rapports: Vec<_> = points
                 .iter()
@@ -270,7 +275,11 @@ impl Inspecteur {
             let min = rapports.iter().copied().fold(ratio, f64::min);
             let max = rapports.iter().copied().fold(ratio, f64::max);
             if max - min > 0.001 {
-                ui.label(format!("{} · {min:.3} – {max:.3}", t.varie));
+                ui.label(format!(
+                    "{} · {}",
+                    t.varie,
+                    a_la_virgule(format_args!("{min:.3} – {max:.3}"))
+                ));
             }
             if let Some(usage) = self.usage {
                 for aaa in [false, true] {
@@ -283,7 +292,7 @@ impl Inspecteur {
                     };
                     let seuil = usage
                         .seuil(aaa)
-                        .map_or_else(String::new, |s| format!(" ≥ {s}"));
+                        .map_or_else(String::new, |s| a_la_virgule(format_args!(" ≥ {s}")));
                     ui.strong(format!("{niveau}{seuil}  ·  {etat}"));
                 }
                 ui.checkbox(&mut self.fond, t.fond);
@@ -294,7 +303,11 @@ impl Inspecteur {
                     usage.seuil(false).unwrap(),
                 ) && x != self.couleurs[i]
                 {
-                    ui.strong(format!("{} · {r:.3} ∶ 1", t.correction));
+                    ui.strong(format!(
+                        "{} · {}",
+                        t.correction,
+                        a_la_virgule(format_args!("{r:.3} ∶ 1"))
+                    ));
                     let mut e = self.couleurs;
                     e[i] = x;
                     exemple(ui, e[0], e[1]);

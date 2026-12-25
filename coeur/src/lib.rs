@@ -45,6 +45,7 @@ mod detachement;
 mod detourage;
 pub mod diffusion;
 mod document;
+pub mod echelle;
 mod erreur;
 mod etape;
 pub mod extraction;

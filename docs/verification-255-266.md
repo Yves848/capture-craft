@@ -3,7 +3,7 @@
 Le lot privé `27903f6` contient **Faire relire**. Pour l’essayer, ouvre le
 menu **•••** de la bibliothèque sans sélectionner de capture. L’exemple
 utilise une réservation fictive. Voir le [manuel](relecture.md) et le
-[parcours d’essai](../essai/A-ESSAYER.md).
+[parcours d’essai](../essai/NOTES-PAR-VERSION.md).
 
 ## Parcours à essayer
 

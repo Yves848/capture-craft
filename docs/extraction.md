@@ -33,11 +33,14 @@ pendant la session. Retester un modèle modifié recalcule ses résultats.
 - **Code** estime le retrait à partir des positions des caractères. Vérifie
   les symboles et l’espacement. Le langage proposé reste modifiable et
   accompagne la copie Markdown. Capture-Craft n’exécute aucun extrait.
-- **Journaux** relève horodatage, niveau, corrélation et message. Les lignes
-  sans heure ni niveau prolongent le message précédent.
+- **Journaux** relève horodatage, niveau, corrélation et message. Une ligne
+  sans heure ni niveau en tête prolonge le message précédent, même si elle
+  cite un niveau plus loin, comme `logger.error(…)` dans une trace.
 - **Données** repère liens HTTP et HTTPS, IP, chemins, UUID, références de
-  tickets, courriels et couleurs hexadécimales. Choisis la valeur puis
-  **Copier** pour la récupérer seule. Aucun lien ne s’ouvre.
+  tickets, courriels et couleurs hexadécimales. `#1234` se lit comme un ticket,
+  `#333` comme une couleur. Un chemin relatif demande une extension, comme
+  `src/main.rs`. Choisis la valeur puis **Copier** pour la récupérer seule.
+  Aucun lien ne s’ouvre.
 - **Modèle** aligne des champs nommés sur plusieurs captures.
 
 Les moteurs locaux de l’éditeur sont Vision sur Mac, Windows.Media.Ocr sous
@@ -135,7 +138,8 @@ ou remplace le mode par `--modele FICHIER`. Les formats sont `txt`, `tsv`,
 chaînes, l’ordre des colonnes et leurs types. Les colonnes de dates et montants
 du modèle deviennent des cellules typées dans le classeur. Les nombres de plus
 de 15 chiffres restent du texte dans Excel. CSV et TSV neutralisent les débuts
-de formules. Pour un tableur, utilise ces formats ou XLSX.
+de formules par une apostrophe. Un nombre négatif simple, comme `-1210.50`,
+reste un nombre. Pour un tableur, utilise ces formats ou XLSX.
 
 `verifier` n’écrit rien. `exporter` exige une nouvelle destination et refuse
 un lot incomplet. Le bilan JSON sur la sortie standard donne un numéro par
@@ -148,6 +152,10 @@ La commande ne lit pas les décisions en mémoire de l’éditeur.
 
 L’atelier lit le rendu recadré et protégé, sans cadre décoratif. Il écarte
 les mots touchant les masques et ignore le texte de recherche de la bibliothèque.
+Si un masque coupe une valeur, une cellule ou une donnée, ce qui en reste
+porte une alerte et bloque la sortie jusqu’à ta décision.
+Dans Données, un masque collé contre une valeur entière lève la même alerte.
+Laisse voir l’espace entre les deux pour l’éviter.
 Ne fournis jamais un original séparé de son document comme PNG autonome.
 Un PNG autonome ne porte aucune information sur les masques d’un autre fichier.
 Les données visibles peuvent rester sensibles. L’atelier est désactivé pour

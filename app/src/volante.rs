@@ -13,10 +13,10 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use ccraft_coeur::{Cadre, Document, Horodatage, ImageRvba, Provenance};
+use ccraft_coeur::{Cadre, Document, Horodatage, ImageRvba, Provenance, SortieDeLImage};
 
 use crate::bibliotheque::{self, Bibliotheque, Entree, Sortie};
-use crate::configuration::Tampon;
+use crate::configuration::{Partage, Tampon};
 
 /// Une capture que rien n'a écrite.
 #[derive(Debug, PartialEq)]
@@ -63,6 +63,18 @@ impl Volante {
     pub fn ranger(&self, bibliotheque: &Bibliotheque, tampon: &Tampon) -> Result<Entree, String> {
         bibliotheque.ranger_le_document(&self.png, self.document.clone(), self.quand, tampon)
     }
+
+    /// La range depuis sa carte, où aucun aperçu ne l'a montrée : le profil contrôle d'abord
+    /// l'image qui s'écrirait à la vue (ADR 0069). Rend aussi le filigrane qu'elle porte.
+    pub fn ranger_controlee(
+        &self,
+        bibliotheque: &Bibliotheque,
+        configuration: &Partage,
+    ) -> Result<(Entree, Tampon), String> {
+        let tampon = configuration.tampon(SortieDeLImage::Enregistrement);
+        self.sortie(&tampon)?.verifier(configuration)?;
+        Ok((self.ranger(bibliotheque, &tampon)?, tampon))
+    }
 }
 
 #[cfg(test)]
@@ -74,7 +86,7 @@ mod tests {
 
     use super::Volante;
     use crate::bibliotheque::Bibliotheque;
-    use crate::configuration::Tampon;
+    use crate::configuration::{Partage, Tampon};
 
     fn dossier(nom: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!(
@@ -145,6 +157,29 @@ mod tests {
         assert!(autre.visible.is_file() && entree.visible.is_file());
         let autre_document = Document::lire(&fs::read_to_string(&autre.document).unwrap()).unwrap();
         assert_ne!(autre_document.origine.fichier, document.origine.fichier);
+        let _ = fs::remove_dir_all(&racine);
+    }
+
+    /// Depuis sa carte, elle ne se range pas à l'insu du profil : bloquée, ou confidentielle,
+    /// pas un fichier ni un dossier ne paraît (ADR 0069).
+    #[test]
+    fn la_ranger_depuis_sa_carte_attend_le_controle_du_profil() {
+        let racine = dossier("controlee");
+        let ordinaire = ccraft_coeur::Configuration::default();
+        let mut bloquant = ordinaire.clone();
+        bloquant.profils.liste[bloquant.profils.actif]
+            .partage
+            .lecture = true;
+        let mut confidentiel = ordinaire.clone();
+        confidentiel.profils.actif = ccraft_coeur::CONFIDENTIEL;
+        for (reglages, permis) in [(bloquant, false), (confidentiel, false), (ordinaire, true)] {
+            let configuration = Partage::depuis(Err("pas de fichier".into()));
+            configuration.appliquer(reglages).unwrap();
+            let rangee =
+                volante().ranger_controlee(&Bibliotheque::a(racine.clone()), &configuration);
+            assert_eq!(rangee.is_ok(), permis);
+            assert_eq!(racine.exists(), permis);
+        }
         let _ = fs::remove_dir_all(&racine);
     }
 }

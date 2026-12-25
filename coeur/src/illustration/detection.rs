@@ -2,10 +2,16 @@
 //! Aucune chaîne reconnue n'est enregistrée, même pour les objets retenus.
 use super::*;
 use crate::{GenreMasque, ImageRvba, LigneLue, OrigineChargee};
-use std::collections::{BTreeMap, VecDeque};
+use std::{borrow::Cow, collections::BTreeMap};
 
 pub fn analyse(d: &Document, o: &OrigineChargee) -> Result<ImageRvba, crate::Erreur> {
     image_protegee(d, o, false)
+}
+
+/// L'image telle que l'étape la montre, moins les annotations : une flèche ou un cadre posés sur
+/// un mot empêchent de le lire, et le lecteur le voit quand même. Les masques y sont opaques.
+pub fn sans_annotations(d: &Document, o: &OrigineChargee) -> Result<ImageRvba, crate::Erreur> {
+    image_protegee(d, o, true)
 }
 
 pub(crate) fn image_protegee(
@@ -75,8 +81,16 @@ pub fn palette(d: &Document, image: &ImageRvba) -> [Couleur; 5] {
     };
     [papier, teinte(14), teinte(37), teinte(64), accent]
 }
-fn distance(a: Couleur, b: Couleur) -> u16 {
+pub(super) fn distance(a: Couleur, b: Couleur) -> u16 {
     u16::from(a.r.abs_diff(b.r)) + u16::from(a.v.abs_diff(b.v)) + u16::from(a.b.abs_diff(b.b))
+}
+/// La part de `a` que `b` recouvre.
+pub(super) fn part_commune(a: RectPx, b: RectPx) -> f32 {
+    let cote = |a: u32, la: u32, b: u32, lb: u32| {
+        (a.saturating_add(la).min(b.saturating_add(lb))).saturating_sub(a.max(b)) as f32
+    };
+    cote(a.x, a.largeur, b.x, b.largeur) * cote(a.y, a.hauteur, b.y, b.hauteur)
+        / (a.largeur as f32 * a.hauteur as f32).max(1.)
 }
 fn cadre([x, y, w, h]: [f32; 4], z: RectPx) -> Option<RectPx> {
     if ![x, y, w, h].iter().all(|v| v.is_finite()) || w <= 0. || h <= 0. {
@@ -97,92 +111,109 @@ fn cadre([x, y, w, h]: [f32; 4], z: RectPx) -> Option<RectPx> {
     })
 }
 
-/// Composantes connexes d'une grille d'encre. Sa définition est bornée
-/// indépendamment de la densité de la capture. Les grandes nappes unies
-/// sont des fonds et non des propositions de remplacement.
-fn composants(image: &ImageRvba, z: RectPx, style: &Style) -> Vec<(RectPx, Role)> {
-    let pas = (image.largeur().max(image.hauteur()) / 640).max(4);
-    let (nx, ny) = (image.largeur().div_ceil(pas), image.hauteur().div_ceil(pas));
-    let mut grille = vec![0u8; (nx * ny) as usize];
-    let fond = style.palette[0];
-    for y in 0..ny {
-        for x in 0..nx {
-            let mut n = 0;
-            for dy in [0, pas / 2, pas - 1] {
-                for dx in [0, pas / 2, pas - 1] {
-                    let [r, v, b, a] = image.pixel(
-                        (x * pas + dx).min(image.largeur() - 1),
-                        (y * pas + dy).min(image.hauteur() - 1),
-                    );
-                    if a != 0
-                        && distance(Couleur::opaque(r, v, b), fond)
-                            > u16::from(4 - style.detail) * 30
-                    {
-                        n += 1;
-                    }
-                }
-            }
-            if n >= (4 - style.detail) {
-                grille[(y * nx + x) as usize] = n;
-            }
-        }
-    }
-    let mut resultat = vec![];
-    for debut in 0..grille.len() {
-        if grille[debut] == 0 {
-            continue;
-        }
-        let mut file = VecDeque::from([debut as u32]);
-        let (mut x0, mut y0, mut x1, mut y1, mut n) = (nx, ny, 0, 0, 0);
-        while let Some(i) = file.pop_front() {
-            if std::mem::take(&mut grille[i as usize]) == 0 {
-                continue;
-            }
-            let (x, y) = (i % nx, i / nx);
-            x0 = x0.min(x);
-            y0 = y0.min(y);
-            x1 = x1.max(x + 1);
-            y1 = y1.max(y + 1);
-            n += 1;
-            if x > 0 {
-                file.push_back(i - 1)
-            }
-            if x + 1 < nx {
-                file.push_back(i + 1)
-            }
-            if y > 0 {
-                file.push_back(i - nx)
-            }
-            if y + 1 < ny {
-                file.push_back(i + nx)
-            }
-        }
-        let w = (x1 * pas).min(z.largeur) - x0 * pas;
-        let h = (y1 * pas).min(z.hauteur) - y0 * pas;
-        if n < 3 || w < 6 || h < 6 || (w > z.largeur * 3 / 4 && h > z.hauteur / 3) {
-            continue;
-        }
-        let role = if h <= pas * 11 && w > h * 2 {
-            Role::Bouton
-        } else if h <= pas * 10 && w <= pas * 10 {
-            Role::Icone
-        } else {
-            Role::Image
+/// La ligne lue sans ce qui n'y est pas du texte. Sur un bouton, un moteur prend parfois la
+/// plaque pour un mot, ou son bord pour une barre droite : un mot aussi haut que la plaque qui
+/// le porte n'en est pas un. `None` quand il ne reste rien.
+fn sans_les_plaques<'a>(ligne: &'a LigneLue, plaques: &[RectPx]) -> Option<Cow<'a, LigneLue>> {
+    let est_la_plaque = |c: [f32; 4]| {
+        let [x, y, l, h] = c.map(|v| v.max(0.));
+        let mot = RectPx {
+            x: x as u32,
+            y: y as u32,
+            largeur: l as u32,
+            hauteur: h as u32,
         };
-        resultat.push((
-            RectPx {
-                x: z.x + x0 * pas,
-                y: z.y + y0 * pas,
-                largeur: w,
-                hauteur: h,
-            },
-            role,
-        ));
-        if resultat.len() >= 2048 {
-            break;
+        plaques
+            .iter()
+            .any(|p| h >= p.hauteur as f32 * 0.9 && part_commune(mot, *p) >= 0.5)
+    };
+    if ligne.mots.is_empty() {
+        return (!est_la_plaque(ligne.cadre)).then_some(Cow::Borrowed(ligne));
+    }
+    if !ligne.mots.iter().any(|m| est_la_plaque(m.cadre)) {
+        return Some(Cow::Borrowed(ligne));
+    }
+    let mut reste = ligne.clone();
+    reste.mots.retain(|m| !est_la_plaque(m.cadre));
+    reste.cadre = reste.mots.first()?.cadre;
+    Some(Cow::Owned(reste))
+}
+
+/// Le moteur a-t-il lu un mot à cet endroit ? Un signe seul est le plus souvent une icône. Une
+/// silhouette peut n'être qu'un bout de mot : les centimes d'un montant.
+fn lu(z: RectPx, lignes: &[LigneLue]) -> bool {
+    let (cx, cy) = (
+        z.x as f32 + z.largeur as f32 / 2.,
+        z.y as f32 + z.hauteur as f32 / 2.,
+    );
+    let mot = |texte: &str, [x, y, l, h]: [f32; 4]| {
+        texte.chars().filter(|c| c.is_alphanumeric()).count() >= 2
+            && (dans(z, Point::new(x + l / 2., y + h / 2.))
+                || ((x..=x + l).contains(&cx) && (y..=y + h).contains(&cy)))
+    };
+    lignes.iter().any(|l| {
+        if l.mots.is_empty() {
+            mot(&l.texte, l.cadre)
+        } else {
+            l.mots.iter().any(|m| mot(&m.texte, m.cadre))
+        }
+    })
+}
+
+/// Les endroits de `image` qui ont la silhouette d'un bouton ou d'un texte, et où `lignes` n'a
+/// rien : un moteur de lecture passe souvent à côté du blanc sur une couleur. Les mots voisins
+/// d'une même ligne n'y font qu'un.
+pub fn non_lus(image: &ImageRvba, lignes: &[LigneLue]) -> Vec<RectPx> {
+    let mut zones = vec![];
+    let mut mots: Vec<RectPx> = vec![];
+    for e in elements::reperer(image, &[], &Style::default()) {
+        if lu(e.cadre, lignes) {
+            continue;
+        }
+        if e.plaque && e.role == Role::Bouton {
+            zones.push(e.cadre);
+        } else if !e.plaque && e.cadre.hauteur <= 24 * elements::pas(image) {
+            mots.push(e.cadre);
         }
     }
-    resultat
+    mots.retain(|m| !zones.iter().any(|z| touche(*z, *m)));
+    mots.sort_by_key(|m| (m.x, m.y));
+    let mut suites: Vec<RectPx> = vec![];
+    for m in mots {
+        let suite = suites.iter_mut().find(|s| {
+            let ecart = m.x.saturating_sub(s.x + s.largeur);
+            let commun = (s.y + s.hauteur)
+                .min(m.y + m.hauteur)
+                .saturating_sub(s.y.max(m.y));
+            ecart <= s.hauteur.max(m.hauteur) && commun * 2 >= s.hauteur.min(m.hauteur)
+        });
+        match suite {
+            Some(s) => {
+                let droite = (s.x + s.largeur).max(m.x + m.largeur);
+                let bas = (s.y + s.hauteur).max(m.y + m.hauteur);
+                s.y = s.y.min(m.y);
+                (s.largeur, s.hauteur) = (droite - s.x, bas - s.y);
+            }
+            None => suites.push(m),
+        }
+    }
+    // La silhouette suit les cases d'une grille : un accent ou un jambage peut en dépasser.
+    let marge = elements::pas(image);
+    zones.extend(
+        (suites.iter())
+            .filter(|s| s.largeur * 2 >= s.hauteur * 3)
+            .map(|s| {
+                let (x, y) = (s.x.saturating_sub(marge), s.y.saturating_sub(marge));
+                RectPx {
+                    x,
+                    y,
+                    largeur: (s.x + s.largeur + marge).min(image.largeur()) - x,
+                    hauteur: (s.y + s.hauteur + marge).min(image.hauteur()) - y,
+                }
+            }),
+    );
+    zones.truncate(256);
+    zones
 }
 
 pub fn propositions(
@@ -196,16 +227,48 @@ pub fn propositions(
         return vec![];
     }
     let masques: Vec<_> = masques(d).collect();
-    let points: Vec<_> = cibles(d).collect();
     let libre = |r| !masques.iter().any(|m| touche(r, *m));
+    let elements = if style.boutons || style.images {
+        let depuis_z: Vec<_> = masques
+            .iter()
+            .filter(|m| touche(**m, z))
+            .map(|m| RectPx {
+                x: m.x.saturating_sub(z.x),
+                y: m.y.saturating_sub(z.y),
+                largeur: m.x.saturating_add(m.largeur) - m.x.max(z.x),
+                hauteur: m.y.saturating_add(m.hauteur) - m.y.max(z.y),
+            })
+            .collect();
+        elements::reperer(image, &depuis_z, style)
+    } else {
+        vec![]
+    };
+    let plaques: Vec<_> = elements
+        .iter()
+        .filter(|e| style.boutons && e.plaque && e.role == Role::Bouton)
+        .map(|e| e.cadre)
+        .collect();
     let mut zones = vec![];
-    let mut colonnes = BTreeMap::<u32, usize>::new();
+    let mut aspects = vec![];
     for ligne in lignes.iter().take(4096) {
+        let Some(ligne) = sans_les_plaques(ligne, &plaques) else {
+            continue;
+        };
         let mut ajouter = |b| {
             if let Some(r) = cadre(b, z)
                 && libre(r)
             {
-                *colonnes.entry(r.x / 8).or_default() += 1;
+                let chiffres = ligne.mots.iter().any(|m| {
+                    let milieu = m.cadre[0] + m.cadre[2] / 2.;
+                    (b[0]..=b[0] + b[2]).contains(&milieu)
+                        && m.texte.chars().any(|c| c.is_ascii_digit())
+                });
+                let dans_l_image = RectPx {
+                    x: r.x - z.x,
+                    y: r.y - z.y,
+                    ..r
+                };
+                aspects.push(colonnes::Aspect::lire(image, dans_l_image, chiffres));
                 zones.push(r);
             }
         };
@@ -214,16 +277,20 @@ pub fn propositions(
                 ajouter(m.cadre);
             }
         } else {
-            ajouter(ligne.cadre);
+            colonnes::segments(&ligne)
+                .into_iter()
+                .for_each(&mut ajouter);
         }
         if zones.len() >= 4096 {
             break;
         }
     }
+    let titres = colonnes::titres(&zones, &aspects);
+    // Au détail le plus fin, chaque mot garde sa longueur.
+    let repetees = colonnes::ranger(&mut zones, z, &masques, style.detail < 3);
     let mut formes = vec![];
-    for r in zones {
-        let entete = r.y - z.y < z.hauteur / 9;
-        let tableau = colonnes[&(r.x / 8)] >= 3;
+    for ((r, tableau), titre) in zones.into_iter().zip(repetees).zip(titres) {
+        let entete = titre || r.y - z.y < z.hauteur / 9;
         let role = if entete {
             Role::Entete
         } else if tableau {
@@ -239,32 +306,44 @@ pub fn propositions(
         }
         formes.push((r, role));
     }
-    if style.boutons || style.images {
-        for (r, role) in composants(image, z, style) {
-            if !libre(r)
-                || (role == Role::Bouton && !style.boutons)
-                || (role != Role::Bouton && !style.images)
-            {
-                continue;
-            }
-            if formes.iter().any(|(t, _)| touche(*t, r)) {
-                if role != Role::Bouton
-                    || !formes
-                        .iter()
-                        .any(|(t, _)| contient(r, *t) && r.hauteur > t.hauteur + 4)
-                {
-                    continue;
-                }
-                formes.retain(|(t, _)| !contient(r, *t));
-            }
-            formes.push((r, role));
+    // Le cadre d'un élément tombe sur les cases : le mot seul y déborde déjà de sa ligne
+    // lue. Un bouton le dépasse plus que cela.
+    let marge = 2 * elements::pas(image) - 4;
+    for elements::Element { cadre: r, role, .. } in elements {
+        let r = RectPx {
+            x: z.x + r.x,
+            y: z.y + r.y,
+            ..r
+        };
+        if !libre(r)
+            || (role == Role::Bouton && !style.boutons)
+            || (role != Role::Bouton && !style.images)
+        {
+            continue;
         }
+        let (portes, voisins): (Vec<_>, Vec<_>) = formes
+            .iter()
+            .map(|(t, _)| *t)
+            .filter(|t| touche(*t, r))
+            .partition(|t| contient(r, *t));
+        if voisins
+            .iter()
+            .any(|t| part_commune(*t, r).max(part_commune(r, *t)) > 0.25)
+            || (role != Role::Bouton && !(portes.is_empty() && voisins.is_empty()))
+            || (!portes.is_empty() && portes.iter().all(|t| r.hauteur <= t.hauteur + marge))
+        {
+            continue;
+        }
+        formes.retain(|(t, _)| !contient(r, *t));
+        formes.push((r, role));
     }
     formes.sort_by_key(|(r, _)| (r.y, r.x));
+    let visees = viser(d, &formes.iter().map(|f| f.0).collect::<Vec<_>>()).formes;
     formes
         .into_iter()
+        .zip(visees)
         .enumerate()
-        .map(|(i, (cadre, role))| {
+        .map(|(i, ((cadre, role), visee))| {
             let (forme, couleur) = match role {
                 Role::Icone => (Forme::Disque, 2),
                 Role::Image => (style.forme_image, 1),
@@ -272,8 +351,8 @@ pub fn propositions(
                 Role::Entete => (style.forme_texte, 3),
                 _ => (style.forme_texte, 2),
             };
-            let conserve = (role == Role::Entete && style.garder_entetes)
-                || (style.garder_cibles && points.iter().any(|p| dans(cadre, *p)));
+            let conserve =
+                (role == Role::Entete && style.garder_entetes) || (style.garder_cibles && visee);
             Objet {
                 id: i as u64 + 1,
                 cadre,

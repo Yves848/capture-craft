@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
+use crate::dalles::Decoupee;
 use ccraft_coeur::{Document, Emprise, Erreur, OrigineChargee, RectPx};
 use eframe::egui;
 
@@ -17,12 +18,14 @@ struct Demande {
     document: Document,
     origine: Arc<OrigineChargee>,
     detachee: bool,
+    /// Le plus grand côté d'une texture sur l'écran qui montrera le rendu.
+    cote_max: usize,
 }
 
 impl Demande {
     /// L'image rendue, où s'y pose ce qu'on garde de l'origine, et si les annotations ont dû
     /// entrer dans ses pixels.
-    fn rendre(&self) -> Result<(egui::ColorImage, Emprise, bool), Erreur> {
+    fn rendre(&self) -> Result<(Decoupee, Emprise, bool), Erreur> {
         let (image, emprise, aplaties) = if self.detachee {
             let d = self.origine.detacher(&self.document)?;
             let image = d.origine.aplatir(&d.document)?;
@@ -31,18 +34,14 @@ impl Demande {
             let image = self.origine.aplatir(&self.document)?;
             (image, self.document.emprise(), false)
         };
-        let image = egui::ColorImage::from_rgba_unmultiplied(
-            [image.largeur() as usize, image.hauteur() as usize],
-            image.octets(),
-        );
-        Ok((image, emprise, aplaties))
+        Ok((Decoupee::de(&image, self.cote_max), emprise, aplaties))
     }
 }
 
-/// Une image rendue, prête pour une texture, et la demande à laquelle elle répond.
+/// Une image rendue, prête pour ses textures, et la demande à laquelle elle répond.
 pub struct Rendue {
     pub generation: u64,
-    pub image: Result<egui::ColorImage, String>,
+    pub image: Result<Decoupee, String>,
     /// Les annotations sont entrées dans les pixels : ce qu'on garde ne les rendra plus
     /// modifiables (ADR 0060).
     pub aplaties: bool,
@@ -62,6 +61,8 @@ pub struct Rendeur {
     demandes: Sender<Demande>,
     rendues: Receiver<Rendue>,
     generation: u64,
+    /// Voir [`Rendeur::pour`].
+    cote_max: usize,
 }
 
 impl Rendeur {
@@ -107,7 +108,15 @@ impl Rendeur {
             demandes,
             rendues,
             generation: 0,
+            cote_max: 2048,
         }
+    }
+
+    /// Le plus grand côté d'une texture, que seule la fenêtre ouverte connaît : au-delà,
+    /// l'image se découpe en dalles.
+    pub fn pour(&mut self, cote_max: usize) -> &mut Self {
+        self.cote_max = cote_max;
+        self
     }
 
     /// Demande le rendu de `document`. Rend le numéro de la demande.
@@ -129,6 +138,7 @@ impl Rendeur {
             document,
             origine,
             detachee,
+            cote_max: self.cote_max,
         });
         self.generation
     }
@@ -186,7 +196,7 @@ mod tests {
             panic!("le rendu n'est jamais arrivé");
         };
         let rendue = rendre(&document);
-        let image = rendue.image.unwrap();
+        let image = rendue.image.unwrap().entiere();
         assert_eq!(image.size, [80, 40]);
         assert!(image.pixels.iter().all(|p| *p == egui::Color32::WHITE));
         assert_eq!((rendue.gardee, rendue.origine), (zone, (l, h)));
@@ -199,7 +209,7 @@ mod tests {
             },
         });
         let rendue = rendre(&document);
-        assert_eq!(rendue.image.unwrap().size, [80, 40]);
+        assert_eq!(rendue.image.unwrap().entiere().size, [80, 40]);
         assert!(rendue.aplaties);
     }
 }

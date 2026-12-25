@@ -7,6 +7,9 @@ use super::*;
 use ccraft_coeur::{OrigineChargee, OuvertureApercu, ReglesPartage};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
+#[cfg(test)]
+mod garde;
+
 pub(super) const APERCU: &str = "apercu-partage";
 
 fn raccourci() -> KeyboardShortcut {
@@ -181,7 +184,7 @@ pub(crate) fn verifier_sortie(
     doc: Option<&Document>,
     image: &ImageRvba,
 ) -> Result<(), String> {
-    if doc.is_some_and(|d| d.illustration.as_ref().is_some_and(|i| !i.validee(d))) {
+    if doc.is_some_and(a_revoir) {
         return Err(tr().illustration.revoir.into());
     }
     let generation = configuration.generation();
@@ -213,6 +216,29 @@ pub(crate) fn verifier_sortie(
     } else {
         Ok(())
     }
+}
+
+/// Ce que ce document retient, et qu'une image neuve tirée de lui ne dirait plus : une
+/// illustration à revoir, sous tous les profils, et un masque pixelisé là où le profil l'arrête.
+pub(crate) fn verifier_une_reprise(configuration: &Partage, doc: &Document) -> Result<(), String> {
+    if a_revoir(doc) {
+        return Err(tr().illustration.revoir.into());
+    }
+    let profils = configuration.profils();
+    let mut alertes = Alertes::default();
+    reperes(doc, &mut alertes);
+    if alertes.pixelisation
+        && profils.controle_requis()
+        && alertes.montrer(profils.liste[profils.actif].partage)
+    {
+        return Err(tr().partage.verification_requise.into());
+    }
+    Ok(())
+}
+
+/// Une illustration que personne n'a relue peut encore montrer ce qu'elle devait remplacer.
+fn a_revoir(doc: &Document) -> bool {
+    doc.illustration.as_ref().is_some_and(|i| !i.validee(doc))
 }
 
 fn rect(zone: RectPx) -> Rect {
@@ -395,7 +421,6 @@ impl Verification {
                     .inner_margin(Margin::symmetric(16, 10)),
             )
             .show(ui, |ui| {
-                ui.visuals_mut().selection.stroke.color = j.texte;
                 ui.horizontal_wrapped(|ui| {
                     if composants::bouton_secondaire(ui, t.retour).clicked() {
                         action = Some(Action::Retour);
@@ -533,7 +558,7 @@ impl Verification {
                         .show(ui, |ui| {
                             let (espace, _) =
                                 ui.allocate_exact_size(place.max(taille), Sense::hover());
-                            let zone = Rect::from_center_size(espace.center(), taille);
+                            let zone = composants::au_milieu(espace, taille, densite);
                             let surface = Rect::from_min_size(Pos2::ZERO, dimensions);
                             let un = Rect::from_min_max(Pos2::ZERO, Pos2::new(1., 1.));
                             let peintre = ui.painter();
@@ -665,6 +690,43 @@ impl Appli {
         r
     }
 
+    /// Un tampon est un PNG du disque, qui survit à la capture dont il est tiré. Le profil
+    /// Confidentiel ne laisse écrire que le fichier choisi à l'export (ADR 0069) : le
+    /// détourage se refuse, et le dit. Une illustration à revoir ne sort sous aucun profil, et
+    /// le tampon n'en garderait rien.
+    pub(super) fn refuser_un_tampon(&mut self) -> bool {
+        let refus = if self.confidentielle() {
+            tr().partage.tampon_confidentiel
+        } else if self.illustration_a_revoir() {
+            tr().illustration.revoir
+        } else {
+            return false;
+        };
+        self.signaler(refus);
+        true
+    }
+
+    /// Le dialogue du détourage montre le tampon et attend un accord : il vaut aperçu. Il ne
+    /// lève pas pour autant ce que le profil bloque. Seul compte ce que `zone` contient.
+    pub(super) fn tampon_bloque(&self, morceau: &ImageRvba, zone: RectPx) -> bool {
+        let regles = self.regles_partage();
+        let Some(c) = &self.capture else {
+            return true;
+        };
+        let mut doc = c.edition.document().clone();
+        doc.rognage = Some(zone);
+        doc.cadre = None;
+        let mut alertes = Alertes::default();
+        reperes(&doc, &mut alertes);
+        // Découper une partie de l'image, c'est la couper : ce n'est pas une alerte ici.
+        alertes.coupure = false;
+        if regles.secret || regles.lecture {
+            let langue = self.configuration.langue_du_texte();
+            alertes.examiner(morceau, langue.as_deref(), Some(&doc));
+        }
+        alertes.bloque(regles)
+    }
+
     pub(super) fn apercu_au_clavier(&mut self, ctx: &egui::Context) -> bool {
         if ctx.input_mut(|i| i.consume_shortcut(&raccourci())) {
             self.ouvrir_apercu(But::Apercu);
@@ -674,10 +736,9 @@ impl Appli {
     }
 
     fn illustration_a_revoir(&self) -> bool {
-        self.capture.as_ref().is_some_and(|c| {
-            let d = c.edition.document();
-            d.illustration.as_ref().is_some_and(|i| !i.validee(d))
-        })
+        self.capture
+            .as_ref()
+            .is_some_and(|c| a_revoir(c.edition.document()))
     }
     pub(super) fn controler_la_sortie(&mut self, but: But) -> bool {
         if self.illustration_a_revoir() {
@@ -1103,5 +1164,106 @@ mod tests {
         assert!(!a.montrer(r));
         r.ouverture = OuvertureApercu::Toujours;
         assert!(a.montrer(r));
+    }
+
+    /// Une annotation que le bord de l'image coupe se signale, et bloque si le profil le dit.
+    /// Entière, ou tout entière hors du cadrage, elle ne coûte aucune alerte.
+    #[test]
+    fn une_annotation_coupee_par_le_cadrage_bloque_la_sortie() {
+        let (depart, origine) = document();
+        let config = Partage::depuis(Err("sans fichier".into()));
+        let mut c = Configuration::default();
+        c.profils.liste[c.profils.actif].partage.coupure = true;
+        config.appliquer(c).unwrap();
+        // La zone gardée va de 40 à 200 en largeur, de 20 à 120 en hauteur.
+        for (x, coupee) in [(60.0, false), (180.0, true), (20.0, true), (205.0, false)] {
+            let mut d = depart.clone();
+            d.annotations = vec![Annotation::Rectangle {
+                zone: ccraft_coeur::Rect {
+                    x,
+                    y: 40.0,
+                    largeur: 30.0,
+                    hauteur: 30.0,
+                },
+                trace: None,
+                fond: Some(ccraft_coeur::Couleur::opaque(0, 0, 0)),
+                rotation: 0.0,
+                ombre: false,
+            }];
+            let mut alertes = Alertes::default();
+            reperes(&d, &mut alertes);
+            assert_eq!(alertes.coupure, coupee, "x = {x}");
+            let image = origine.aplatir(&d).unwrap();
+            assert_eq!(
+                verifier_sortie(&config, Some(&d), &image).is_err(),
+                coupee,
+                "x = {x}"
+            );
+        }
+    }
+
+    /// Un filigrane sur une seule des deux destinations se signale, dans un sens comme dans
+    /// l'autre ; sur les deux ou sur aucune, il n'y a rien à dire.
+    #[test]
+    fn un_filigrane_sur_une_seule_destination_bloque_la_sortie() {
+        let (d, origine) = document();
+        let image = origine.aplatir(&d).unwrap();
+        let config = Partage::depuis(Err("sans fichier".into()));
+        for copie in [false, true] {
+            for enregistrement in [false, true] {
+                let mut c = Configuration::default();
+                c.profils.liste[c.profils.actif].partage.filigrane = true;
+                c.filigrane.dessin.texte = "Essai".into();
+                c.filigrane.a_la_copie = copie;
+                c.filigrane.a_l_enregistrement = enregistrement;
+                config.appliquer(c).unwrap();
+                assert_eq!(
+                    verifier_sortie(&config, Some(&d), &image).is_err(),
+                    copie != enregistrement,
+                    "copie : {copie}, enregistrement : {enregistrement}"
+                );
+            }
+        }
+    }
+
+    /// 96.5 : à 100 %, une image de dimensions impaires se posait sur un demi-pixel, et son texte
+    /// était flou dans l'aperçu qui sert à en juger.
+    #[test]
+    fn a_100_pour_cent_l_apercu_est_net_quelle_que_soit_la_taille() {
+        let (doc, origine) = document();
+        let image = ImageRvba::new(661, 281, vec![90; 661 * 281 * 4]).unwrap();
+        let (vie, tampon) = (Arc::new(()), Partage::depuis(Err(String::new())));
+        let mut v = Verification {
+            _vie: vie,
+            demande: Demande {
+                origine: Arc::new(origine),
+                doc,
+                generation: 0,
+                sortie: SortieDeLImage::Copie,
+                tampon: tampon.tampon(SortieDeLImage::Copie),
+                regles: Default::default(),
+            },
+            etat: Etat::Pret(Rendu {
+                image,
+                poids: 0,
+                masques: vec![],
+                alertes: Alertes::default(),
+            }),
+            affichage: Affichage {
+                vue: Vue::Pixels,
+                largeur: 640,
+                contours: false,
+            },
+            tuiles: vec![],
+            but: But::Apercu,
+            explicite: true,
+            rafraichi: false,
+        };
+        let mut f = crate::composants::banc::Fenetre::nouvelle();
+        for plus in [0., 1.] {
+            f.taille = Vec2::new(1280. + plus, 900. + plus);
+            f.reposer(|ui| v.presenter(ui, false, None));
+            assert!(f.montre_nette(Vec2::new(661., 281.)), "fenêtre + {plus}");
+        }
     }
 }

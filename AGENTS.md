@@ -30,12 +30,14 @@ demande de fusion livre donc une **version testable** :
 - le job `version-testable` du pipeline la construit à chaque poussée sur une demande de
   fusion, et sur `main` : l'éditeur pour Windows et Linux, la ligne de commande pour les
   trois systèmes, l'essai, et l'empreinte de l'image qu'il doit donner. Ses artefacts ne
-  s'ouvrent qu'aux membres du projet ; ne pas les rendre publics (ADR 0007) ;
+  s'ouvrent qu'aux membres du projet ; ne pas les rendre publics (ADR 0007). La règle vise
+  ces versions d'essai : les archives d'une version publiée, elles, sont publiques ;
 - l'éditeur pour macOS ne se construit que sur un Mac : quand une demande de fusion touche
   l'éditeur, `scripts/construire-sur-mac.sh` le dépose sur le Mac d'Yves, et la description
   de la demande le dit ;
 - `essai/` suit le travail : `essai/capture.json` emploie ce qui vient d'être ajouté, et
-  `essai/A-ESSAYER.md` dit ce qui est nouveau et quoi regarder ;
+  `essai/A-ESSAYER.md` dit ce qui est nouveau et quoi regarder. Il reste court : dix gestes, puis
+  la nouveauté du moment. Le détail d'une version passée va dans `essai/NOTES-PAR-VERSION.md` ;
 - une demande de fusion n'est prête qu'une fois ce job réussi, et sa description donne le
   lien du job et ce qu'il faut essayer.
 

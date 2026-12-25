@@ -32,6 +32,7 @@ la déplacer. La commande de déverrouillage de l’accueil reste accessible.
 
 **Actualiser les fenêtres** propose les cibles disponibles sur macOS,
 Windows et Hyprland. Choisis-en une, puis ajuste la position de l’épingle.
+L’ajustement reste quand la fenêtre se déplace ensuite.
 Le suivi consulte la liste des fenêtres. Il suspend l’épingle si la cible
 disparaît, change de taille, de titre ou de densité. Sélectionne à nouveau
 la fenêtre après avoir vérifié son identité. Si le bureau ne permet pas
@@ -51,9 +52,12 @@ la preuve restent figées pendant que tu travailles dans l’autre application.
    ±48 px par axe. Le mode **Manuel** accepte une translation connue.
 2. Corrige au besoin le nombre de pixels par unité logique de chaque image.
    Le zoom de la toile et la taille de l’épingle ne changent aucune mesure.
-   Une comparaison stricte nécessite des densités identiques.
+   Les règles Stricte et Mobile nécessitent des densités identiques. Sinon,
+   le résultat est **Non vérifié**. En Chromatique, un écart entre deux
+   densités ne compte que sur un aplat : les bords changent avec l’échelle.
 3. Dans **Zones**, encadre chaque composant et ajoute sa règle. Deux zones
-   ne peuvent pas se chevaucher. Sans règle de composant, l’atelier cherche
+   ne peuvent pas se chevaucher. Pour ajuster une règle, clique dessus, change
+   ses valeurs ou retrace-la, puis **Mettre à jour la règle**. Sans règle de composant, l’atelier cherche
    les régions différentes dans la surface commune hors exclusions.
 4. Clique sur **Vérifier**. Les flèches parcourent les mesures. Le déplacement
    brut inclut le mouvement global. L’écart local est mesuré après recalage,
@@ -80,8 +84,9 @@ chaque source avant d’ouvrir l’atelier.
 
 **Exporter les preuves…** crée un nouveau dossier avec `reference.png`,
 `observation.png` recalée, `ecarts.png`, `controle.json` et `ticket.md`.
-**Copier le ticket** prépare le texte à relire dans GitLab, GitHub ou Jira.
-Aucun envoi automatique n’a lieu.
+**Destination** choisit la notation du texte. Pour Jira, le fichier s’appelle
+`ticket.txt`. **Copier le ticket** prépare le même texte à relire dans GitLab,
+GitHub ou Jira. Aucun envoi automatique n’a lieu.
 
 **Conserver ce contrôle** archive les mêmes fichiers localement. Rouvre la
 même référence et choisis **Reprendre ces règles** dans **Résultats**.
@@ -96,4 +101,4 @@ dossiers examinés par référence et écarte les images dont l’empreinte a ch
 Le profil Confidentiel interdit l’atelier. Il ne supprime pas les archives déjà
 enregistrées sous un autre profil.
 
-Retrouve l’[essai de réservation](../essai/A-ESSAYER.md) et ses trois images.
+Retrouve l’[essai de réservation](../essai/NOTES-PAR-VERSION.md) et ses trois images.

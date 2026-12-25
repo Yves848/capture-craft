@@ -84,7 +84,8 @@ fn les_png_sont_aplatis_numerotes_et_le_dossier_est_exclusif() {
     assert!(s.fichier(&c, g, Action::Png, &d.0).is_err());
     relire(&mut s);
     s.fichier(&c, g, Action::Png, &d.0).unwrap();
-    assert!(s.fichier(&c, g, Action::Png, &d.0).is_err());
+    let refus = s.fichier(&c, g, Action::Png, &d.0).unwrap_err();
+    assert_eq!(refus, tr().instant.destination);
     assert_eq!(fs::read_dir(d.0.join("exemples")).unwrap().count(), 3);
     let p = d.0.join("exemples/exemple-001.png");
     let o = crate::fichiers::ouvrir(&p).unwrap();
@@ -227,5 +228,29 @@ fn une_majuscule_en_debut_de_phrase_ne_decale_pas_le_nom() {
             .legende
             .protege(&s.politique)
             .ends_with(&s.politique.dico.exemple(1, Nature::Nom, 0))
+    );
+}
+
+/// #247 : la légende corrigée part dans le guide privé. Aucune autre écriture d'une personne
+/// de la série ne doit y rester, et ce qui ne se rattache pas à coup sûr reste masqué.
+#[test]
+fn une_legende_ne_garde_ni_l_identifiant_ni_le_nom_inverse_d_une_personne_connue() {
+    let (_d, _c, mut s) = essai("ecritures");
+    let mut lea = tr().exemple.lea.split_whitespace();
+    let (prenom, nom) = (lea.next().unwrap(), lea.next().unwrap());
+    let compte = "lea.martin";
+    s.vues[0].legende = Champ::de(format!("{compte} · {nom}, {prenom} · {nom}"));
+    s.relever();
+    assert!(s.vues[0].legende.a_revoir());
+    let dico = &s.politique.dico;
+    assert_eq!(dico.entites().len(), 2, "{:?}", dico.entites());
+    assert_eq!(
+        s.vues[0].legende.protege(&s.politique),
+        format!(
+            "{} · {} · {}",
+            dico.exemple(0, Nature::Identifiant, 0),
+            dico.exemple(0, Nature::Nom, 0),
+            tr().exemple.masque
+        )
     );
 }

@@ -198,6 +198,11 @@ impl Atelier {
             );
         }
     }
+    /// Les passages gardés, dans leur ordre : ce que donne **Copier les extraits**.
+    pub(super) fn reunis(&self) -> String {
+        let textes: Vec<_> = self.extraits.iter().map(|x| x.texte.as_str()).collect();
+        textes.join("\n")
+    }
     pub(super) fn extraits(&mut self, ui: &mut egui::Ui, c: &Partage) {
         let t = &tr().extraction;
         let s = self.selection();
@@ -235,12 +240,7 @@ impl Atelier {
                 ui.strong(format!("{} · {}", t.extraits, self.extraits.len()));
                 if ui.button(t.reunir).clicked() {
                     let ids: Vec<_> = self.extraits.iter().map(|x| x.source).collect();
-                    let s = self
-                        .extraits
-                        .iter()
-                        .map(|x| x.texte.as_str())
-                        .collect::<Vec<_>>()
-                        .join("\n");
+                    let s = self.reunis();
                     self.avis = self
                         .verifier(c, &ids)
                         .and_then(|_| crate::plateforme::copier_texte(ui.ctx(), &s))

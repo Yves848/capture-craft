@@ -1,11 +1,16 @@
 //! Assemblage local par recouvrement exact. Les bandes figées ont leur
 //! propre espace de coordonnées. Aucun trou ne produit un pixel de sortie.
+mod bandes;
+mod carte;
 mod pages;
+mod raccord;
 mod texte;
 use crate::{Densite, ImageRvba, RectPx};
+pub use bandes::Estimation;
 pub use pages::{Decoupe, pdf};
+pub use raccord::Conflit;
 use std::collections::{BTreeMap, BTreeSet};
-pub use texte::{Index, plages};
+pub use texte::{Index, plages, plages_ancrees};
 
 const COTE: i32 = 128;
 const FIXE: i32 = -1_000_000_000;
@@ -15,6 +20,8 @@ const COUT: usize = SURFACE * 6 + 256;
 pub const BUDGET: usize = 192 * 1024 * 1024;
 pub const LIMITE_VUE: u64 = 12_000_000;
 pub const LIMITE_IMAGE: u64 = 32_000_000;
+/// L'aperçu de la carte tient dans 12 Mio, quelle que soit la forme de la prise.
+const PIXELS_DE_LA_CARTE: f64 = 3_000_000.;
 type Pixel = [u8; 4];
 type Point = (i32, i32);
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,7 +36,14 @@ pub enum Incident {
     Ambigu,
     Modifie,
     Trou,
+    /// Le budget des tuiles est plein : une prise de plus n'y tient pas.
     Budget,
+    /// Plus de [`LIMITE_IMAGE`] d'un seul tenant.
+    Surface,
+    /// Plus de morceaux qu'une découpe n'en compte.
+    Morceaux,
+    /// Les images d'un PDF passent sa limite.
+    PdfTropLourd,
     Dimensions,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -87,6 +101,10 @@ pub struct Planche {
     tuiles: BTreeMap<Point, Tuile>,
     historique: Vec<Etat>,
     budget: usize,
+    conflit: Option<Conflit>,
+    /// On s'en tient à cette part de l'enveloppe, sans trou. Le reste attend dans les tuiles.
+    portion: Option<Vue>,
+    version: u64,
 }
 fn adresse((x, y): Point) -> (Point, usize) {
     (
@@ -125,21 +143,6 @@ impl Bandes {
         };
         (x, y)
     }
-    /// Les bords identiques sont des propositions. Une vue immobile ne
-    /// donne aucune information sur les limites du contenu mobile.
-    pub fn estimer(a: &ImageRvba, b: &ImageRvba) -> Self {
-        if a.largeur() != b.largeur() || a.hauteur() != b.hauteur() || a == b {
-            return Self::default();
-        }
-        let (l, h) = (a.largeur(), a.hauteur());
-        let ligne = |y| (0..l).all(|x| a.pixel(x, y) == b.pixel(x, y));
-        let colonne = |x| (0..h).all(|y| a.pixel(x, y) == b.pixel(x, y));
-        Self {
-            haut: (0..h / 3).take_while(|&y| ligne(y)).count() as u32,
-            bas: (0..h / 3).take_while(|&y| ligne(h - y - 1)).count() as u32,
-            gauche: (0..l / 3).take_while(|&x| colonne(x)).count() as u32,
-        }
-    }
 }
 impl Planche {
     pub fn commencer(image: &ImageRvba, bandes: Bandes, budget: usize) -> Resultat<Self> {
@@ -149,6 +152,9 @@ impl Planche {
             tuiles: BTreeMap::new(),
             historique: vec![],
             budget: budget.min(BUDGET),
+            conflit: None,
+            portion: None,
+            version: 0,
         };
         let vue = bandes.interieur(image)?;
         p.inserer(image, vue)?;
@@ -157,8 +163,14 @@ impl Planche {
     pub fn derniere(&self) -> Vue {
         self.historique.last().unwrap().point
     }
+    /// Ce que montre le rendu : l'enveloppe des vues, ou la portion à laquelle on s'en tient.
     pub fn cadre(&self) -> Vue {
-        self.historique.last().unwrap().cadre
+        self.portion
+            .unwrap_or_else(|| self.historique.last().unwrap().cadre)
+    }
+    /// Change avec tout ce qui change le rendu : deux fois la même, l'image n'a pas bougé.
+    pub fn version(&self) -> u64 {
+        self.version
     }
     pub fn vues(&self) -> impl Iterator<Item = Vue> + '_ {
         self.historique.iter().map(|e| e.point)
@@ -170,9 +182,11 @@ impl Planche {
         self.bandes
     }
     pub fn complete(&self) -> bool {
-        self.historique
-            .last()
-            .is_some_and(|e| e.cadre.surface() == e.mobile)
+        self.portion.is_some()
+            || self
+                .historique
+                .last()
+                .is_some_and(|e| e.cadre.surface() == e.mobile)
     }
     pub fn dimensions(&self, fixes: bool) -> [u32; 2] {
         let v = self.cadre();
@@ -182,6 +196,17 @@ impl Planche {
             Bandes::default()
         };
         [v.largeur + b.gauche, v.hauteur + b.haut + b.bas]
+    }
+    /// Où tombe, dans le rendu, le coin de la toute première vue : le seul point du contenu
+    /// que rien ne déplace. Hors de l'image quand la portion gardée ne le contient pas.
+    pub fn ancre(&self, fixes: bool) -> [i32; 2] {
+        let v = self.cadre();
+        let b = if fixes {
+            self.bandes
+        } else {
+            Bandes::default()
+        };
+        [b.gauche as i32 - v.x, b.haut as i32 - v.y]
     }
     fn pixel(&self, p: Point) -> Option<Pixel> {
         let (cle, i) = adresse(p);
@@ -244,12 +269,17 @@ impl Planche {
             e.mobile += ancien.mobile;
         }
         self.historique.push(e);
+        self.portion = None;
+        self.version += 1;
         Ok(ajout)
     }
     pub fn annuler(&mut self) -> bool {
         if self.historique.len() < 2 {
             return false;
         }
+        self.conflit = None;
+        self.portion = None;
+        self.version += 1;
         let id = self.historique.len() as u16;
         let v = self.historique.pop().unwrap().point;
         for y in 0..v.hauteur + self.bandes.haut + self.bandes.bas {
@@ -265,118 +295,6 @@ impl Planche {
         }
         self.tuiles.retain(|_, t| t.n > 0);
         true
-    }
-    fn score(&self, v: Vue, image: &ImageRvba) -> Option<(u32, u32)> {
-        let a = self.derniere();
-        let x0 = v.x.max(a.x);
-        let y0 = v.y.max(a.y);
-        let x1 = (v.x + v.largeur as i32).min(a.x + a.largeur as i32);
-        let y1 = (v.y + v.hauteur as i32).min(a.y + a.hauteur as i32);
-        if x1 <= x0 || y1 <= y0 {
-            return None;
-        }
-        let mut erreurs = 0;
-        let mut total = 0;
-        for y in (y0..y1).step_by(((y1 - y0) / 13).max(1) as usize) {
-            for x in (x0..x1).step_by(((x1 - x0) / 19).max(1) as usize) {
-                let b = image.pixel(
-                    self.bandes.gauche + (x - v.x) as u32,
-                    self.bandes.haut + (y - v.y) as u32,
-                );
-                if self.pixel((x, y))? != b {
-                    erreurs += 1
-                }
-                total += 1;
-                if erreurs > 40 {
-                    return None;
-                }
-            }
-        }
-        Some((erreurs, total))
-    }
-    fn identique(&self, v: Vue, image: &ImageRvba) -> bool {
-        let a = self.derniere();
-        for y in v.y.max(a.y)..(v.y + v.hauteur as i32).min(a.y + a.hauteur as i32) {
-            for x in v.x.max(a.x)..(v.x + v.largeur as i32).min(a.x + a.largeur as i32) {
-                let b = image.pixel(
-                    self.bandes.gauche + (x - v.x) as u32,
-                    self.bandes.haut + (y - v.y) as u32,
-                );
-                if self.pixel((x, y)) != Some(b) {
-                    return false;
-                }
-            }
-        }
-        true
-    }
-    /// On ne déduit jamais une position d'un numéro de ligne. Deux placements
-    /// exacts concurrents interdisent de retenir le plus grand par défaut.
-    pub fn ajouter(&mut self, image: &ImageRvba) -> Resultat<Raccord> {
-        if image.densite() != self.densite {
-            return Err(Incident::Dimensions);
-        }
-        let a = self.derniere();
-        let b = self.bandes.interieur(image)?;
-        let mut position = None;
-        let mut change = false;
-        for horizontal in [false, true] {
-            let (avant, apres) = if horizontal {
-                (a.largeur, b.largeur)
-            } else {
-                (a.hauteur, b.hauteur)
-            };
-            let min = (avant.min(apres) / 5).max(2) as i32;
-            for delta in min - apres as i32..=avant as i32 - min {
-                if delta == 0 && horizontal {
-                    continue;
-                }
-                let v = Vue {
-                    x: a.x + if horizontal { delta } else { 0 },
-                    y: a.y + if horizontal { 0 } else { delta },
-                    ..b
-                };
-                let Some((ecarts, n)) = self.score(v, image) else {
-                    continue;
-                };
-                if ecarts > 0 {
-                    change |= ecarts * 8 <= n;
-                    continue;
-                }
-                if !self.identique(v, image) {
-                    change = true;
-                    continue;
-                }
-                if delta == 0 && a == v {
-                    for y in 0..image.hauteur() {
-                        for x in 0..image.largeur() {
-                            if self.pixel(self.bandes.point(v, x, y)) != Some(image.pixel(x, y)) {
-                                return Err(Incident::Modifie);
-                            }
-                        }
-                    }
-                    return Ok(Raccord::Immobile);
-                }
-                if position.is_some() {
-                    return Err(Incident::Ambigu);
-                }
-                position = Some(v)
-            }
-        }
-        let v = position.ok_or(if change {
-            Incident::Modifie
-        } else {
-            Incident::AucunRepere
-        })?;
-        let pixels = self.inserer(image, v)?;
-        Ok(if pixels == 0 {
-            Raccord::Retour
-        } else {
-            Raccord::Ajout {
-                dx: v.x - a.x,
-                dy: v.y - a.y,
-                pixels,
-            }
-        })
     }
     pub fn rendu(&self, fixes: bool) -> Resultat<ImageRvba> {
         if !self.complete() {
@@ -403,7 +321,7 @@ impl Planche {
             return Err(Incident::Dimensions);
         }
         if u64::from(r.largeur) * u64::from(r.hauteur) > LIMITE_IMAGE {
-            return Err(Incident::Budget);
+            return Err(Incident::Surface);
         }
         let mut pixels = Vec::with_capacity(r.largeur as usize * r.hauteur as usize * 4);
         let b = if fixes {
@@ -426,7 +344,21 @@ impl Planche {
     }
     pub fn apercu(&self, max: u32, fixes: bool) -> ImageRvba {
         let [l, h] = self.dimensions(fixes);
-        let pas = l.max(h).div_ceil(max.clamp(1, 2048));
+        self.reduite(l.max(h).div_ceil(max.clamp(1, 2048)), fixes)
+    }
+    /// L'aperçu que porte la carte des prises : 480 px dans sa longueur, ou assez de points
+    /// dans sa largeur pour qu'une page très haute s'y reconnaisse, sans dépasser
+    /// [`PIXELS_DE_LA_CARTE`].
+    pub fn apercu_de_la_carte(&self, fixes: bool) -> ImageRvba {
+        let [l, h] = self.dimensions(fixes);
+        let surface = f64::from(l) * f64::from(h);
+        let borne = (surface / PIXELS_DE_LA_CARTE).sqrt().ceil() as u32;
+        let etroit = l.min(h).div_ceil(240).max(borne);
+        self.reduite(l.max(h).div_ceil(480).min(etroit), fixes)
+    }
+    /// Un pixel sur `pas`, dans les deux sens.
+    fn reduite(&self, pas: u32, fixes: bool) -> ImageRvba {
+        let [l, h] = self.dimensions(fixes);
         let b = if fixes {
             self.bandes
         } else {

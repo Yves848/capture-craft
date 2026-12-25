@@ -152,7 +152,8 @@ impl Atelier {
             .max_height(place.y)
             .show(ui, |ui| {
                 let (fond, rep) = ui.allocate_exact_size(dimensions, Sense::click_and_drag());
-                let r = Rect::from_center_size(fond.center(), taille * k);
+                let ppp = ui.ctx().pixels_per_point();
+                let r = crate::composants::au_milieu(fond, taille * k, ppp);
                 let peintre = ui.painter_at(fond);
                 peintre.rect_filled(fond, 6., j.toile);
                 let tuiles = if self.vue.apercu {

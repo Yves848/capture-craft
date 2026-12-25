@@ -2,7 +2,7 @@
 
 L’[atelier de recette](recette.md) et les versions d’essai correspondent au
 commit `48b11a8`. Les fichiers de la réservation Paris–Lyon accompagnent
-le [parcours de prise en main](../essai/A-ESSAYER.md). Ils sont fictifs.
+le [parcours de prise en main](../essai/NOTES-PAR-VERSION.md). Ils sont fictifs.
 
 ## Parcours à essayer
 

@@ -1,6 +1,14 @@
 use super::*;
 use crate::{Annotation, GenreMasque, ZoneMasque, comparaison::Regles, encoder_png};
-fn zone(x: u32, y: u32, w: u32, h: u32) -> RectPx {
+mod apercu;
+mod aspect;
+mod composants;
+mod controle;
+mod estimation;
+mod libelles;
+mod placement;
+mod ticket;
+const fn zone(x: u32, y: u32, w: u32, h: u32) -> RectPx {
     RectPx {
         x,
         y,
@@ -23,7 +31,9 @@ fn charger(image: ImageRvba, masque: Option<RectPx>) -> Scene {
     Scene::nouvelle(&d, o).unwrap()
 }
 fn fond(x: u32, y: u32) -> [u8; 4] {
-    if y == 28 {
+    // Un libellé au bas de la page : sans lui, rien ne situe une retouche dans la suivante.
+    let lettre = |i: u32| i.wrapping_mul(2_654_435_761) >> 30 == 0;
+    if y == 28 || (60..68).contains(&y) && (90..130).contains(&x) && lettre(x * 8 + y) {
         [60, 65, 84, 255]
     } else {
         [x as u8, 172, 212, 255]
@@ -111,7 +121,7 @@ fn le_projet_reouvert_conserve_ses_etats_et_les_variantes_sont_independantes() {
     assert_ne!(s.rendre(p.variantes[i].etat(), false).unwrap(), image);
     assert!(p.variantes[0].etat().accord.is_some());
     let ticket = p
-        .produire(2, &s, Sortie::Ticket, None, &Regles::default())
+        .produire(2, &s, Sortie::Ticket, None, &Regles::default(), false)
         .unwrap();
     assert_eq!(ticket.fichiers.len(), 3);
     assert!(ticket.fichiers.iter().all(|f| !f.nom.ends_with("json")));
@@ -129,7 +139,7 @@ fn le_projet_reouvert_conserve_ses_etats_et_les_variantes_sont_independantes() {
 fn aucun_texte_tronque_ni_recopie_d_un_secret() {
     let s = scene(None);
     let mut e = gomme();
-    let mut o = s.estimer(zone(20, 10, 56, 36)).unwrap();
+    let mut o = s.estimer(zone(20, 10, 56, 36), None).unwrap();
     o.texte = "Éditer la facture\net la transmettre".into();
     e.operations[0] = o;
     assert_eq!(s.rendre(&e, false), Err(Refus::Libelle));
@@ -139,5 +149,5 @@ fn aucun_texte_tronque_ni_recopie_d_un_secret() {
     e.operations[0].texte = "prenom@example.org".into();
     assert_eq!(s.rendre(&e, false), Err(Refus::Libelle));
     e.description = "prenom@example.org".into();
-    assert_eq!(e.markdown(), Err(Refus::Confidentiel))
+    assert_eq!(e.markdown(false), Err(Refus::Confidentiel))
 }

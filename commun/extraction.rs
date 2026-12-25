@@ -156,8 +156,22 @@ impl Sortie {
         }
     }
 }
+/// Le signe moins, des chiffres, et au plus un séparateur décimal entre deux
+/// chiffres. « +32470… » n'en est pas : le tableur ôterait le plus d'un numéro.
+fn negatif(s: &str) -> bool {
+    let chiffres = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    s.strip_prefix('-')
+        .is_some_and(|n| match n.split_once(['.', ',']) {
+            Some((entier, decimales)) => chiffres(entier) && chiffres(decimales),
+            None => chiffres(n),
+        })
+}
 /// Les guillemets CSV seuls ne désactivent pas les formules dans un tableur.
+/// Un nombre négatif n'en est pas une : une apostrophe le sortirait des sommes.
 fn tableur(s: &str) -> String {
+    if negatif(s) {
+        return s.into();
+    }
     let debut = s.trim_start_matches(|c: char| {
         c.is_whitespace() || c.is_control() || matches!(c, '\u{feff}' | '\u{200b}')
     });
@@ -290,6 +304,50 @@ fn xlsx(g: &Grille) -> Result<Vec<u8>, XlsxError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Un montant négatif reste un nombre pour le tableur. Tout ce qui n'est
+    /// pas un nombre pur garde l'apostrophe, même dans une colonne de montants.
+    #[test]
+    fn un_nombre_negatif_sans_apostrophe_et_rien_d_autre() {
+        let sortie = |v: &str, t: Type, f: Sortie| {
+            let mut g = Grille::avec(&["A"]);
+            g.types = vec![t];
+            let mut c = Cellule::vide();
+            c.valeur = v.into();
+            g.lignes.push(vec![c]);
+            String::from_utf8(encoder(&g, f, Mode::Tableau, "").unwrap()).unwrap()
+        };
+        for t in [Type::Devise, Type::Nombre, Type::Texte] {
+            for v in ["-1210.50", "-12,50", "-7"] {
+                assert_eq!(sortie(v, t, Sortie::Tsv), v);
+                assert_eq!(sortie(v, t, Sortie::Csv), format!("\"{v}\""));
+            }
+            for v in [
+                "-1+cmd|'/c calc'!A0",
+                "-1+1",
+                "-1-1",
+                "-1.2.3",
+                "-1,2,3",
+                "-1E5",
+                "-",
+                "--1",
+                "-A1",
+                "-1 210,50",
+                "-.5",
+                "-5,",
+                " -1",
+                "-1\u{a0}",
+                "=-1",
+                "@-1",
+                "+1",
+                "+32470123456",
+                "－1",
+                "-１",
+            ] {
+                assert_eq!(sortie(v, t, Sortie::Tsv), format!("'{v}"));
+                assert_eq!(sortie(v, t, Sortie::Csv), format!("\"'{v}\""));
+            }
+        }
+    }
     #[test]
     fn formules_et_delimiteurs() {
         assert_eq!(cellule(" \t=1+2", Sortie::Tsv), "'  =1+2");

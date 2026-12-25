@@ -294,7 +294,7 @@ impl Demo {
         if choix != Sortie::DossierDemo || l.documents.is_empty() {
             return Err(tr().demo.trio.into());
         }
-        crate::recette::dossier_neuf(&f.join("demo-courte"), |p| {
+        crate::recette::dossier_neuf(&f.join("demo-courte"), tr().instant.destination, |p| {
             for (nom, b) in &l.documents {
                 crate::disque::ecrire(&p.join(nom), b)?;
             }

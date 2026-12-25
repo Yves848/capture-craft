@@ -225,6 +225,46 @@ impl Atelier {
             .is_ok()
         })
     }
+    /// Un lot retiré emporte les liens qu'il avait posés : la bibliothèque les dirait rompus,
+    /// et ils protégeraient la capture du nettoyage pour toujours.
+    fn oublier_usages(&self, base: &Path, id: &str) -> bool {
+        let (Some(r), Some((_, j))) = (&self.biblio, self.historique.iter().find(|(i, _)| i == id))
+        else {
+            return true;
+        };
+        let retires: Vec<_> = j.crees.keys().map(|f| base.join(f)).collect();
+        let vise = |u: &ccraft_coeur::classement::Usage| {
+            retires.contains(&u.document) && !u.document.exists()
+        };
+        match crate::catalogue::lire(r) {
+            // Rien à écrire : ne pas créer de registre pour autant.
+            Ok(reg) if !reg.fiches.values().any(|s| s.usages.iter().any(vise)) => true,
+            Ok(_) => crate::catalogue::modifier(r, |reg| {
+                for s in reg.fiches.values_mut() {
+                    s.usages.retain(|u| !vise(u));
+                }
+                Ok(())
+            })
+            .is_ok(),
+            Err(_) => false,
+        }
+    }
+    fn retirer(&mut self, c: &Partage, id: &str, visa: &str) -> Bilan<()> {
+        self.verifier(c)?;
+        let base = disque::racine(self.dossier.as_deref().ok_or(Refus::Source)?)?;
+        disque::annuler(&base, &self.prive, id, Some(visa))?;
+        let ok = self.oublier_usages(&base, id);
+        self.invalider();
+        self.actualiser_journal()?;
+        self.connaitre();
+        self.message = if ok {
+            tr().diffusion.retire
+        } else {
+            tr().diffusion.liens_gardes
+        }
+        .into();
+        Ok(())
+    }
     fn ouvrir(&mut self, a: Ouvrir) {
         let t = &tr().diffusion;
         let d = match a {
@@ -350,12 +390,17 @@ impl Atelier {
         let mut plan = if self.onglet == Onglet::Actualiser {
             let correction = self.correction.as_ref().ok_or(Refus::Source)?;
             correction.verifier()?;
-            disque::preparer(
-                &self.analyse.as_ref().ok_or(Refus::Choix)?.inv,
-                image,
-                &correction.pixels,
-                &self.destination.nom,
-            )?
+            let inv = &self.analyse.as_ref().ok_or(Refus::Choix)?.inv;
+            // Montrer l'usage à compléter : le lot peut en compter beaucoup.
+            if let Some(n) = inv
+                .usages
+                .iter()
+                .position(|u| u.choisi && u.alt.trim().is_empty())
+            {
+                self.rang = n;
+                return Err(Refus::Texte);
+            }
+            disque::preparer(inv, image, &correction.pixels, &self.destination.nom)?
         } else {
             disque::depot(
                 self.dossier.as_deref().ok_or(Refus::Source)?,

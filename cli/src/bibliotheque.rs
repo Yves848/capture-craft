@@ -176,7 +176,8 @@ fn classer(
         if !o.ids.contains(&id) {
             continue;
         }
-        let preparer = || -> Option<Plan> {
+        let mut conflit = vec![];
+        let mut preparer = || -> Option<Plan> {
             let v = index.mettre_a_jour(f, reg.regles.iter().any(|g| !g.test.couleur.is_empty()));
             if v.erreur {
                 return None;
@@ -187,7 +188,13 @@ fn classer(
                 .map(|s| s.infos.clone())
                 .unwrap_or_default();
             let action = if o.regles {
-                simulation(&reg.regles, &f.nom, &f.projet, &f.mois, &v, &infos).ok()??
+                match simulation(&reg.regles, &f.nom, &f.projet, &f.mois, &v, &infos) {
+                    Ok(action) => action?,
+                    Err(rangs) => {
+                        conflit = rangs;
+                        return None;
+                    }
+                }
             } else {
                 o.action.as_ref()?
             };
@@ -199,10 +206,16 @@ fn classer(
             }
             Some(plan)
         };
-        let mut preparer = preparer;
         let p = preparer();
         let delta=p.as_ref().map(|p|json!({"favori":p.action.favori,"ajouts":p.action.ajouter.len(),"retraits":p.action.retirer.len(),"note_modifiee":p.action.note.is_some(),"titre_modifie":p.action.titre.is_some(),"deplacement":p.destination.is_some()}));
-        resultats.push(json!({"id":id,"bloque":p.as_ref().is_none_or(|p|p.bloque),"changements":delta,"applique":false}));
+        let mut ligne = json!({"id":id,"bloque":p.as_ref().is_none_or(|p|p.bloque),"changements":delta,"applique":false});
+        if !conflit.is_empty() {
+            let regles = conflit
+                .iter()
+                .map(|n| json!({"rang":n,"nom":reg.regles[n - 1].nom}));
+            ligne["conflit"] = regles.collect();
+        }
+        resultats.push(ligne);
         plans.push(p);
     }
     if plans.len() != o.ids.len() {
@@ -297,7 +310,6 @@ fn rapport(args: &[String]) -> Reponse<(Value, u8)> {
     let mut nb = 0;
     let mut lignes = vec![];
     let mut projets = BTreeMap::<String, (usize, u64)>::new();
-    let mut groupes = BTreeMap::<String, usize>::new();
     let mut vus = BTreeSet::new();
     let mut aspects = vec![];
     let mut absents = 0;
@@ -339,7 +351,7 @@ fn rapport(args: &[String]) -> Reponse<(Value, u8)> {
             incomplets += usize::from(volume.incomplet);
             projets.entry(f.projet.clone()).or_default().1 += volume.octets;
             l["volume"] = json!(volume);
-            l["protegee"] = json!(catalogue::bilan(r, &reg, f).map_or(true, |b| b.bloque));
+            l["protegee"] = json!(catalogue::bilan(r, &reg, f).map_or(true, |b| b.bloque()));
         }
         projets.entry(f.projet.clone()).or_default().0 += 1;
         nb += 1;
@@ -378,41 +390,45 @@ fn rapport(args: &[String]) -> Reponse<(Value, u8)> {
     }
     incomplets += absents;
     if mode == "doublons" {
-        // Présélection des égalités par empreinte, puis contrôle des octets
-        // et des pixels. Pour la proximité, comparer un voisinage borné.
+        // Présélection des égalités par empreinte, puis contrôle des octets et des pixels.
+        // Une égalité suffit par capture : l'octet passe avant le pixel, sans quoi une copie
+        // réencodée cacherait deux fichiers identiques. Pour la proximité, comparer un
+        // voisinage borné.
+        let mut groupes = BTreeMap::<&str, Vec<usize>>::new();
         for (k, (n, id, a)) in aspects.iter().enumerate() {
-            let mut candidats: BTreeSet<usize> = (k.saturating_sub(24)..k).collect();
-            for empreinte in [&a.png, &a.pixels] {
-                if let Some(&j) = groupes.get(empreinte) {
-                    candidats.insert(j);
-                } else {
-                    groupes.insert(empreinte.clone(), k);
+            let libre = |j: &usize| !reg.exclusions.contains(&paire(id, &aspects[*j].1));
+            let egales = [&a.png, &a.pixels].map(|empreinte| {
+                let groupe = groupes.entry(empreinte).or_default();
+                let egale = groupe.iter().copied().find(libre);
+                groupe.push(k);
+                egale
+            });
+            let premiere = egales.iter().flatten().copied().min().unwrap_or(k);
+            let mut trouvees = vec![];
+            for j in (k.saturating_sub(24)..k.min(premiere)).filter(libre) {
+                if a.distance(&aspects[j].2) <= 120 {
+                    trouvees.push((j, Proximite::Similaire));
                 }
             }
-            for j in candidats {
-                let (m, autre, b) = &aspects[j];
-                if reg.exclusions.contains(&paire(id, autre)) {
-                    continue;
-                }
-                let distance = a.distance(b);
-                let motif = if a.png == b.png || a.pixels == b.pixels {
-                    let (Ok((x, i)), Ok((y, h))) = (fiches[*n].rendu(), fiches[*m].rendu()) else {
-                        incomplets += 1;
-                        continue;
-                    };
-                    comparer((&x, &i), (&y, &h))
-                } else if distance <= 120 {
-                    Proximite::Similaire
-                } else {
+            for j in egales.into_iter().flatten() {
+                let m = aspects[j].0;
+                let (Ok((x, i)), Ok((y, h))) = (fiches[*n].rendu(), fiches[m].rendu()) else {
+                    incomplets += 1;
                     continue;
                 };
-                nb += 1;
-                if nb > o.debut && lignes.len() < o.limite {
-                    lignes.push(json!({"id":id,"autre":autre,"motif":motif,"distance":distance,"meme_pile":reg.piles.iter().any(|p|p.contains(id)&&p.contains(autre))}));
-                }
+                let motif = comparer((&x, &i), (&y, &h));
+                trouvees.push((j, motif));
                 if motif != Proximite::Similaire {
                     break;
                 }
+            }
+            for (j, motif) in trouvees {
+                nb += 1;
+                if nb <= o.debut || lignes.len() >= o.limite {
+                    continue;
+                }
+                let (_, autre, b) = &aspects[j];
+                lignes.push(json!({"id":id,"autre":autre,"motif":motif,"distance":a.distance(b),"meme_pile":reg.piles.iter().any(|p|p.contains(id)&&p.contains(autre))}));
             }
         }
     }
