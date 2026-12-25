@@ -20,6 +20,8 @@ use serde::{Deserialize, Serialize};
 pub use ticket::{Constat, Controle, Dossier, Fichier, Sortie, Verdict};
 pub const FORMAT: &str = "capture-craft/maquette";
 pub const VERSION: u32 = 1;
+/// Celle d'un projet qui porte un descriptif : la 1.0.2 ne le connaît pas.
+const VERSION_DU_DESCRIPTIF: u32 = 2;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Action {
@@ -101,8 +103,10 @@ impl Operation {
         ancien.into_iter().chain(nouveau)
     }
     fn valide(&self) -> bool {
+        self.bien_formee() && !sensible(&self.texte)
+    }
+    fn bien_formee(&self) -> bool {
         self.texte.len() <= 4096
-            && !sensible(&self.texte)
             && self.encre.est_opaque()
             && self.fond.is_none_or(|f| f.est_opaque())
             && (4..=512).contains(&self.taille)
@@ -126,6 +130,11 @@ pub struct EtatPrive {
     /// porte [`EtatPrive::resume`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub descriptif: Option<String>,
+}
+impl EtatPrive {
+    fn sensible(&self) -> bool {
+        self.textes_sensibles() || self.operations.iter().any(|o| sensible(&o.texte))
+    }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -204,6 +213,8 @@ impl Projet {
             suivante: 2,
         }
     }
+    /// Un texte sensible n'y ferme rien : le détecteur apprend d'une version à l'autre, et un
+    /// projet écrit avant resterait fermé. Le rendu, le ticket et [`Projet::ecrire`] le refusent.
     pub fn lire(s: &str) -> Resultat<Self> {
         if s.len() > 16 * 1024 * 1024 {
             return Err(Refus::Fichier);
@@ -211,7 +222,7 @@ impl Projet {
         let p: Self = serde_json::from_str(s).map_err(|_| Refus::Fichier)?;
         let mut ids = std::collections::BTreeSet::new();
         if p.format != FORMAT
-            || p.version != VERSION
+            || !matches!(p.version, VERSION | VERSION_DU_DESCRIPTIF)
             || p.variantes.is_empty()
             || p.variantes.len() > 64
             || p.suivante == u64::MAX
@@ -224,14 +235,12 @@ impl Projet {
                     || v.position >= v.historique.len()
                     || v.historique.len() > 128
                     || v.nom.len() > 256
-                    || sensible(&v.nom)
                     || v.historique.iter().any(|e| {
                         e.operations.len() > 512
-                            || !e.operations.iter().all(Operation::valide)
+                            || !e.operations.iter().all(Operation::bien_formee)
                             || e.titre.len() > 512
                             || e.description.len() > 16384
                             || e.descriptif.as_ref().is_some_and(|s| s.len() > 65536)
-                            || e.textes_sensibles()
                     })
             })
         {
@@ -239,8 +248,25 @@ impl Projet {
         }
         Ok(p)
     }
+    /// Un état sensible ne s'écrit pas : celui d'une variante refuse le projet, un pas
+    /// d'annulation se retire du fichier.
     pub fn ecrire(&self) -> Resultat<String> {
-        let texte = serde_json::to_string_pretty(self).map_err(|_| Refus::Fichier)?;
+        let mut p = self.clone();
+        for v in &mut p.variantes {
+            if sensible(&v.nom) || v.etat().sensible() {
+                return Err(Refus::Confidentiel);
+            }
+            let avant = &v.historique[..v.position];
+            v.position = avant.iter().filter(|e| !e.sensible()).count();
+            v.historique.retain(|e| !e.sensible());
+        }
+        let mut etats = p.variantes.iter().flat_map(|v| &v.historique);
+        p.version = if etats.any(|e| e.descriptif.is_some()) {
+            VERSION_DU_DESCRIPTIF
+        } else {
+            VERSION
+        };
+        let texte = serde_json::to_string_pretty(&p).map_err(|_| Refus::Fichier)?;
         Self::lire(&texte)?;
         Ok(texte)
     }

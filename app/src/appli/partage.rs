@@ -184,7 +184,7 @@ pub(crate) fn verifier_sortie(
     doc: Option<&Document>,
     image: &ImageRvba,
 ) -> Result<(), String> {
-    if doc.is_some_and(|d| d.illustration.as_ref().is_some_and(|i| !i.validee(d))) {
+    if doc.is_some_and(a_revoir) {
         return Err(tr().illustration.revoir.into());
     }
     let generation = configuration.generation();
@@ -216,6 +216,29 @@ pub(crate) fn verifier_sortie(
     } else {
         Ok(())
     }
+}
+
+/// Ce que ce document retient, et qu'une image neuve tirée de lui ne dirait plus : une
+/// illustration à revoir, sous tous les profils, et un masque pixelisé là où le profil l'arrête.
+pub(crate) fn verifier_une_reprise(configuration: &Partage, doc: &Document) -> Result<(), String> {
+    if a_revoir(doc) {
+        return Err(tr().illustration.revoir.into());
+    }
+    let profils = configuration.profils();
+    let mut alertes = Alertes::default();
+    reperes(doc, &mut alertes);
+    if alertes.pixelisation
+        && profils.controle_requis()
+        && alertes.montrer(profils.liste[profils.actif].partage)
+    {
+        return Err(tr().partage.verification_requise.into());
+    }
+    Ok(())
+}
+
+/// Une illustration que personne n'a relue peut encore montrer ce qu'elle devait remplacer.
+fn a_revoir(doc: &Document) -> bool {
+    doc.illustration.as_ref().is_some_and(|i| !i.validee(doc))
 }
 
 fn rect(zone: RectPx) -> Rect {
@@ -669,13 +692,18 @@ impl Appli {
 
     /// Un tampon est un PNG du disque, qui survit à la capture dont il est tiré. Le profil
     /// Confidentiel ne laisse écrire que le fichier choisi à l'export (ADR 0069) : le
-    /// détourage se refuse, et le dit.
-    pub(super) fn refuser_un_tampon_confidentiel(&mut self) -> bool {
-        let refuse = self.confidentielle();
-        if refuse {
-            self.signaler(tr().partage.tampon_confidentiel);
-        }
-        refuse
+    /// détourage se refuse, et le dit. Une illustration à revoir ne sort sous aucun profil, et
+    /// le tampon n'en garderait rien.
+    pub(super) fn refuser_un_tampon(&mut self) -> bool {
+        let refus = if self.confidentielle() {
+            tr().partage.tampon_confidentiel
+        } else if self.illustration_a_revoir() {
+            tr().illustration.revoir
+        } else {
+            return false;
+        };
+        self.signaler(refus);
+        true
     }
 
     /// Le dialogue du détourage montre le tampon et attend un accord : il vaut aperçu. Il ne
@@ -708,10 +736,9 @@ impl Appli {
     }
 
     fn illustration_a_revoir(&self) -> bool {
-        self.capture.as_ref().is_some_and(|c| {
-            let d = c.edition.document();
-            d.illustration.as_ref().is_some_and(|i| !i.validee(d))
-        })
+        self.capture
+            .as_ref()
+            .is_some_and(|c| a_revoir(c.edition.document()))
     }
     pub(super) fn controler_la_sortie(&mut self, but: But) -> bool {
         if self.illustration_a_revoir() {

@@ -78,8 +78,7 @@ impl Prise {
     }
     fn fichier(p: &std::path::Path, c: &Partage) -> Result<Self, String> {
         // Une autre capture annotée n'apporte jamais son original sous les masques.
-        let s = crate::comparaison::Source::fichier(p, c)?;
-        Self::image(&s.image)
+        Self::image(&*crate::comparaison::Source::pour_une_neuve(p, c)?)
     }
 
     /// Une capture à 1× n'écrit pas sa densité (ADR 0028). Celle dont on connaît l'écran l'a
@@ -999,6 +998,26 @@ mod tests {
     fn prise(l: u32) -> Prise {
         Prise::image(&ImageRvba::new(l, l, [242, 22, 18, 255].repeat((l * l) as usize)).unwrap())
             .unwrap()
+    }
+    /// Le document de la capture choisie ne suit pas la nouvelle prise : ce qu'il retenait se
+    /// refuse avant, sinon plus rien ne l'arrêterait à la sortie.
+    #[test]
+    fn une_capture_retenue_ne_sort_pas_en_devenant_une_nouvelle_prise() {
+        let racine =
+            std::env::temp_dir().join(format!("ccraft-prise-retenue-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&racine);
+        let [illustree, pixelisee] = crate::comparaison::captures_a_retenir(&racine);
+        let c = Partage::depuis(Ok(racine.join("reglages.json")));
+        let refus = |p, c: &Partage| Prise::fichier(p, c).map(drop).err();
+        assert_eq!(refus(&illustree, &c), Some(tr().illustration.revoir.into()));
+        assert_eq!(refus(&pixelisee, &c), None);
+        let mut bloquant = ccraft_coeur::Configuration::default();
+        let actif = bloquant.profils.actif;
+        bloquant.profils.liste[actif].partage.pixelisation = true;
+        c.appliquer(bloquant).unwrap();
+        let exige = tr().partage.verification_requise.to_owned();
+        assert_eq!(refus(&pixelisee, &c), Some(exige));
+        std::fs::remove_dir_all(&racine).unwrap();
     }
     fn privee() -> Prise {
         let mut p = prise(80);

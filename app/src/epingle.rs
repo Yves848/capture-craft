@@ -562,6 +562,7 @@ impl Epingle {
         if (echelle - self.echelle).abs() < f32::EPSILON {
             return false;
         }
+        plateforme::retenir_le_coin(&self.titre(), &mut self.suivi);
         self.echelle = echelle;
         self.forme_a_refaire = PASSES_DE_LA_FORME;
         self.indiquer((tr().commun.pourcent)((echelle * 100.0).round()));

@@ -698,9 +698,9 @@ impl Session {
 
     /// L'image choisie dans la bibliothèque, à montrer pour y indiquer le geste.
     fn depuis_la_bibliotheque(&mut self, f: &Fiche, reprise: Option<usize>, c: &Partage) -> bool {
-        match crate::comparaison::Source::fichier(&f.visible, c) {
-            Ok(s) => {
-                self.manuelle = Some(s.image);
+        match crate::comparaison::Source::pour_une_neuve(&f.visible, c) {
+            Ok(image) => {
+                self.manuelle = Some(image);
                 self.reprise = reprise;
                 self.message = None;
                 self.phase = Phase::Relecture;
@@ -990,6 +990,26 @@ mod tests {
             [0.3, 0.6],
             serie,
         )
+    }
+    #[test]
+    fn une_illustration_a_revoir_ne_devient_pas_l_image_d_une_etape() {
+        let racine =
+            std::env::temp_dir().join(format!("ccraft-etape-retenue-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&racine);
+        let [illustree, pixelisee] = crate::comparaison::captures_a_retenir(&racine);
+        let c = Partage::depuis(Ok(racine.join("reglages.json")));
+        let mut s = Session::default();
+        let mut choisir = |visible: PathBuf| {
+            let mut f = versions::representation(Path::new(""), "a", true, None);
+            f.visible = visible;
+            (s.depuis_la_bibliotheque(&f, None, &c), s.message.take())
+        };
+        assert_eq!(
+            choisir(illustree),
+            (false, Some(tr().illustration.revoir.into()))
+        );
+        assert_eq!(choisir(pixelisee), (true, None));
+        std::fs::remove_dir_all(&racine).unwrap();
     }
     #[test]
     fn deux_images_identiques_ne_suppriment_rien_et_une_pause_separe() {

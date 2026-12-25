@@ -109,7 +109,7 @@ fn le_descriptif_reecrit_remplace_la_liste_et_se_verifie() {
     let mut p = Projet::nouveau(s.document());
     p.variantes[0].modifier(e);
     assert_eq!(p.valider(0, &s), Err(Refus::Confidentiel));
-    assert_eq!(p.ecrire(), Err(Refus::Fichier));
+    assert_eq!(p.ecrire(), Err(Refus::Confidentiel));
     // Un projet d'avant ce champ garde sa forme, donc son accord.
     let json = serde_json::to_string(&avec(vec![])).unwrap();
     assert!(!json.contains("descriptif"), "{json}");
@@ -251,4 +251,56 @@ fn un_projet_se_rattache_au_document_dont_la_protection_a_change() {
         None,
     );
     assert_eq!(p.rattacher(&etrangere), Err(Refus::Source));
+}
+
+/// Un numéro que la 1.0.2 ne relevait pas fermait tout le projet, le jour où on l'a relevé, même
+/// dans un pas d'annulation. Le projet s'ouvre ; ni le ticket ni le fichier ne portent le numéro.
+#[test]
+fn un_projet_s_ouvre_meme_si_un_texte_se_releve_depuis() {
+    let s = scene(None);
+    let mut p = Projet::nouveau(s.document());
+    p.variantes[0].modifier(avec(vec![libelle("02/123.45.67")]));
+    let brut = |p: &Projet| serde_json::to_string(p).unwrap();
+    let mut lu = Projet::lire(&brut(&p)).unwrap();
+    assert_eq!(s.rendre(lu.variantes[0].etat(), false), Err(Refus::Libelle));
+    assert_eq!(lu.ecrire(), Err(Refus::Confidentiel));
+    lu.variantes[0].modifier(avec(vec![libelle("Appeler")]));
+    let ecrit = lu.ecrire().unwrap();
+    assert!(!ecrit.contains("123.45.67"), "{ecrit}");
+    // Le pas retiré ne décale pas l'état courant.
+    let mut relu = Projet::lire(&ecrit).unwrap();
+    assert_eq!(relu.variantes[0].etat().operations[0].texte, "Appeler");
+    relu.variantes[0].annuler();
+    assert!(relu.variantes[0].etat().operations.is_empty());
+    let nommer = |nom: &str| {
+        let mut p = Projet::nouveau(s.document());
+        p.variantes[0].nom = nom.into();
+        Projet::lire(&brut(&p)).unwrap().ecrire().map(drop)
+    };
+    assert_eq!(nommer("02/123.45.67"), Err(Refus::Confidentiel));
+    assert_eq!(nommer("Appeler"), Ok(()));
+}
+
+/// La 1.0.2 a publié la version 1, sans descriptif : un fichier qui en porte un le dit.
+#[test]
+fn seul_un_projet_avec_descriptif_change_de_version() {
+    let s = scene(None);
+    let mut p = Projet::nouveau(s.document());
+    let version = |p: &Projet| {
+        let texte = p.ecrire().unwrap();
+        let v: serde_json::Value = serde_json::from_str(&texte).unwrap();
+        assert!(Projet::lire(&texte).is_ok());
+        v["version"].as_u64().unwrap()
+    };
+    p.variantes[0].modifier(gomme());
+    p.valider(0, &s).unwrap();
+    assert_eq!(version(&p), 1);
+    let mut e = gomme();
+    e.descriptif = Some("Le bouton disparaît".into());
+    p.variantes[0].modifier(e);
+    assert_eq!(version(&p), 2);
+    // L'accord d'une variante sans descriptif reste celui de la 1.0.2.
+    p.valider(0, &s).unwrap();
+    let relu = Projet::lire(&p.ecrire().unwrap()).unwrap();
+    assert!(relu.variantes[0].etat().accord.is_some());
 }

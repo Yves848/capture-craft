@@ -376,6 +376,45 @@ impl Comparaison {
     }
 }
 
+/// Deux captures de bibliothèque dont le document retient quelque chose : une illustration jamais
+/// relue, et un masque pixelisé.
+#[cfg(test)]
+pub(crate) fn captures_a_retenir(racine: &Path) -> [PathBuf; 2] {
+    use ccraft_coeur::{Annotation, GenreMasque, Provenance, ZoneMasque};
+    let mut minute = 0;
+    [true, false].map(|illustree| {
+        minute += 1;
+        let entree = bibliotheque::Bibliotheque::a(racine.to_owned())
+            .ranger(
+                &ImageRvba::new(40, 30, [210; 40 * 30 * 4].to_vec()).unwrap(),
+                ccraft_coeur::Horodatage::new(2026, 11, 19, 14, minute, 0).unwrap(),
+                Provenance {
+                    date: "2026-11-19T14:02:00+01:00".into(),
+                    application: None,
+                    fenetre: None,
+                },
+                &crate::configuration::Tampon::AUCUN,
+            )
+            .unwrap();
+        let mut d = Document::lire(&fs::read_to_string(&entree.document).unwrap()).unwrap();
+        if illustree {
+            d.illustration = Some(Default::default());
+        } else {
+            d.annotations.push(Annotation::Masque {
+                zone: ZoneMasque::Rectangle(RectPx {
+                    x: 2,
+                    y: 2,
+                    largeur: 12,
+                    hauteur: 12,
+                }),
+                motif: GenreMasque::Pixelisation { grain: 6 },
+            });
+        }
+        fs::write(&entree.document, d.ecrire()).unwrap();
+        entree.visible
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

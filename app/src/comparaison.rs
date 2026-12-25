@@ -1,6 +1,8 @@
 //! Une vue partagée par la bibliothèque et l'éditeur. La vue ne reçoit
 //! que les images aplaties. Le zoom et le volet ne lancent aucun calcul.
 mod essais;
+#[cfg(test)]
+pub(crate) use essais::captures_a_retenir;
 
 use crate::{
     apparence,
@@ -80,6 +82,19 @@ impl Source {
         let mut source = Self::nouvelle(image, ouvert.nom().to_owned(), Some(document));
         source.chemin = Some(chemin.to_owned());
         Ok(source)
+    }
+
+    /// L'image aplatie d'une autre capture, pour en faire une neuve. Son document ne la suit
+    /// pas : ce qu'il retient se contrôle ici, plus rien ne le dirait ensuite.
+    pub fn pour_une_neuve(
+        chemin: &Path,
+        configuration: &Partage,
+    ) -> Result<Arc<ImageRvba>, String> {
+        let source = Self::fichier(chemin, configuration)?;
+        if let Some(d) = &source.document {
+            partage::verifier_une_reprise(configuration, d)?;
+        }
+        Ok(source.image)
     }
 
     fn detail(&self) -> String {

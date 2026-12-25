@@ -203,6 +203,9 @@ impl Etape {
 }
 
 impl Guide {
+    /// Un texte sensible n'y ferme rien : le détecteur apprend d'une version à l'autre, et un
+    /// guide écrit avant resterait fermé. Sa traduction est à revoir ([`langues::Traduction::valide`]),
+    /// et [`Guide::ecrire`] la refuse.
     pub fn lire(texte: &str) -> Result<Self, String> {
         let g: Self = serde_json::from_str(texte).map_err(|_| "guide illisible")?;
         let mut vus = BTreeSet::new();
@@ -222,8 +225,8 @@ impl Guide {
                     || e.source.as_os_str().is_empty()
                     || e.parcours
                         .traductions
-                        .iter()
-                        .any(|(code, t)| !langues::LANGUES.contains(&code.as_str()) || t.sensible())
+                        .keys()
+                        .any(|code| !langues::LANGUES.contains(&code.as_str()))
             })
         {
             return Err("guide invalide ou version inconnue".into());
@@ -247,6 +250,13 @@ impl Guide {
             } else {
                 VERSION
             };
+        }
+        let mut traductions = g
+            .etapes
+            .iter()
+            .flat_map(|e| e.parcours.traductions.values());
+        if traductions.any(langues::Traduction::sensible) {
+            return Err("une traduction porte une donnée sensible".into());
         }
         let texte = serde_json::to_string_pretty(&g).map_err(|e| e.to_string())?;
         Self::lire(&texte)?;

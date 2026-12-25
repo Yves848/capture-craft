@@ -309,6 +309,29 @@ mod tests {
             image: None,
         }
     }
+    /// Un numéro que la 1.0.2 ne relevait pas fermait tout le guide, le jour où on l'a relevé. Il
+    /// s'ouvre, la traduction est à revoir, et rien de sensible ne s'écrit de nouveau.
+    #[test]
+    fn un_guide_s_ouvre_meme_si_un_texte_se_releve_depuis() {
+        use super::super::langues::Traduction;
+        let mut g = notice();
+        let t = Traduction {
+            consigne: "Appelez le 02/123.45.67".into(),
+            ..Default::default()
+        };
+        g.etapes[0].parcours.traductions.insert("fr".into(), t);
+        let mut lu = Guide::lire(&serde_json::to_string(&g).unwrap()).unwrap();
+        let info = lu.etapes[0].clone();
+        let t = lu.etapes[0].parcours.traductions.get_mut("fr").unwrap();
+        assert!(t.sensible() && !t.valide("fr", &info));
+        assert!(lu.ecrire().is_err());
+        t_corrigee(&mut lu);
+        assert!(lu.ecrire().is_ok());
+    }
+    fn t_corrigee(g: &mut Guide) {
+        let t = g.etapes[0].parcours.traductions.get_mut("fr").unwrap();
+        t.consigne = "Appelez l’accueil".into();
+    }
     #[test]
     fn un_parcours_avec_reprise_se_relie_apres_deplacement_et_refuse_les_impasses() {
         let mut g = notice();

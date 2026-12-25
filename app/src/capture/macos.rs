@@ -384,12 +384,11 @@ fn inventaire_des_fenetres(toutes: bool) -> Vec<(Fenetre, u32, u32)> {
         }
         let numero =
             nombre(unsafe { objc2_core_graphics::kCGWindowNumber }).unwrap_or_default() as u32;
-        let proprietaire =
-            if toutes && (numero == 0 || nombre(unsafe { kCGWindowLayer }) != Some(0)) {
-                0
-            } else {
-                nombre(unsafe { kCGWindowOwnerPID }).unwrap_or_default() as u32
-            };
+        let mut proprietaire = nombre(unsafe { kCGWindowOwnerPID }).unwrap_or_default() as u32;
+        if toutes {
+            let niveau = nombre(unsafe { kCGWindowLayer }).unwrap_or(-1);
+            proprietaire = super::ciblee::proprietaire(proprietaire, numero, niveau, a_nous);
+        }
         fenetres.push((
             Fenetre {
                 application: texte(unsafe { kCGWindowOwnerName }),

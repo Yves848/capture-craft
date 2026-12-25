@@ -595,6 +595,16 @@ pub fn tenir_la_taille(titre: &str, taille: [f64; 2], suivi: &mut Suivi) -> bool
     false
 }
 
+/// À appeler avant de donner une autre taille à la fenêtre titrée `titre`, pour que
+/// [`tenir_la_taille`] garde son coin.
+pub fn retenir_le_coin(titre: &str, suivi: &mut Suivi) {
+    #[cfg(target_os = "linux")]
+    if crate::linux::hyprland::present() {
+        crate::linux::hyprland::retenir_le_coin(titre, suivi);
+    }
+    let _ = (titre, suivi);
+}
+
 /// Montre le menu ouvert par [`menu_contextuel`], là où c'est une fenêtre à nous.
 pub fn montrer_le_menu(ctx: &eframe::egui::Context) {
     #[cfg(target_os = "linux")]

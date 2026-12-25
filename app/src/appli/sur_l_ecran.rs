@@ -1668,6 +1668,29 @@ mod tests {
         std::fs::remove_dir_all(&d).unwrap();
     }
 
+    /// Une illustration à revoir ne sort sous aucun profil : un tampon la ferait sortir, et n'en
+    /// garderait rien.
+    #[test]
+    fn un_tampon_ne_se_detoure_pas_dans_une_illustration_a_revoir() {
+        let d = std::env::temp_dir().join(format!("ccraft-tampon-revoir-{}", std::process::id()));
+        let tampons = d.join("tampons");
+        for moment in [Moment::Bouton, Moment::Trace, Moment::Dialogue] {
+            let mut banc = annote_dans(&d);
+            let ranges = detourer(&mut banc, &tampons, |banc, m| {
+                assert!(m == moment || m != Moment::Dialogue, "{moment:?}");
+                if m == moment {
+                    let c = banc.appli.capture.as_mut().unwrap();
+                    c.edition.illustrer(Some(Default::default()));
+                    banc.appli.message = None;
+                }
+            });
+            assert!(ranges.is_empty(), "{moment:?} : {ranges:?}");
+            let dit = banc.appli.message.as_ref().expect("le refus se dit");
+            assert_eq!(dit.texte, tr().illustration.revoir, "{moment:?}");
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
     /// Un profil qui bloque une alerte bloque aussi le tampon qui la porte, et le dit. Le
     /// dialogue du détourage vaut aperçu : une ouverture « toujours », sans blocage, n'empêche
     /// pas de ranger ce qu'on vient d'y accepter.

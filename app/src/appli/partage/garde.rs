@@ -46,7 +46,7 @@ const CONTROLES: &[&str] = &[
     "::controlee(",
     "controler_la_sortie(",
     "controle_requis(",
-    "refuser_un_tampon_confidentiel(",
+    "refuser_un_tampon(",
 ];
 
 enum Raison {

@@ -29,7 +29,10 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   sous…**, **Enregistrer** et **Épingler** depuis une vignette, et pour l’épingle
   d’un fichier ou du presse-papiers. En Confidentiel, détourer un tampon
   n’écrit plus rien sur le disque. Une illustration à revoir ne sort plus
-  par une vignette (#94, #95).
+  par une vignette, ni par un tampon (#94, #95).
+- **Actualiser la capture** et **Mode opératoire** refusent une capture de la bibliothèque
+  tant que son illustration reste à revoir, ou que le profil arrête son masque pixelisé
+  (#94, #95).
 - **Arrêt imprévu** : si la carte graphique se perd, Capture-Craft se relance et
   l’accueil le dit. La cause s’écrit dans `incidents.log`, à côté de la
   configuration, et reste sur la machine (#85).
@@ -182,7 +185,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - **Capture en défilant** : **Ouvrir** et **Reprendre** répondent aussi pendant une vue, et la
   reprise suit une fenêtre déplacée. Une fenêtre prise à 2× garde sa densité (#129).
 - Une épingle attachée garde l’écart que tu lui donnes à la main, et la suspension du suivi se
-  voit aussitôt (#182).
+  voit aussitôt (#182). Sous Hyprland, une épingle glissée puis redimensionnée reste où tu
+  l’as mise.
 - Les aperçus à 100 % sont nets quelle que soit la taille de la fenêtre (#96). L’éditeur retrouve
   sa disposition quand un écran est débranché (#166).
 - Le bilan d’espace de la bibliothèque s’accorde : « 1 fichier » (#157).

@@ -20,6 +20,7 @@ import sys
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -92,6 +93,9 @@ def vignette_d_abord(b, **champs):
 
 class Essai(Banc):
     """Un banc, l'application lancée, et ce que les vérifications ont en commun."""
+
+    # Ce que l'application peut rendre à la fin d'une vérification.
+    fins = (None, 0)
 
     def lancer(self, **env):
         self.demarrer_l_application(BINAIRE, **env)
@@ -826,6 +830,17 @@ def epingle(b):
     avant = relue()["at"]
     b.glisser(milieu, (milieu[0] + 120, milieu[1] + 60))
     attendre("l'épingle déplacée", lambda: relue()["at"][0] > avant[0] + 60)
+    # Changer sa taille ne la ramène pas où elle s'est ouverte.
+    time.sleep(0.5)
+    glissee = relue()
+    b.va(*b.milieu(glissee))
+    time.sleep(0.3)
+    b._geste("molette 1")
+    attendre("une taille de plus", lambda: relue()["size"] != glissee["size"])
+    time.sleep(0.5)
+    # Un point d'écart : Hyprland la recentre à chaque taille, et arrondit.
+    places = [f["at"] for f in (glissee, relue())]
+    assert all(abs(a - b) <= 1 for a, b in zip(*places)), places
     # Cachée le temps d'une capture, puis revenue où elle était.
     place = relue()["at"]
     b.selection()
@@ -1077,6 +1092,28 @@ def fin(b):
     assert not b.raccourcis(), "le raccourci reste pris après la fin"
 
 
+@verifie
+def fin_de_session(b):
+    """Le bureau s'en va : ce n'est pas une panne, et il n'y a plus où se relancer."""
+    b.fins = (0, 101)
+    reglages_du_systeme = b.travail / "reglages"
+    b.lancer(XDG_CONFIG_HOME=str(reglages_du_systeme))
+    b.processus[1].kill()
+    attendre("l'application arrêtée", lambda: b.application.poll() is not None)
+    time.sleep(3)
+    a_nous = f"XDG_RUNTIME_DIR={b.execution}".encode()
+    restent = []
+    for p in Path("/proc").glob("[0-9]*"):
+        try:
+            if (p / "exe").resolve() == BINAIRE.resolve() and a_nous in (p / "environ").read_bytes():
+                restent.append(p.name)
+        except OSError:
+            continue
+    assert not restent, f"relancée sans bureau : {restent}"
+    incidents = list(reglages_du_systeme.rglob("incidents.log"))
+    assert not incidents, incidents[0].read_text()
+
+
 def essayer(verification):
     """Mène une vérification, et rend vrai si elle échoue."""
     dossier = SORTIE / verification.__name__
@@ -1087,10 +1124,11 @@ def essayer(verification):
             vignette_d_abord(b)
             try:
                 verification(b)
-                assert b.application.poll() in (None, 0), f"arrêtée : {b.application.returncode}"
+                assert b.application.poll() in b.fins, f"arrêtée : {b.application.returncode}"
             except Exception:
                 for ecran in ("WAYLAND-1", "HEADLESS-2"):
-                    b.image(f"echec-{ecran}.png", ecran)
+                    with suppress(Exception):
+                        b.image(f"echec-{ecran}.png", ecran)
                 raise
     except Exception as e:
         echec = (str(e) or type(e).__name__).replace("\n", " ")[:400]

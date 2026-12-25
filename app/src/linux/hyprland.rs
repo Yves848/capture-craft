@@ -17,7 +17,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 
@@ -947,10 +947,29 @@ pub struct Suivi {
     posee: Option<[f64; 2]>,
     essais: u16,
     taille: Option<[f64; 2]>,
+    /// Son coin quand une autre taille lui a été demandée, et quand on l'a retenu.
+    coin: Option<([f64; 2], Instant)>,
+}
+
+impl Suivi {
+    /// Le coin à garder pendant qu'elle change de taille. Hyprland la recentre à chaque taille
+    /// qu'elle demande, et un cran de molette en demande une vingtaine : relu à chaque fois, le
+    /// coin dériverait. Passé [`CALME`], elle est où on l'a mise.
+    fn tenir_le_coin(&mut self, actuel: [f64; 2], maintenant: Instant) -> [f64; 2] {
+        match self.coin {
+            Some((coin, quand)) if maintenant.duration_since(quand) < CALME => coin,
+            _ => {
+                self.coin = Some((actuel, maintenant));
+                actuel
+            }
+        }
+    }
 }
 
 /// Les passes pendant lesquelles on attend qu'une fenêtre annoncée s'ouvre.
 const ESSAIS: u16 = 600;
+/// Après une taille demandée, le temps que Hyprland la donne.
+const CALME: Duration = Duration::from_millis(300);
 
 /// Tient à `place` la fenêtre titrée `titre`, à appeler à chaque passe avant de la montrer.
 /// `clavier` : elle le prend en s'ouvrant. Rend vrai s'il faut y revenir.
@@ -995,25 +1014,42 @@ pub fn tenir_la_taille(titre: &str, taille: [f64; 2], suivi: &mut Suivi) -> bool
     let Some(client) = la_notre(titre) else {
         return suivi.essais < ESSAIS;
     };
-    let [_, _, l, h] = client.cadre;
-    if (l - taille[0]).abs() <= 1.0 && (h - taille[1]).abs() <= 1.0 {
+    let [x, y, l, h] = client.cadre;
+    let pres = |a: f64, b: f64| (a - b).abs() <= 1.0;
+    let prete = pres(l, taille[0]) && pres(h, taille[1]);
+    let coin = suivi.tenir_le_coin([x, y], Instant::now());
+    let place = a_l_interieur(coin, taille, &moniteurs().unwrap_or_default()).map(f64::round);
+    // À l'ouverture, elle est où sa règle l'a mise, fût-ce en partie hors de l'écran.
+    if prete && (suivi.taille.is_none() || place == [x, y]) {
         suivi.taille = Some(taille);
         suivi.essais = 0;
         return false;
     }
-    let moniteurs = moniteurs().unwrap_or_default();
-    let _ = faire(&gestes_pour_la_taille(&client, taille, &moniteurs));
-    // Une place à tenir peut dépendre de la taille.
-    suivi.posee = None;
+    let _ = faire(&gestes_pour_la_taille(&client, place, taille));
+    // Sa place ne se repose pas : son coin n'a pas bougé, et elle a pu être déplacée à la main.
     suivi.essais += 1;
     suivi.essais < ESSAIS
 }
 
+/// La fenêtre titrée `titre` va changer de taille : retient son coin avant qu'egui ne le dise à
+/// Hyprland, qui la recentre aussitôt.
+pub fn retenir_le_coin(titre: &str, suivi: &mut Suivi) {
+    if let Some(client) = la_notre(titre) {
+        let ([x, y, ..], maintenant) = (client.cadre, Instant::now());
+        let coin = suivi.tenir_le_coin([x, y], maintenant);
+        suivi.coin = Some((coin, maintenant));
+    }
+}
+
+/// Au bord de l'écran, une fenêtre grandit vers l'intérieur : ses commandes en sortiraient.
+fn a_l_interieur(coin: [f64; 2], taille: [f64; 2], moniteurs: &[Moniteur]) -> [f64; 2] {
+    le_plus_proche(coin, moniteurs).map_or(coin, |m| m.contenir(coin, taille))
+}
+
 /// Hyprland redimensionne autour du milieu : le bouton qui réduit une palette s'en irait de
 /// dessous le pointeur.
-fn gestes_pour_la_taille(client: &Client, [l, h]: [f64; 2], moniteurs: &[Moniteur]) -> [String; 2] {
-    let (fenetre, [x, y, ..]) = (fenetre_lua(client), client.cadre);
-    let place = le_plus_proche([x, y], moniteurs).map_or([x, y], |m| m.contenir([x, y], [l, h]));
+fn gestes_pour_la_taille(client: &Client, place: [f64; 2], [l, h]: [f64; 2]) -> [String; 2] {
+    let fenetre = fenetre_lua(client);
     [
         format!("window.resize({{x={l}, y={h}, window={fenetre}}})"),
         deplacement(&fenetre, place),
@@ -2211,20 +2247,31 @@ mod tests {
     /// pour la déployer n'était plus sous le pointeur.
     #[test]
     fn une_fenetre_redimensionnee_garde_son_coin() {
-        let client = |cadre| Client {
-            cadre,
-            ..client("palette", "1", 0)
+        let palette = client("palette", "1", 0);
+        let ecrans = ecrans();
+        let gestes = |coin, taille| {
+            gestes_pour_la_taille(&palette, a_l_interieur(coin, taille, &ecrans), taille)
         };
-        let gestes = |c: &Client, taille| gestes_pour_la_taille(c, taille, &ecrans());
-        let coin = |c: &Client, place| deplacement(&fenetre_lua(c), place);
-        let grande = client([644., 618., 635., 145.]);
-        let reduite = gestes(&grande, [400., 54.]);
+        let vers = |place| deplacement(&fenetre_lua(&palette), place);
+        let reduite = gestes([644., 618.], [400., 54.]);
         assert!(reduite[0].starts_with("window.resize({x=400, y=54, "));
-        assert_eq!(reduite[1], coin(&grande, [644., 618.]));
+        assert_eq!(reduite[1], vers([644., 618.]));
         // Au bord, elle grandit vers l'intérieur : ses commandes sortiraient de l'écran.
-        let au_bord = client([1000., 750., 400., 54.]);
-        let deployee = gestes(&au_bord, [635., 145.]);
-        assert_eq!(deployee[1], coin(&au_bord, [805., 665.]));
+        assert_eq!(gestes([1000., 750.], [635., 145.])[1], vers([805., 665.]));
+    }
+
+    /// Vu sous Hyprland : une épingle glissée puis réduite dérivait de quelques points à chaque
+    /// cran, et revenait avant cela à l'endroit de son ouverture.
+    #[test]
+    fn le_coin_tenu_est_celui_d_avant_le_changement_de_taille() {
+        let (mut suivi, debut) = (Suivi::default(), Instant::now());
+        assert_eq!(suivi.tenir_le_coin([629., 334.], debut), [629., 334.]);
+        // Hyprland l'a recentrée entre deux passes.
+        let ensuite = debut + CALME / 2;
+        assert_eq!(suivi.tenir_le_coin([635., 338.], ensuite), [629., 334.]);
+        // Plus tard, elle a été glissée ailleurs : c'est là qu'elle reste.
+        let apres = debut + CALME;
+        assert_eq!(suivi.tenir_le_coin([700., 400.], apres), [700., 400.]);
     }
 
     /// 129.1 : au milieu de l'écran, le panneau couvrait la zone, et la prise s'arrêtait.

@@ -3863,7 +3863,7 @@ impl Appli {
             .and_then(|c| c.edition.prendre_la_zone_a_detourer());
         if let Some(zone) = tracee {
             self.reglages.detourer = false;
-            if !self.refuser_un_tampon_confidentiel()
+            if !self.refuser_un_tampon()
                 && let Some(c) = &self.capture
             {
                 match tampons::morceau_a_detourer(&c.ouvert.origine, c.edition.document(), zone) {
@@ -3879,7 +3879,7 @@ impl Appli {
             && let Some(dialogue) = self.detourage.take()
             && let Issue::Ajouter(image) = issue
             // Le profil a pu changer dans les réglages, dialogue ouvert.
-            && !self.refuser_un_tampon_confidentiel()
+            && !self.refuser_un_tampon()
         {
             let (morceau, zone) = dialogue.morceau();
             if self.tampon_bloque(morceau, zone) {
@@ -3896,7 +3896,7 @@ impl Appli {
                 }
                 Demande::Detourer(oui) => {
                     self.reglages.detourer =
-                        oui && self.capture.is_some() && !self.refuser_un_tampon_confidentiel();
+                        oui && self.capture.is_some() && !self.refuser_un_tampon();
                     if let Some(c) = &mut self.capture {
                         c.edition.abandonner_geste();
                     }

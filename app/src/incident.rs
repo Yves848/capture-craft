@@ -198,6 +198,10 @@ fn apres(relance: usize, vecu: Duration) -> Apres {
 pub fn finir(cause: &str) -> ! {
     // Une seconde panique, pendant qu'on traite la première : il n'y a plus rien à tenter.
     if !EN_COURS.swap(true, Ordering::SeqCst) {
+        #[cfg(target_os = "linux")]
+        if crate::linux::bureau_parti() {
+            s_arreter();
+        }
         if let Ok(fichier) = fichier() {
             let _ = noter(&fichier, &entree(cause));
         }
@@ -372,7 +376,8 @@ mod tests {
             carte_perdue(wgpu::DeviceLostReason::Destroyed, "Device destroyed"),
             None
         );
-        let cause = carte_perdue(wgpu::DeviceLostReason::Unknown, "Not enough memory left").unwrap();
+        let cause =
+            carte_perdue(wgpu::DeviceLostReason::Unknown, "Not enough memory left").unwrap();
         assert!(cause.contains("Not enough memory left"), "{cause}");
     }
 

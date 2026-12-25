@@ -40,6 +40,18 @@ impl Cible {
     }
 }
 
+/// À qui est une fenêtre de l'inventaire du Mac. Celles du système, au-dessus du niveau des
+/// applications, ne sont à personne : elles gênent une prise et ne se choisissent pas. Les nôtres
+/// restent à nous : le panneau du défilement, tenu devant, est au niveau 3.
+#[cfg(any(test, target_os = "macos"))]
+pub(super) fn proprietaire(pid: u32, numero: u32, niveau: i64, a_nous: bool) -> u32 {
+    if a_nous || (numero != 0 && niveau == 0) {
+        pid
+    } else {
+        0
+    }
+}
+
 /// Les tests et les copies d'écran de démonstration n'interrogent jamais le
 /// bureau de la machine hôte.
 fn factice() -> bool {
@@ -337,6 +349,14 @@ mod tests {
         ] {
             assert_eq!(devant(f, Some(zone)), Some(Obstacle::Fenetre));
         }
+        // Sur le Mac, il est tenu devant au niveau 3, comme la barre des menus à un autre.
+        let sur_mac = |pid, niveau| Cible {
+            pid: proprietaire(pid, 12, niveau, pid == NOUS),
+            ..panneau(700.)
+        };
+        assert_eq!(devant(sur_mac(NOUS, 3), Some(zone)), None);
+        assert_eq!(devant(sur_mac(9, 24), Some(zone)), Some(Obstacle::Fenetre));
+        assert_eq!([sur_mac(9, 24).pid, sur_mac(9, 0).pid], [0, 9]);
         // Les deux à la fois : la fenêtre étrangère l'emporte.
         let pile = [panneau(600.), fenetre(9, "Messagerie", 700.), cible.clone()];
         assert_eq!(

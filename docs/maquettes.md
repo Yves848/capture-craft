@@ -65,13 +65,14 @@ déjà faite se reprend quand même, au cas où le contrôle se tromperait.
 
 ## Format de travail
 
-Le JSON privé `capture-craft/maquette`, version 1, contient les empreintes
+Le JSON privé `capture-craft/maquette`, version 1 ou 2, contient les empreintes
 `origine` et `document`, la `zone` visible et les `variantes`. Leur `position`
 désigne un état de l’`historique` à partir de zéro. Chaque état enregistre
 les opérations dans l’ordre, les paramètres du ticket et son éventuel
 `accord`. Le champ `descriptif` n’est présent que si l’auteur a réécrit la
-liste des retouches ; une version antérieure de l’application refuse alors
-le fichier. Une opération indique son `action`, sa `source`, sa `destination`,
+liste des retouches : le fichier passe en version 2, qu’une version antérieure
+de l’application refuse. Un texte jugé sensible n’empêche pas d’ouvrir un
+fichier plus ancien, mais il se corrige avant d’enregistrer. Une opération indique son `action`, sa `source`, sa `destination`,
 son activation, le fond explicite éventuel, la présentation et la décision
 de superposition. Un composant est toujours prélevé dans l’observation
 protégée. Il ne contient aucun tampon de pixels dans le projet.
