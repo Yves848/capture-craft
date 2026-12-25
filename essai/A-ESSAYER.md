@@ -11,6 +11,9 @@ pas signés pour être distribués.
 Les mêmes sur le PC et sur le Mac, dans l'ordre d'une journée. Rends le résultat **par système** :
 « PC : 1 à 6 bons, 7 échoue », par exemple.
 
+**Avant le premier, quitte la version installée**, depuis le menu de son icône : elle garde le
+raccourci et répondrait à la place de celle-ci. Ouvre ensuite l'application de ce dossier.
+
 1. **Lancer, puis capturer.** `Impr. écran` sur le PC, `⇧⌘4` sur le Mac.
    Les écrans se figent, nets, sans rien par-dessus.
 2. **Une zone.** Trace-la, `Entrée`, puis colle dans Teams et dans Outlook.

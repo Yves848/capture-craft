@@ -156,8 +156,9 @@ sont trouvés, et eux seuls.
 | Partage réseau SMB monté sur le Mac | `ccraft` y enregistre, même quand le partage refuse l'écriture forcée jusqu'au disque |
 | Firefox, WebKit, Chromium et Edge | La page produite par **Faire relire** |
 
-Aucune fenêtre n'a été maniée sur un vrai bureau Mac ou Windows pendant ce suivi. Les critères qui
-le demandent restent ouverts : un test automatique n'y répond pas.
+Sur un vrai Mac, les dix gestes de l'essai court passent avec la 1.0.2 installée (Yves, le
+2026-12-25). Les corrections de ce suivi n'y ont pas encore été maniées, ni sur un vrai bureau
+Windows. Les critères qui le demandent restent ouverts : un test automatique n'y répond pas.
 
 ## Limites connues
 

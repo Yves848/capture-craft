@@ -74,16 +74,19 @@ PC *et* sur le Mac : la capture, le presse-papiers, le clavier et les fenêtres 
 différent. Un résultat se note ici, à sa date. « Geste N » renvoie à l'essai court,
 `essai/A-ESSAYER.md` ; les autres se suivent dans `essai/NOTES-PAR-VERSION.md` (issue #57).
 
+Le 2026-12-25, Yves rend les dix gestes bons sur le Mac. L'application ouverte ce jour-là était la
+1.0.2 installée : les corrections de !160 (issue #303) n'y sont pas.
+
 | Entrée | Couverte par | PC | Mac |
 |---|---|---|---|
-| A-15 La chaîne | gestes 1, 2 et 4 | à voir | à voir |
-| A-30 La densité, A-31 Copier, A-35 Le cadre | geste 2 | à voir | à voir |
-| A-34 La fenêtre avec son ombre | geste 3 | à voir | à voir |
-| A-32, A-33 et A-44 La vignette | geste 4 | à voir | à voir |
-| A-13, A-14 L'éditeur, A-16 Les accents | geste 5 | à voir | à voir |
-| A-19 La bibliothèque | geste 6 | à voir | à voir |
-| A-40 Le texte reconnu | geste 7, sans les codes QR | à voir | à voir |
-| A-38 Les préréglages | geste 9 | à voir | à voir |
+| A-15 La chaîne | gestes 1, 2 et 4 | à voir | 1.0.2, vu |
+| A-30 La densité, A-31 Copier, A-35 Le cadre | geste 2 | à voir | 1.0.2, vu |
+| A-34 La fenêtre avec son ombre | geste 3 | à voir | 1.0.2, vu |
+| A-32, A-33 et A-44 La vignette | geste 4 | à voir | 1.0.2, vu |
+| A-13, A-14 L'éditeur, A-16 Les accents | geste 5 | à voir | 1.0.2, vu |
+| A-19 La bibliothèque | geste 6 | à voir | 1.0.2, vu |
+| A-40 Le texte reconnu | geste 7, sans les codes QR | à voir | 1.0.2, vu |
+| A-38 Les préréglages | geste 9 | à voir | 1.0.2, vu |
 | A-21, A-27, A-29, A-36, A-37, A-39, A-41 à A-43, A-46 à A-53 | notes par version | à voir | à voir |
 
 ### A-53 — La capture pour le presse-papiers seulement
