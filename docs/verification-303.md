@@ -134,14 +134,10 @@ fenêtres passent par un code différent sur le PC et sur le Mac.
 | --- | --- | --- | --- |
 | Linux | 649 réussis | tout réussit | 1 031 réussis, 2 à demander à la main |
 | Windows 11 natif | 649 réussis | tout réussit | 973 réussis, 2 demandent un bureau, 9 à demander à la main |
-| macOS, le 24 décembre | tout réussit | tout réussit | 787 réussis, 3 échecs |
+| macOS, processeur Apple | 649 réussis | tout réussit | 984 réussis, 3 à demander à la main |
 
 Sous Linux, `sh scripts/verifier.sh` passe en entier, avec les 25 contrôles du site. Le banc de la
 carte graphique perdue passe aussi : l'application se relance, puis renonce si la carte ne revient pas.
-
-Sur le Mac, les trois échecs venaient des tests eux-mêmes et sont corrigés depuis. Ni ce correctif
-ni les corrections suivantes n'y ont tourné : à la révision finale, seuls les types du code du Mac
-sont vérifiés. À refaire dès que le Mac répond, avec `sh scripts/construire-sur-mac.sh`.
 
 Sous Windows, l'application tourne sur un vrai Windows 11, sans bureau ouvert : c'est pourquoi deux
 essais, qui créent une vraie fenêtre, y échouent. Ils passent sous Wine. La lecture de texte de
@@ -156,7 +152,7 @@ sont trouvés, et eux seuls.
 | Linux, vrai Hyprland en machine virtuelle, écrans à 1× et 2× | Captures, comparaison, guides, procédures, défilement, épingles, démo et présentation en direct, maniés avec de vraies fenêtres. Banc `scripts/banc-linux` : 43 vérifications sur 43 à la révision finale |
 | Windows 11 natif, sans bureau ouvert | Toutes les suites, la lecture de texte du système et les [mesures de la bibliothèque](mesures-bibliotheque.md) |
 | Windows sous Wine | L'écran figé au pixel près, première et dernière ligne comprises, et les deux essais qui demandent un bureau |
-| Mac, processeur Apple | Construction, suites et lecture de texte du système, le 24 décembre. Pas à la révision finale : le Mac était en veille |
+| Mac, processeur Apple | Toutes les suites à la révision finale, avec la lecture de texte du système |
 | Partage réseau SMB monté sur le Mac | `ccraft` y enregistre, même quand le partage refuse l'écriture forcée jusqu'au disque |
 | Firefox, WebKit, Chromium et Edge | La page produite par **Faire relire** |
 
