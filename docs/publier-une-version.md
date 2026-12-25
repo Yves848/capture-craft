@@ -11,6 +11,9 @@ l'[ADR 0015](adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les
 | `paquets-linux-windows` | runner du P720 | la version testable, tests compris, marquée publiée, puis les archives Windows et Linux, les exécutables Windows signés au nom d'Yves, sauf déclaration (ADR 0052) — `scripts/paquets.sh`, `scripts/signer-windows.sh` |
 | `paquet-macos` | runner du Mac | tests, construction marquée publiée, signature Developer ID, notarisation, archive — `scripts/paquet-macos.sh` |
 | `publier` | runner du P720 | dépose les archives dans le registre de paquets, crée la release, vérifie qu'on les télécharge sans compte — `scripts/publier-version.sh` |
+| `dmg-macos` | runner du Mac | met l'application notarisée dans un DMG signé et notarisé, pour GitHub seul — `scripts/lanceur/dmg-macos.sh` |
+| `miroir-github` | runner du P720 | après `publier`, envoie `main` et l'étiquette à GitHub ; tourne aussi à chaque fusion — `scripts/lanceur/github.py` |
+| `publier-github` | runner du P720 | refait les paquets du lanceur d'ArtCraft et crée la release GitHub — `scripts/lanceur/github.py` |
 
 Le pipeline de chaque demande de fusion rejoue `preparer-version` et la publication à blanc
 pour Windows et Linux, la signature comprise, d'un certificat jetable : une publication qui
@@ -223,13 +226,28 @@ mais elle arrive chez chacun sans geste.
   `CAPTURE_CRAFT_MISES_A_JOUR` lui donne une autre adresse de release que l'API du projet —
   un serveur local, par exemple, qui sert la release, l'archive et `SHA256SUMS`.
 
-## Les paquets du lanceur d'ArtCraft
+## Le miroir GitHub et le lanceur d'ArtCraft
 
-Rien ne les publie encore : ils attendent le dépôt GitHub de #25. Ils se refont des archives d'une
-version, sans rien recompiler ([ADR 0081](adr/0081-le-lanceur-d-artcraft-recoit-ses-paquets-refaits-de-gitlab.md)).
+GitLab reste la source. <https://github.com/Yves848/capture-craft> en reçoit une copie
+([ADR 0081](adr/0081-le-lanceur-d-artcraft-recoit-ses-paquets-refaits-de-gitlab.md)) :
 
-Sur le Mac, dans la session qui signe, le DMG ; sur n'importe quel poste ensuite, les deux autres et
-`SHA256SUMS.txt`. `PAQUETS` est le dossier des trois archives de la version :
+- **`main`**, à chaque fusion, et **les étiquettes dont la release est publiée ici**. Une étiquette
+  dont le pipeline a échoué peut encore être retirée et reposée : elle ne part qu'après `publier`.
+- **Une release par version**, aux noms que lit le lanceur : `…-macos-arm64.dmg`,
+  `…-windows-x64-portable.zip`, `…-linux-x86_64.tar.gz` et `SHA256SUMS.txt`. Ces paquets se refont des
+  archives de la version, sans rien recompiler. La release reste en brouillon jusqu'au dernier fichier.
+
+Le miroir n'envoie jamais de force : un commit posé directement sur GitHub l'arrête, et le job le dit.
+Un échec de ce côté ne retient pas la release de GitLab, donc pas les mises à jour.
+
+**Le jeton** est la variable `GITHUB_JETON_PUBLICATION` du projet, protégée et masquée : seuls `main` et
+les étiquettes `v*` la reçoivent. Il vaut pour ce seul dépôt, avec le droit *Contents* en lecture et
+écriture. À son échéance, Yves en crée un autre, le dépose au coffre et remplace la valeur de la
+variable.
+
+**Refaire les paquets à la main**, `PAQUETS` étant le dossier des trois archives de la version : sur le
+Mac, dans la session qui signe, le DMG ; sur n'importe quel poste ensuite, les deux autres et
+`SHA256SUMS.txt`.
 
 ```sh
 sh scripts/lanceur/dmg-macos.sh PAQUETS/capture-craft-X.Y.Z-macos-arm64.zip PAQUETS
@@ -266,5 +284,11 @@ lanceur : `scripts/lanceur/paquets.py` en porte une copie.
 - **`publier` échoue après la création de la release** — les archives ne se téléchargent pas
   sans compte : la visibilité du registre de paquets du projet (Paramètres › Général ›
   Visibilité). La release reste ; elle ne se recrée pas.
+- **`miroir-github` échoue** : la release de GitLab n'en dépend pas. « HTTP 401 », « Authentication
+  failed » ou « denied » : le jeton est échu, ou n'a plus le droit *Contents*. « que GitLab n'a pas » :
+  quelqu'un a poussé sur GitHub ; reprendre ce commit dans GitLab par une demande de fusion, ou le
+  retirer de GitHub, puis relancer le job.
+- **`publier-github` échoue** : son brouillon est retiré, le job se relance. S'il dit qu'un brouillon
+  existe déjà, le supprimer sur GitHub d'abord. **`dmg-macos`** se relance de même.
 - **Une release publiée est fausse** : elle ne se remplace pas. On publie la version
   suivante.

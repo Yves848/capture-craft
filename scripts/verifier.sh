@@ -186,11 +186,14 @@ if [ -d site/test ]; then
 fi
 
 # Les paquets du lanceur d'ArtCraft (ADR 0081) : un nom qu'il ne lit pas est écarté sans un mot.
+# Et le miroir GitHub qui les publie, contre des dépôts locaux et un faux GitHub.
 lanceur_saute=""
 if [ -f scripts/lanceur/essais.py ]; then
   if command -v python3 >/dev/null 2>&1; then
     python3 -B scripts/lanceur/essais.py > "$journal" 2>&1 \
       || en_echec "paquets du lanceur : tests en échec"
+    python3 -B scripts/lanceur/essais_github.py > "$journal" 2>&1 \
+      || en_echec "miroir GitHub : tests en échec"
   else
     lanceur_saute="les paquets du lanceur (python3 introuvable)"
   fi

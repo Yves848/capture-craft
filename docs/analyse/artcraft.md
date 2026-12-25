@@ -8,8 +8,8 @@
 - **Statut au 2026-12-24 :** le premier message est parti le 2026-11-20, du compte GitHub
   d'Yves ([plan de diffusion](../plan-de-diffusion.md)). L'interface en anglais est livrée
   ([ADR 0025](../adr/0025-l-interface-parle-par-des-catalogues-types-et-sa-langue-se-d.md)). La
-  demande d'entrée au lanceur n'attend plus que les *releases* GitHub à son format (#25), donc le
-  dépôt GitHub et le jeton du pipeline, qu'Yves crée.
+  demande d'entrée au lanceur n'attend plus que la première *release* GitHub à son format (#25) :
+  le dépôt et le jeton du pipeline sont là depuis le 2026-12-25, elle viendra au prochain tag.
 - **Ce que le relevé ci-dessous ne dit plus :** la capture se fait aussi sous Linux, avec Hyprland
   ([ADR 0057](../adr/0057-la-capture-sous-linux-se-fait-sous-hyprland-qui-mene-nos-fen.md)), et une
   démo courte sort en GIF ou en MP4 muet ([manuel](../demo-courte.md)) ; le montage vidéo reste hors
@@ -28,7 +28,7 @@
    l'homonyme d'emblée.
 4. **Capture-Craft est à moitié recevable.** Fait : deux versions publiques, téléchargeables
    sans compte, la version macOS signée Developer ID et notarisée, l'interface en anglais (#26),
-   et des paquets que le lanceur sait lire. Manque le dépôt GitHub qui les publie (#25).
+   et des paquets que le lanceur sait lire. Manque la première *release* GitHub, au prochain tag (#25).
 
 ## La suite ArtCraft
 
@@ -172,7 +172,7 @@ et la 0.2.0 (2026-11-20) sont publiques, téléchargeables sans compte, avec leu
 ([ADR 0015](../adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md)).
 Elles ont figé les versions 1 et 2 du format ; l'ADR 0017 dit comment il continue — un ajout
 ouvre la version suivante. Reste ce
-que lit le lanceur, [au fichier près](#ce-quil-lit-au-fichier-près) : un dépôt GitHub — **#25**. Ses
+que lit le lanceur, [au fichier près](#ce-quil-lit-au-fichier-près) : une *release* GitHub — **#25**. Ses
 trois paquets, DMG compris, sont prêts depuis le 2026-12-24
 ([ADR 0081](../adr/0081-le-lanceur-d-artcraft-recoit-ses-paquets-refaits-de-gitlab.md)).
 
@@ -208,8 +208,8 @@ Prises par Yves le 2026-11-20.
    [artcraft#2148](https://github.com/storytold/artcraft/issues/2148)**, du compte GitHub
    d'Yves, le 2026-11-20.
 2. **Fait : l'interface en anglais** (#26), et **les paquets au format du lanceur** (ADR 0081).
-3. **À faire par Yves : le dépôt GitHub et son jeton** (#25). Une première *release* y suit, que
-   le lanceur doit lire avant la demande.
+3. **Fait : le dépôt GitHub et son jeton** (#25), créés par Yves le 2026-12-25. Une première
+   *release* y suit au prochain tag, que le lanceur doit lire avant la demande.
 4. **La demande sur le lanceur**, comme celles de SolidCraft et MailCraft, en offrant la PR.
    Elle part du compte d'Yves : une session ne parle pas en son nom. Brouillon ci-dessous,
    `<OWNER>`, `<VERSION>` et `<TEAM_ID>` à remplir le jour de l'envoi.
@@ -256,7 +256,7 @@ request on storytold/craft-launcher, and I can prepare the PR.
 
 Titre : `[feature request] Add Capture-Craft (screenshots and markup) as a community app`
 
-`<OWNER>` attend le dépôt GitHub (#25), `<VERSION>` la release qu'il portera, `<TEAM_ID>`
+`<OWNER>` est `Yves848`, `<VERSION>` la première release du miroir (#25), `<TEAM_ID>`
 l'identifiant d'équipe de l'identité Developer ID.
 
 ```markdown

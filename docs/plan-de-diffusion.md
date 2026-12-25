@@ -36,7 +36,7 @@
 | [La vidéo YouTube](presentation/youtube.md) | Retenu | Le geste en 49 secondes, le canal visuel | Kit champ par champ, en français et [en anglais](presentation/youtube.en.md) ; en attente d'Yves |
 | Serveur MCP | Écarté | — | [ADR 0027](adr/0027-les-agents-pilotent-capture-craft-par-un-skill-qui-appelle-c.md) : `ccraft` suffit |
 | Plugin Claude | Écarté | — | Le skill atteint déjà les agents ; pas de place de marché avant le miroir |
-| Le miroir GitHub | En attente | Les *releases* du lanceur, la place d'un plugin | A-26 : dépôt GitHub et jeton du pipeline, chez Yves |
+| [Le miroir GitHub](https://github.com/Yves848/capture-craft) | Retenu | Les *releases* du lanceur, la place d'un plugin | Branché le 2026-12-25 (A-26) ; sa première *release* viendra au prochain tag |
 
 ## Ce que chaque canal retenu porte
 
@@ -137,14 +137,15 @@ sur les *releases* GitHub ; elle attendrait le miroir (A-26) plutôt que de deva
 
 Un dépôt GitHub en miroir, avec les *releases* — le lanceur d'ArtCraft lit des releases GitHub, pas
 des dépôts GitLab. Il conditionne trois canaux : l'entrée au lanceur, la place d'un plugin, et des
-*releases* lisibles par des outils que nous ne tenons pas. Il attend deux gestes d'Yves : le dépôt
-GitHub créé, et son jeton de pipeline déposé au coffre. Tant qu'il manque, A-25 (ArtCraft) reste en
-attente derrière lui.
+*releases* lisibles par des outils que nous ne tenons pas. Yves a créé le dépôt et le jeton du pipeline
+le 2026-12-25 : `main` et les étiquettes publiées y partent
+([publier une version](publier-une-version.md#le-miroir-github-et-le-lanceur-dartcraft)). A-25 (ArtCraft)
+attend encore sa première *release*, au prochain tag.
 
 ## Ce qui attend Yves
 
-1. **Le miroir GitHub (A-26)** — le dépôt, et le jeton du pipeline au coffre. C'est la clé de trois
-   canaux.
+1. **La prochaine version** — son tag donne au miroir GitHub sa première *release*. C'est la clé de
+   trois canaux.
 2. **La publication LinkedIn** — la page à copier est prête ; son adresse rejoindra le site.
 3. **La publication YouTube** — le kit est prêt ; d'abord vérifier si la vidéo est en ligne en
    *Non répertoriée*, puis la passer publique ou la programmer.
