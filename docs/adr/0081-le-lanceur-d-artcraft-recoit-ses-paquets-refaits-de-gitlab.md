@@ -48,8 +48,9 @@ lance. Le pipeline de chaque demande de fusion refait les paquets de Windows et 
 
 - **Ce que ça coûte** : les règles du lanceur sont recopiées dans `paquets.py`. S'il les change,
   rien ici ne le dira : elles se relisent avant la demande au catalogue.
-- **Ce qui reste à brancher** : la publication sur GitHub. Elle attend le dépôt et son jeton, que
-  seul Yves crée. Le job du DMG viendra avec elle : ajouté avant, son échec bloquerait la release
-  GitLab sans que rien ne s'en serve.
+- **La publication sur GitHub** est branchée depuis le 2026-12-25, avec le dépôt et le jeton qu'Yves a
+  créés (`scripts/lanceur/github.py`). GitLab reste la source : `main` et les étiquettes publiées y
+  partent sans jamais forcer, et la release de GitLab n'attend ni le DMG ni GitHub. Une version peut
+  donc manquer un moment sur GitHub ; le pipeline le montre, les installations n'en savent rien.
 - **Ce qui la remettrait en cause** : un lanceur qui lirait d'autres noms, ou des installations qui
   sauraient chercher les deux.

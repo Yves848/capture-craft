@@ -150,7 +150,8 @@ l'[ADR 0003](docs/adr/0003-licence-mit-ou-apache-2-0-sans-dependance-a-copyleft-
 ## Contribuer
 
 Le dépôt vit sur <https://gitlab.yg-devworks.com/yves/capture-craft> ; une contribution y
-passe par une issue, puis une demande de fusion.
+passe par une issue, puis une demande de fusion. <https://github.com/Yves848/capture-craft> en est une
+copie.
 
 Sauf mention contraire explicite de ta part, toute contribution que tu soumets
 intentionnellement pour être incluse dans le projet, au sens de la licence Apache 2.0, est

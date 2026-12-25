@@ -126,7 +126,7 @@ fenêtres passent par un code différent sur le PC et sur le Mac.
 | PC du réseau d’entreprise | [51](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/51) (1, 2) |
 | demande au lanceur | [13](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/13) (3) |
 | décision | [8](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/8) (10) |
-| dépôt GitHub | [25](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/25) (1, 2) |
+| miroir et première *release* GitHub | [25](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/25) (1, 2) |
 
 ## Contrôles automatiques
 

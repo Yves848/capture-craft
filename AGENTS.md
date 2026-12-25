@@ -62,6 +62,8 @@ poser, se proposent à Yves, ils ne se décident pas (ADR 0015).
   publication qui la fait se mettre à jour ; la forme des releases — noms des archives, leur
   dossier, `SHA256SUMS`, l'équipe Developer ID — est un contrat avec chaque installation
   ([docs/publier-une-version.md](docs/publier-une-version.md#une-version-publiée-part-chez-chacun)) ;
+- GitHub n'est qu'une copie, que le pipeline tient : rien ne s'y pousse à la main, un commit que
+  GitLab n'a pas arrête le miroir (ADR 0081) ;
 - chaque tag fige les versions de format qui étaient ouvertes : la 0.1.0 a figé la version 1
   du document, la 0.2.0 sa version 2, la 0.3.0 la version 2 de la configuration, la 0.4.0 sa
   version 3, la 0.5.0 sa version 4, la 0.6.0 la version 3 du document et la version 5 de la

@@ -11,6 +11,10 @@
 # ensuite — Windows et Linux sur le runner du P720, Windows signé (ADR 0047), macOS sur celui
 # du Mac, signée et notarisée —, puis publiée : la release du tag, et ses trois archives,
 # téléchargeables sans compte. docs/publier-une-version.md dit comment.
+#
+# main et les étiquettes publiées partent ensuite vers le miroir GitHub, et chaque version y a
+# sa release, aux noms que lit le lanceur d'ArtCraft (ADR 0081). GitLab reste la source : un
+# échec de ce côté ne retient jamais la release d'ici.
 
 workflow:
   rules:
@@ -107,6 +111,7 @@ version-testable:
     - sh scripts/publier-version.sh --essai preparation /tmp/publication
     # Les mêmes archives, refaites comme les lit le lanceur d'ArtCraft (ADR 0081) ; sans DMG ici.
     - python3 -B scripts/lanceur/paquets.py --essai /tmp/publication /tmp/lanceur
+    - python3 -B scripts/lanceur/github.py publier --essai preparation /tmp/publication /tmp/lanceur
   artifacts:
     name: capture-craft-$CI_COMMIT_SHORT_SHA
     paths:
@@ -151,6 +156,21 @@ paquet-macos:
       - paquets/
     expire_in: 30 days
 
+# Le DMG du lanceur d'ArtCraft, autour de l'application que `paquet-macos` a notarisée. `publier`
+# ne l'attend pas : seule la release GitHub en dépend.
+dmg-macos:
+  stage: construire
+  tags: [macos]
+  needs: [paquet-macos]
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - sh scripts/lanceur/dmg-macos.sh "paquets/capture-craft-${CI_COMMIT_TAG#v}-macos-arm64.zip" paquets
+  artifacts:
+    paths:
+      - paquets/*.dmg
+    expire_in: 30 days
+
 publier:
   extends: .rust
   stage: publier
@@ -160,3 +180,35 @@ publier:
   cache: []
   script:
     - sh scripts/publier-version.sh preparation paquets
+
+# Le miroir GitHub (issue #25) : main, et les étiquettes dont la release est publiée ici — d'où
+# l'attente de `publier` au tag. Jamais de force. Le jeton est une variable protégée : seuls
+# main et les étiquettes v* la reçoivent.
+miroir-github:
+  extends: .rust
+  stage: publier
+  needs:
+    - job: preparer-version
+      artifacts: false
+    - job: publier
+      optional: true
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  variables:
+    # Tout l'historique, et les étiquettes.
+    GIT_DEPTH: "0"
+  cache: []
+  resource_group: miroir-github
+  script:
+    - python3 -B scripts/lanceur/github.py miroir
+
+publier-github:
+  extends: .rust
+  stage: publier
+  needs: [preparer-version, paquets-linux-windows, paquet-macos, dmg-macos, miroir-github]
+  rules:
+    - if: $CI_COMMIT_TAG
+  cache: []
+  script:
+    - python3 -B scripts/lanceur/github.py publier preparation paquets lanceur
