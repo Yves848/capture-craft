@@ -194,6 +194,7 @@ const EPAISSEUR_DES_REGLES: f32 = 18.0;
 /// La couleur des repères, et celle des lignes de rappel de l'aimant.
 const COULEUR_DES_REPERES: Color32 = Color32::from_rgb(0x1f, 0xb6, 0xd6);
 const COULEUR_DES_RAPPELS: Color32 = Color32::from_rgb(0xff, 0x3d, 0x9a);
+use crate::dalles::Dalles;
 use crate::fichiers::{self, Ouvert};
 use crate::flottant;
 use crate::gestionnaire::{
@@ -244,7 +245,7 @@ struct Capture {
     /// Le fichier qu'on a ouvert, s'il en vient d'un.
     depuis: Option<PathBuf>,
     edition: Edition,
-    texture: Option<egui::TextureHandle>,
+    texture: Option<Dalles>,
     /// Le dernier aperçu demandé au fil de rendu.
     demande: Option<Document>,
     /// Les rendus antérieurs à ce numéro appartiennent à une autre capture.
@@ -282,6 +283,8 @@ struct Capture {
     confidentielle: bool,
     prise: Option<crate::selection::DerniereZone>,
     nouvelle_revision: bool,
+    /// Ce que les pages y ont lu : les rouvrir ne relit que ce qui a changé.
+    lecture_des_pages: crate::defilement::LectureDesPages,
 }
 
 /// Une capture faite pour le presse-papiers seulement, ouverte dans l'éditeur (issue #73,
@@ -323,6 +326,7 @@ impl Capture {
             confidentielle: false,
             prise: None,
             nouvelle_revision: false,
+            lecture_des_pages: Default::default(),
         }
     }
 
@@ -1434,9 +1438,8 @@ impl Appli {
     }
 
     /// Accole la capture du fichier `chemin` au côté `cote` de celle qu'on édite (ADR 0036).
-    /// `cote_max` : le plus grand côté d'image que l'écran affiche — un assemblage plus grand
-    /// ne se montrerait pas, il est refusé avant. Rend vrai s'il est fait.
-    fn accoler(&mut self, chemin: &Path, cote: Cote, cote_max: usize) -> bool {
+    /// Rend vrai si c'est fait.
+    fn accoler(&mut self, chemin: &Path, cote: Cote) -> bool {
         let Some(capture) = &mut self.capture else {
             return false;
         };
@@ -1460,16 +1463,6 @@ impl Appli {
                     return false;
                 }
             };
-        let emprise = accole.document.emprise();
-        if emprise.largeur as usize > cote_max || emprise.hauteur as usize > cote_max {
-            let raison = (tr().editeur.image_trop_grande)(
-                emprise.largeur as usize,
-                emprise.hauteur as usize,
-                cote_max,
-            );
-            self.signaler((tr().editeur.impossible_d_accoler)(&nom, &raison));
-            return false;
-        }
         let mut texte = (tr().editeur.accolee)(&accole.nom, cote);
         if accole.cadre_ecarte {
             texte.push_str(tr().editeur.cadre_de_la_piece_ecarte);
@@ -1766,7 +1759,7 @@ impl Appli {
         match choix {
             Some(Reponse::Principale) => {
                 if let Some(cote) = cote {
-                    self.accoler(&chemin, cote, ctx.input(|i| i.max_texture_side));
+                    self.accoler(&chemin, cote);
                 } else {
                     self.ouvrir(Source::Fichier(chemin));
                 }
@@ -3271,12 +3264,14 @@ impl Appli {
                 cle: AUTRES_SORTIES,
                 index: 9,
             } => {
-                if let Some(c) = &self.capture {
+                let prive = self.confidentielle();
+                if let Some(c) = &mut self.capture {
                     match crate::defilement::Pagination::nouvelle(
                         c.edition.document(),
                         &c.ouvert.origine,
                         &self.configuration,
-                        self.confidentielle(),
+                        prive,
+                        std::mem::take(&mut c.lecture_des_pages),
                     ) {
                         Ok(a) => self.pagination = Some(a),
                         Err(e) => self.signaler(e),
@@ -4348,12 +4343,7 @@ impl Appli {
             );
         }
         if let Some(texture) = capture.texture.as_ref().filter(|_| !sur_l_ecran) {
-            peintre.image(
-                texture.id(),
-                affichee,
-                Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-                Color32::WHITE,
-            );
+            texture.peindre(&peintre, affichee);
         }
         // Un filet borde l'image : sombre, elle se perdrait dans la toile. Pour recadrer, plus bas.
         if !recadre && !sur_l_ecran {
@@ -4612,7 +4602,7 @@ impl Appli {
             let gardee = edition.rognage_affiche();
             if let Some(session) = &mut self.session {
                 let montree = sur_l_ecran::Montree {
-                    texture: capture.texture.as_ref().map(egui::TextureHandle::id),
+                    texture: capture.texture.as_ref(),
                     encadree: capture.encadree,
                     emprise: capture.emprise,
                     gardee: capture.gardee,
@@ -5219,15 +5209,6 @@ impl Appli {
         }
         match rendue.image {
             Ok(image) => {
-                let cote_max = ctx.input(|i| i.max_texture_side);
-                if image.size[0] > cote_max || image.size[1] > cote_max {
-                    self.signaler((tr().editeur.image_trop_grande)(
-                        image.size[0],
-                        image.size[1],
-                        cote_max,
-                    ));
-                    return;
-                }
                 capture.affichee = rendue.generation;
                 capture.emprise = rendue.emprise;
                 capture.encadree = rendue.encadree;
@@ -5240,12 +5221,19 @@ impl Appli {
                 if let Some(session) = &mut self.session {
                     session.aplaties = rendue.aplaties;
                 }
-                match &mut capture.texture {
-                    Some(texture) => texture.set(image, TEXTURE_DE_LA_CAPTURE),
-                    None => {
-                        capture.texture =
-                            Some(ctx.load_texture("capture", image, TEXTURE_DE_LA_CAPTURE));
-                    }
+                let avant = capture.texture.take();
+                let ([l, h], pas) = (image.taille, image.pas);
+                // Une fois suffit : chaque annotation demande un nouveau rendu.
+                let a_dire = pas > 1 && avant.as_ref().is_none_or(|t| t.pas != pas);
+                capture.texture = Some(Dalles::charger(
+                    ctx,
+                    "capture",
+                    image,
+                    TEXTURE_DE_LA_CAPTURE,
+                    avant,
+                ));
+                if a_dire {
+                    self.signaler((tr().editeur.image_reduite)(l, h, pas));
                 }
             }
             Err(erreur) => self.signaler((tr().editeur.rendu_echoue)(&erreur)),
@@ -5271,10 +5259,11 @@ impl Appli {
         capture.erreur_apercu = erreur;
         if capture.demande.as_ref() != Some(&apercu) {
             let origine = capture.ouvert.origine.clone();
+            let rendeur = self.rendeur.pour(ctx.input(|i| i.max_texture_side));
             if self.session.is_some() {
-                self.rendeur.demander_detachee(apercu.clone(), origine);
+                rendeur.demander_detachee(apercu.clone(), origine);
             } else {
-                self.rendeur.demander(apercu.clone(), origine);
+                rendeur.demander(apercu.clone(), origine);
             }
             capture.demande = Some(apercu);
             ctx.request_repaint();
@@ -5433,6 +5422,9 @@ impl Appli {
                 .show(ui, |ui| a.afficher(ui, &self.configuration))
                 .inner
             {
+                if let Some(c) = &mut self.capture {
+                    c.lecture_des_pages = a.garder_la_lecture();
+                }
                 self.pagination = None;
                 ctx.request_repaint();
             }
@@ -6665,7 +6657,7 @@ mod tests {
 
     /// Une capture accolée s'annule par Annuler : l'image d'origine de la capture ouverte
     /// revient avec le document, et ce qui s'enregistre ensuite est cohérent. Un assemblage
-    /// plus grand que ce que l'écran affiche est refusé sans rien changer.
+    /// impossible est refusé sans rien changer.
     #[test]
     fn annuler_rend_l_image_d_avant_l_assemblage() {
         use ccraft_coeur::Cote;
@@ -6692,13 +6684,13 @@ mod tests {
         };
         assert_eq!(origine(&appli), (40, 30));
 
-        assert!(!appli.accoler(&teams, Cote::Bas, 50));
+        assert!(!appli.accoler(&racine.join("absente.png"), Cote::Bas));
         assert_eq!(origine(&appli), (40, 30));
         assert!(!appli.est_modifie());
         assert!(appli.message.as_ref().unwrap().erreur);
 
         annoter(&mut appli);
-        assert!(appli.accoler(&teams, Cote::Bas, 8192));
+        assert!(appli.accoler(&teams, Cote::Bas));
         assert_eq!(origine(&appli), (40, 60));
         // L'image a changé : la toile la montre entière, même zoomée avant (issue #56).
         assert_eq!(
@@ -7634,8 +7626,12 @@ mod tests {
 
     impl Banc {
         fn ouvrir(nom: &str) -> Banc {
+            Banc::ouvrir_de(nom, 1600, 1200)
+        }
+
+        fn ouvrir_de(nom: &str, largeur: u32, hauteur: u32) -> Banc {
             let racine = dossier(nom);
-            let grande = ranger_de(&racine, 5, "Safari", 1600, 1200);
+            let grande = ranger_de(&racine, 5, "Safari", largeur, hauteur);
             let ctx = egui::Context::default();
             apparence::installer(&ctx);
             let appli = Appli::new(&ctx, Some(grande), Ok(racine.clone()), sans_configuration());
@@ -7768,6 +7764,69 @@ mod tests {
             repeat: false,
             modifiers,
         }
+    }
+
+    /// Critère 133.1 : plus haute que la plus grande texture de l'écran (2 048 px ici), une
+    /// capture s'affiche en entier, s'annote au bon endroit et s'enregistre à sa taille.
+    #[test]
+    fn une_capture_plus_haute_que_la_texture_s_affiche_et_s_annote() {
+        let mut b = Banc::ouvrir_de("dalles", 600, 5000);
+        let dit = b.appli.message.as_ref().map_or("", |m| &m.texte);
+        assert!(!dit.contains("5000"), "{dit}");
+        let voulue = b.capture().image_a_l_ecran.unwrap();
+        let peinte = |b: &Banc| {
+            b.formes
+                .iter()
+                .filter_map(|f| match f {
+                    egui::Shape::Mesh(m) => Some(m.calc_bounds()),
+                    _ => None,
+                })
+                // Le fond de la toile et les icônes des barres sont des maillages aussi.
+                .filter(|r| r.width() > 50.0 && r.min != Pos2::ZERO)
+                .collect::<Vec<_>>()
+        };
+        let dalles = peinte(&b);
+        assert_eq!(dalles.len(), 3, "{dalles:?}");
+        let tout = dalles.iter().copied().reduce(|a, b| a.union(b)).unwrap();
+        assert!(
+            tout.expand(0.01).contains_rect(voulue),
+            "{tout:?} pour {voulue:?}"
+        );
+        // Bord à bord, au bit près : ni jour, ni recouvrement.
+        for d in dalles.windows(2) {
+            assert_eq!(d[0].bottom(), d[1].top());
+        }
+
+        // Un rectangle à cheval sur la dernière couture, à 4 096 px.
+        b.appli.choisir_outil(Outil::Rectangle);
+        b.passe(vec![]);
+        let (cadre, s) = b.capture().cadre.unwrap();
+        b.glisser(cadre.min + vec2(100.0, 4000.0) * s, vec2(300.0, 200.0) * s);
+        assert_eq!(b.annotations(), 1);
+        let genre = b.capture().edition.document().annotations[0].clone();
+        let super::Annotation::Rectangle { zone, .. } = genre else {
+            panic!("{genre:?}");
+        };
+        let pres = |a: f32, b: f32| (a - b).abs() <= 10.0;
+        assert!(pres(zone.x, 100.) && pres(zone.y, 4000.), "{zone:?}");
+        assert!(
+            pres(zone.largeur, 300.) && pres(zone.hauteur, 200.),
+            "{zone:?}"
+        );
+
+        // Zoomée, la même image reste en place, et seule la part visible se peint.
+        for _ in 0..12 {
+            b.passe(vec![touche(Key::Equals, true, Modifiers::COMMAND)]);
+        }
+        assert!(b.zoom() >= 1.0, "{}", b.zoom());
+        assert!((1..=2).contains(&peinte(&b).len()));
+
+        assert!(b.appli.enregistrer());
+        let c = b.capture();
+        let plat = c.ouvert.origine.aplatir(c.edition.document()).unwrap();
+        assert_eq!((plat.largeur(), plat.hauteur()), (600, 5000));
+        let encre = |y| (0..600).any(|x| plat.pixel(x, y) != [90, 120, 200, 255]);
+        assert!(encre(4096) && !encre(3900) && !encre(4300));
     }
 
     #[test]
@@ -8358,7 +8417,7 @@ mod tests {
             .unwrap()
             .edition
             .rogner(Some(px(0, 0, 500, 400)));
-        assert!(banc.appli.accoler(&piece, ccraft_coeur::Cote::Bas, 8192));
+        assert!(banc.appli.accoler(&piece, ccraft_coeur::Cote::Bas));
         let dit = &banc.appli.message.as_ref().unwrap().texte;
         assert!(
             dit.contains(tr().editeur.annotations_fixees),

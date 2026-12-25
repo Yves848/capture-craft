@@ -1,7 +1,7 @@
 //! La session sans fenêtre à capturer : les vues lui arrivent une à une, comme de la prise.
 use super::*;
 
-const LARGEUR: u32 = 240;
+pub(super) const LARGEUR: u32 = 240;
 
 fn melanger(n: u32) -> u32 {
     let n = (n ^ n >> 15).wrapping_mul(0x2c1b_3c6d);
@@ -9,7 +9,7 @@ fn melanger(n: u32) -> u32 {
 }
 
 /// Une ligne de contenu de 20 px, différente des autres.
-fn page(hauteur: u32) -> ImageRvba {
+pub(super) fn page(hauteur: u32) -> ImageRvba {
     let mut pixels = vec![255; (LARGEUR * hauteur * 4) as usize];
     for y in 0..hauteur {
         for x in 0..LARGEUR {
@@ -26,7 +26,7 @@ fn page(hauteur: u32) -> ImageRvba {
     ImageRvba::new(LARGEUR, hauteur, pixels).unwrap()
 }
 
-fn vue(page: &ImageRvba, y: u32) -> ImageRvba {
+pub(super) fn vue(page: &ImageRvba, y: u32) -> ImageRvba {
     let r = RectPx {
         x: 0,
         y,
@@ -36,7 +36,7 @@ fn vue(page: &ImageRvba, y: u32) -> ImageRvba {
     ccraft_coeur::decouper(page, Some(r)).unwrap()
 }
 
-fn session() -> Session {
+pub(super) fn session() -> Session {
     let cible = Cible {
         id: "1".into(),
         pid: 1,
@@ -56,7 +56,7 @@ fn session() -> Session {
 }
 
 /// Une vue stable, puis son raccord : la prise la rend deux fois de suite.
-fn prendre(s: &mut Session, ctx: &egui::Context, image: &ImageRvba) {
+pub(super) fn prendre(s: &mut Session, ctx: &egui::Context, image: &ImageRvba) {
     s.recue(ctx, image.clone());
     s.recue(ctx, image.clone());
     while let Some(rx) = s.calcul.take() {
@@ -202,6 +202,6 @@ fn un_conflit_montre_les_deux_versions_du_meme_endroit() {
         &ccraft_coeur::decouper(&changee, Some(d.zone)).unwrap()
     );
     // La portion vérifiée reprend sans garder le désaccord à l'écran.
-    s.garder_la_portion();
+    s.garder_la_portion(&ctx);
     assert!(s.desaccord.is_none() && s.incident.is_none());
 }

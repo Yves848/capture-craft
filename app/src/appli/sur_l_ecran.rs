@@ -27,6 +27,7 @@ use crate::apparence;
 use crate::chrome::{self, Article, Element, Evenement, Genre, Groupe};
 use crate::composants;
 use crate::configuration::Partage;
+use crate::dalles::Dalles;
 use crate::fichiers;
 use crate::flottant;
 use crate::icones::Icone;
@@ -80,8 +81,8 @@ pub struct Depart {
 }
 
 /// Le dernier rendu de la capture.
-pub(super) struct Montree {
-    pub texture: Option<egui::TextureId>,
+pub(super) struct Montree<'a> {
+    pub texture: Option<&'a Dalles>,
     pub encadree: bool,
     /// Ce que couvre la texture, cadre compris, et la zone gardée qu'elle montre.
     pub emprise: Emprise,
@@ -169,13 +170,11 @@ impl Session {
             // Un cadre déborde de la zone : sur l'écran voilé, il se voit entier.
             Some(texture) if montree.encadree && gardee == zone => {
                 peintre.rect_filled(cadre, 0.0, VOILE_DU_ROGNAGE);
-                peintre.image(texture, rendue, tout, blanc);
+                texture.peindre(peintre, rendue);
             }
             Some(texture) => {
                 let commune = a_l_ecran.intersect(sur_l_origine(cadre, s, gardee));
-                peintre
-                    .with_clip_rect(commune)
-                    .image(texture, rendue, tout, blanc);
+                texture.peindre(&peintre.with_clip_rect(commune), rendue);
                 voiler(a_l_ecran);
             }
             None => voiler(a_l_ecran),

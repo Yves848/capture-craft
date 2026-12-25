@@ -10,7 +10,7 @@ pub use bandes::Estimation;
 pub use pages::{Decoupe, pdf};
 pub use raccord::Conflit;
 use std::collections::{BTreeMap, BTreeSet};
-pub use texte::{Index, plages};
+pub use texte::{Index, plages, plages_ancrees};
 
 const COTE: i32 = 128;
 const FIXE: i32 = -1_000_000_000;
@@ -20,6 +20,8 @@ const COUT: usize = SURFACE * 6 + 256;
 pub const BUDGET: usize = 192 * 1024 * 1024;
 pub const LIMITE_VUE: u64 = 12_000_000;
 pub const LIMITE_IMAGE: u64 = 32_000_000;
+/// L'aperçu de la carte tient dans 12 Mio, quelle que soit la forme de la prise.
+const PIXELS_DE_LA_CARTE: f64 = 3_000_000.;
 type Pixel = [u8; 4];
 type Point = (i32, i32);
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,7 +36,14 @@ pub enum Incident {
     Ambigu,
     Modifie,
     Trou,
+    /// Le budget des tuiles est plein : une prise de plus n'y tient pas.
     Budget,
+    /// Plus de [`LIMITE_IMAGE`] d'un seul tenant.
+    Surface,
+    /// Plus de morceaux qu'une découpe n'en compte.
+    Morceaux,
+    /// Les images d'un PDF passent sa limite.
+    PdfTropLourd,
     Dimensions,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,6 +102,9 @@ pub struct Planche {
     historique: Vec<Etat>,
     budget: usize,
     conflit: Option<Conflit>,
+    /// On s'en tient à cette part de l'enveloppe, sans trou. Le reste attend dans les tuiles.
+    portion: Option<Vue>,
+    version: u64,
 }
 fn adresse((x, y): Point) -> (Point, usize) {
     (
@@ -141,6 +153,8 @@ impl Planche {
             historique: vec![],
             budget: budget.min(BUDGET),
             conflit: None,
+            portion: None,
+            version: 0,
         };
         let vue = bandes.interieur(image)?;
         p.inserer(image, vue)?;
@@ -149,8 +163,14 @@ impl Planche {
     pub fn derniere(&self) -> Vue {
         self.historique.last().unwrap().point
     }
+    /// Ce que montre le rendu : l'enveloppe des vues, ou la portion à laquelle on s'en tient.
     pub fn cadre(&self) -> Vue {
-        self.historique.last().unwrap().cadre
+        self.portion
+            .unwrap_or_else(|| self.historique.last().unwrap().cadre)
+    }
+    /// Change avec tout ce qui change le rendu : deux fois la même, l'image n'a pas bougé.
+    pub fn version(&self) -> u64 {
+        self.version
     }
     pub fn vues(&self) -> impl Iterator<Item = Vue> + '_ {
         self.historique.iter().map(|e| e.point)
@@ -162,9 +182,11 @@ impl Planche {
         self.bandes
     }
     pub fn complete(&self) -> bool {
-        self.historique
-            .last()
-            .is_some_and(|e| e.cadre.surface() == e.mobile)
+        self.portion.is_some()
+            || self
+                .historique
+                .last()
+                .is_some_and(|e| e.cadre.surface() == e.mobile)
     }
     pub fn dimensions(&self, fixes: bool) -> [u32; 2] {
         let v = self.cadre();
@@ -174,6 +196,17 @@ impl Planche {
             Bandes::default()
         };
         [v.largeur + b.gauche, v.hauteur + b.haut + b.bas]
+    }
+    /// Où tombe, dans le rendu, le coin de la toute première vue : le seul point du contenu
+    /// que rien ne déplace. Hors de l'image quand la portion gardée ne le contient pas.
+    pub fn ancre(&self, fixes: bool) -> [i32; 2] {
+        let v = self.cadre();
+        let b = if fixes {
+            self.bandes
+        } else {
+            Bandes::default()
+        };
+        [b.gauche as i32 - v.x, b.haut as i32 - v.y]
     }
     fn pixel(&self, p: Point) -> Option<Pixel> {
         let (cle, i) = adresse(p);
@@ -236,6 +269,8 @@ impl Planche {
             e.mobile += ancien.mobile;
         }
         self.historique.push(e);
+        self.portion = None;
+        self.version += 1;
         Ok(ajout)
     }
     pub fn annuler(&mut self) -> bool {
@@ -243,6 +278,8 @@ impl Planche {
             return false;
         }
         self.conflit = None;
+        self.portion = None;
+        self.version += 1;
         let id = self.historique.len() as u16;
         let v = self.historique.pop().unwrap().point;
         for y in 0..v.hauteur + self.bandes.haut + self.bandes.bas {
@@ -284,7 +321,7 @@ impl Planche {
             return Err(Incident::Dimensions);
         }
         if u64::from(r.largeur) * u64::from(r.hauteur) > LIMITE_IMAGE {
-            return Err(Incident::Budget);
+            return Err(Incident::Surface);
         }
         let mut pixels = Vec::with_capacity(r.largeur as usize * r.hauteur as usize * 4);
         let b = if fixes {
@@ -307,7 +344,21 @@ impl Planche {
     }
     pub fn apercu(&self, max: u32, fixes: bool) -> ImageRvba {
         let [l, h] = self.dimensions(fixes);
-        let pas = l.max(h).div_ceil(max.clamp(1, 2048));
+        self.reduite(l.max(h).div_ceil(max.clamp(1, 2048)), fixes)
+    }
+    /// L'aperçu que porte la carte des prises : 480 px dans sa longueur, ou assez de points
+    /// dans sa largeur pour qu'une page très haute s'y reconnaisse, sans dépasser
+    /// [`PIXELS_DE_LA_CARTE`].
+    pub fn apercu_de_la_carte(&self, fixes: bool) -> ImageRvba {
+        let [l, h] = self.dimensions(fixes);
+        let surface = f64::from(l) * f64::from(h);
+        let borne = (surface / PIXELS_DE_LA_CARTE).sqrt().ceil() as u32;
+        let etroit = l.min(h).div_ceil(240).max(borne);
+        self.reduite(l.max(h).div_ceil(480).min(etroit), fixes)
+    }
+    /// Un pixel sur `pas`, dans les deux sens.
+    fn reduite(&self, pas: u32, fixes: bool) -> ImageRvba {
+        let [l, h] = self.dimensions(fixes);
         let b = if fixes {
             self.bandes
         } else {

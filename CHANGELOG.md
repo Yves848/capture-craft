@@ -79,6 +79,17 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   pour une modification (#129, #130, #131).
 - La carte du défilement numérote les vues, hachure les trous et dit où aller. Une
   zone qui ne défile pas et une page sans fin s’annoncent (#130, #131, #132, #135).
+- Une capture très haute ou très large s’affiche dans l’éditeur, au lieu d’une roue sans
+  fin. La carte des prises reste lisible, et visible pendant un raccord (#133).
+- Avec un trou, **Garder la partie complète** termine sans annuler vue par vue. Après un
+  grand saut, un seul **Reprendre** suffit (#131).
+- Les limites de taille et de mémoire se disent avant d’être atteintes, avec la sortie
+  possible (#133, #135).
+- **Pages** d’une capture en défilant : elles tiennent dans la petite fenêtre, gardent la
+  lecture et les coupures, et comptent les pages écrites. Disque plein, dossier protégé et
+  dossier déjà là ont chacun leur message (#134, #135).
+- Sous Hyprland, le panneau du défilement a un fond et ne bloque plus une fenêtre en plein
+  écran, sauf s’il couvre la zone tracée (#129, #132).
 - **Contrôle d’une maquette** : une page vide ou défilée n’est plus déclarée conforme, et
   `ccraft maquette controle` rend alors le code 3 (#127).
 - **Retoucher une copie** : un libellé s’estime sur le texte réel, l’alignement va aussi

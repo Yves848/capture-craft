@@ -1214,10 +1214,10 @@ pub static TEXTES: Textes = Textes {
         depose_pour_ouvrir: "Dépose pour ouvrir cette capture",
         ton_texte: "Ton texte",
         aide_de_la_saisie: "Entrée : valider · Maj+Entrée : à la ligne · Échap : annuler",
-        image_trop_grande: |l, h, max| {
+        image_reduite: |l, h, pas| {
             format!(
-                "Image de {l} × {h} pixels : plus grande que ce que cet écran affiche ({max} \
-                 pixels de côté au plus)"
+                "Image de {l} × {h} pixels : elle s'affiche {pas} fois plus petite, faute de \
+                 mémoire. Elle s'enregistre entière."
             )
         },
         bibliotheque_ne_s_ouvre_pas: "La bibliothèque ne s'ouvre pas",
@@ -2428,7 +2428,6 @@ pub static TEXTES: Textes = Textes {
         rectifier: "Corriger ma réponse",
     },
     defilement: Defilement {
-        unite: "Mio",
         acquises: |n| {
             if n <= 1 {
                 format!("{n} vue acquise")
@@ -2458,6 +2457,58 @@ pub static TEXTES: Textes = Textes {
         nouvelle: "Nouvelle vue",
         a_verifier: "Vue à vérifier, entourée sur la carte.",
         bloc_droite: "La coupure de droite traverse du contenu. Vérifie la page voisine.",
+        panneau_devant: "Le panneau de Capture-Craft couvre la zone tracée. Écarte-le, puis reprends.",
+        mesures: |l, h, mpx, mio| {
+            format!("{l} × {h} px · Image {mpx} / 32 Mpx · Mémoire {mio} / 192 Mio")
+        },
+        image_proche: "Bientôt 32 Mpx, la limite de l’éditeur et du PNG entier. Termine ici, ou découpe en pages.",
+        image_pleine: "Plus de 32 Mpx : trop grand pour l’éditeur et le PNG entier. Découpe en pages, ou annule la dernière prise.",
+        memoire_proche: "La mémoire des vues est bientôt pleine. Termine cette prise, puis commences-en une autre.",
+        vue_trop_grande: "La zone tracée dépasse 12 Mpx. Recommence avec une zone plus petite.",
+        trop_de_zones: "Cette image a trop de zones à lire. Lis-la en plusieurs parties.",
+        perdue: "Le raccord s’est arrêté et la prise est perdue. Recommence-la.",
+        garder_complete: |l, h| format!("Garder la partie complète ({l} × {h} px)"),
+        partie_gardee: "Seule la partie complète est gardée. Le reste revient avec « Reprendre ».",
+        tout_revoir: "Revenir à la prise entière",
+        refus_vide: "Prends d’abord une vue.",
+        refus_attente: "Une vue attend ta décision. Garde la partie vérifiée, ou reprends le raccord.",
+        refus_trou: "Il manque une zone. Prends-la, ou garde la partie complète.",
+        revenir: "Cette vue ne touche encore rien. Continue vers la dernière vue fiable.",
+        vue_de_cote: "Zone ajoutée. La vue mise de côté attend encore : continue vers elle.",
+        hors_de_l_image: "Une vue attend de côté : elle n’est pas dans l’image.",
+        bouge: "Le contenu bouge sans arrêt, comme une vidéo. Arrête-le, ou recommence avec une zone fixe.",
+        raccord_en_cours: "Raccord en cours…",
+        interrompu: "Export interrompu. Rien n’est resté dans le dossier.",
+        reste: |nom| {
+            format!("Le dossier provisoire « {nom} » n’a pas pu être effacé. Supprime-le.")
+        },
+        protege: "Ce dossier est protégé en écriture. Choisis un autre emplacement.",
+        disque_plein: "Le disque est plein. Libère de la place, ou choisis un autre emplacement.",
+        ecriture: |e| format!("Écriture impossible : {e}"),
+        avancement: |n, total| format!("{n} / {total} pages écrites"),
+        png_trop_grand: |mpx| {
+            format!(
+                "PNG entier fermé : l’image fait {mpx} Mpx, et la limite est de 32 Mpx. « Images numérotées » et « PDF paginé » restent possibles."
+            )
+        },
+        page_trop_grande: "Une page dépasse 32 Mpx. Réduis sa largeur ou sa hauteur.",
+        trop_de_morceaux: "Plus de 4 096 pages. Agrandis leur largeur ou leur hauteur.",
+        pdf_trop_lourd: "Le PDF dépasse 160 Mio. Choisis « Images numérotées ».",
+        introuvable: |q| format!("Rien trouvé pour « {q} »."),
+        autres_lignes: |n| {
+            if n == 1 {
+                "Une ligne de plus. Précise la recherche.".into()
+            } else {
+                format!("{n} lignes de plus. Précise la recherche.")
+            }
+        },
+        prive: "Prise confidentielle : elle ne s’exporte pas en pages.",
+        verifier: "Ce profil demande une vérification, que l’export en pages ne fait pas.",
+        depuis_l_editeur: "Ferme les pages, puis copie ou enregistre la capture depuis l’éditeur.",
+        depuis_la_prise: "Ferme les pages, puis choisis « Ouvrir dans l’éditeur ».",
+        reglages_changes: "Les réglages ont changé. Ferme les pages, puis rouvre-les.",
+        filigrane_prise: "Le filigrane se pose depuis l’éditeur. Ferme les pages, ouvre la prise dans l’éditeur, puis découpe-la de là.",
+        filigrane_illisible: "Le filigrane réglé est illisible. Corrige-le dans les réglages, puis rouvre les pages.",
 
         titre: "Défilement",
         aide: "Trace la zone à faire défiler dans une seule fenêtre.",
@@ -2476,11 +2527,11 @@ pub static TEXTES: Textes = Textes {
         stable: "Vue immobile",
         retour: "Zone déjà acquise",
         ajout: "Zone ajoutée",
-        manque: "Aucun repère commun. Reviens en arrière et prends une zone intermédiaire.",
+        manque: "Aucun repère commun : cette vue est mise de côté. Clique sur « Reprendre », puis reviens vers la dernière vue fiable. Elle se raccordera d’elle-même.",
         doute: "Plusieurs raccords possibles. Cherche un repère distinctif.",
-        change: "Le contenu a changé. Vérifie les deux vues avant de reprendre.",
+        change: "Le contenu a changé. Clique sur « Annuler la dernière prise », puis sur « Reprendre ».",
         trou: "Zone manquante, hachurée sur la carte.",
-        budget: "Limite mémoire atteinte. Termine sur la partie vérifiée ou réduis la zone.",
+        budget: "La mémoire des vues est pleine (192 Mio) : cette vue n’entre plus. Garde la partie vérifiée, puis ouvre-la ou découpe-la en pages.",
         taille: "Dimensions ou densité incompatibles. Reprends la sélection.",
         cible: "Choisis une zone dans une seule fenêtre visible et autorise la capture de cette fenêtre.",
         attente: "En attente de stabilisation",
@@ -2498,7 +2549,6 @@ pub static TEXTES: Textes = Textes {
         carte: "Carte des prises",
         fiable: "Dernière vue fiable",
         conflit: "Vue à vérifier",
-        memoire: "Mémoire des tuiles",
         pages: "Découper et paginer…",
         paginer: "Pages et images",
         png: "PNG entier",
@@ -2511,7 +2561,7 @@ pub static TEXTES: Textes = Textes {
         page: "Page",
         repeter: "Bandes à répéter en pixels",
         exporter: "Exporter dans un nouveau dossier…",
-        existe: "Dossier déjà présent, inaccessible ou écriture interrompue.",
+        existe: "Un dossier « capture-pages » est déjà là. Renomme-le, ou choisis un autre emplacement.",
         ecrit: "Export terminé",
         fermer: "Fermer",
         interrompre: "Interrompre",

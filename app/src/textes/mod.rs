@@ -1013,7 +1013,9 @@ pub struct Editeur {
     pub depose_pour_ouvrir: S,
     pub ton_texte: S,
     pub aide_de_la_saisie: S,
-    pub image_trop_grande: fn(usize, usize, usize) -> String,
+    /// Une image trop lourde pour la mémoire de l'écran : ses dimensions, et combien de fois
+    /// elle s'affiche plus petite.
+    pub image_reduite: fn(usize, usize, usize) -> String,
     pub bibliotheque_ne_s_ouvre_pas: S,
     /// Un fichier tenu près d'un bord de la capture : `Dépose pour l'accoler en bas`.
     pub depose_pour_accoler: fn(Cote) -> S,
@@ -1977,7 +1979,6 @@ pub struct LectureGuide {
 }
 
 pub struct Defilement {
-    pub unite: S,
     /// Le nombre de vues qui ont apporté du contenu.
     pub acquises: fn(usize) -> String,
     /// Où défiler, par le signe : de côté, puis en hauteur. Au moins l'un des deux compte.
@@ -1993,6 +1994,51 @@ pub struct Defilement {
     pub nouvelle: S,
     pub a_verifier: S,
     pub bloc_droite: S,
+    /// Notre panneau couvre la zone tracée.
+    pub panneau_devant: S,
+    /// Les dimensions, puis les mégapixels et les mébioctets pris, déjà écrits.
+    pub mesures: fn(u32, u32, &str, &str) -> String,
+    pub image_proche: S,
+    pub image_pleine: S,
+    pub memoire_proche: S,
+    pub vue_trop_grande: S,
+    pub trop_de_zones: S,
+    /// Le calcul du raccord est mort, et l'assemblage avec lui.
+    pub perdue: S,
+    /// Les dimensions de la plus grande partie sans trou.
+    pub garder_complete: fn(u32, u32) -> String,
+    pub partie_gardee: S,
+    pub tout_revoir: S,
+    pub refus_vide: S,
+    pub refus_attente: S,
+    pub refus_trou: S,
+    pub revenir: S,
+    pub vue_de_cote: S,
+    pub hors_de_l_image: S,
+    pub bouge: S,
+    pub raccord_en_cours: S,
+    pub interrompu: S,
+    /// Le nom d'un dossier provisoire qu'on n'a pas pu effacer.
+    pub reste: fn(&str) -> String,
+    pub protege: S,
+    pub disque_plein: S,
+    /// Toute autre panne d'écriture, avec ce qu'en dit le système.
+    pub ecriture: fn(&str) -> String,
+    pub avancement: fn(usize, usize) -> String,
+    /// Les mégapixels de l'image, déjà écrits.
+    pub png_trop_grand: fn(&str) -> String,
+    pub page_trop_grande: S,
+    pub trop_de_morceaux: S,
+    pub pdf_trop_lourd: S,
+    pub introuvable: fn(&str) -> String,
+    pub autres_lignes: fn(usize) -> String,
+    pub prive: S,
+    pub verifier: S,
+    pub depuis_l_editeur: S,
+    pub depuis_la_prise: S,
+    pub reglages_changes: S,
+    pub filigrane_prise: S,
+    pub filigrane_illisible: S,
 
     pub titre: S,
     pub aide: S,
@@ -2033,7 +2079,6 @@ pub struct Defilement {
     pub carte: S,
     pub fiable: S,
     pub conflit: S,
-    pub memoire: S,
     pub pages: S,
     pub paginer: S,
     pub png: S,

@@ -5,6 +5,7 @@
 use super::linux as natif;
 #[cfg(target_os = "macos")]
 use super::macos as natif;
+use super::nos_fenetres::ACCUEIL;
 #[cfg(target_os = "windows")]
 use super::windows as natif;
 use crate::langue::tr;
@@ -24,10 +25,13 @@ impl Cible {
         let [a, b, w, h] = self.cadre;
         x >= a && x < a + w && y >= b && y < b + h
     }
-    fn recouvre(&self, autre: &Self) -> bool {
+    fn recouvre(&self, [a, b, l, k]: [f64; 4]) -> bool {
         let [x, y, w, h] = self.cadre;
-        let [a, b, l, k] = autre.cadre;
         x < a + l && a < x + w && y < b + k && b < y + h
+    }
+    /// Le panneau qui conduit la capture défilante : notre fenêtre d'accueil.
+    fn est_le_panneau(&self, nous: u32) -> bool {
+        self.pid == nous && self.titre == ACCUEIL
     }
     pub fn relatif(&self, p: [f64; 2]) -> Option<[f32; 2]> {
         let [x, y, w, h] = self.cadre;
@@ -67,12 +71,48 @@ pub fn refus() -> Option<String> {
     (!autorisation.accordee).then_some(autorisation.detail)
 }
 
-fn visible(cible: &Cible, pile: &[Cible]) -> bool {
+/// Ce qui empêche de lire la cible.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Obstacle {
+    /// Une autre fenêtre est devant, ou la cible a changé.
+    Fenetre,
+    /// Notre panneau couvre la zone tracée.
+    Panneau,
+}
+impl Obstacle {
+    fn dit(self) -> String {
+        match self {
+            Obstacle::Fenetre => tr().procedure.hors_perimetre,
+            Obstacle::Panneau => tr().defilement.panneau_devant,
+        }
+        .into()
+    }
+}
+
+/// `pile` va de la fenêtre de devant à celle du fond. Une fenêtre devant la cible, où que ce
+/// soit, arrête tout : elle peut montrer ce qu'on n'a pas voulu capturer, ou cacher ce qu'on
+/// voulait. Avec une `zone` tracée, notre panneau fait exception tant qu'il reste à côté : il
+/// se place forcément devant une fenêtre en plein écran.
+fn obstacle(cible: &Cible, zone: Option<[f64; 4]>, pile: &[Cible], nous: u32) -> Option<Obstacle> {
     let mut memes = pile.iter().enumerate().filter(|(_, c)| c.id == cible.id);
     let Some((i, actuelle)) = memes.next() else {
-        return false;
+        return Some(Obstacle::Fenetre);
     };
-    actuelle == cible && memes.next().is_none() && !pile[..i].iter().any(|f| f.recouvre(cible))
+    if actuelle != cible || memes.next().is_some() {
+        return Some(Obstacle::Fenetre);
+    }
+    let mut panneau = None;
+    for f in pile[..i].iter().filter(|f| f.recouvre(cible.cadre)) {
+        match zone {
+            Some(zone) if f.est_le_panneau(nous) => {
+                if f.recouvre(zone) {
+                    panneau = Some(Obstacle::Panneau);
+                }
+            }
+            _ => return Some(Obstacle::Fenetre),
+        }
+    }
+    panneau
 }
 
 pub fn pointeur() -> Option<([f64; 2], bool)> {
@@ -80,16 +120,25 @@ pub fn pointeur() -> Option<([f64; 2], bool)> {
 }
 
 pub fn prise(cible: &Cible) -> Result<ImageRvba, String> {
-    if factice()
-        || !super::du_systeme(false).autorisation().accordee
-        || !visible(cible, &natif::cibles())
-    {
-        return Err(tr().procedure.hors_perimetre.into());
+    isoler(cible, None)
+}
+
+/// La fenêtre entière, lue pour cette `zone` seulement : notre panneau peut la couvrir ailleurs.
+pub fn prise_autour(cible: &Cible, zone: [f64; 4]) -> Result<ImageRvba, String> {
+    isoler(cible, Some(zone))
+}
+
+fn isoler(cible: &Cible, zone: Option<[f64; 4]>) -> Result<ImageRvba, String> {
+    let degagee = || match obstacle(cible, zone, &natif::cibles(), std::process::id()) {
+        Some(o) => Err(o.dit()),
+        None => Ok(()),
+    };
+    if factice() || !super::du_systeme(false).autorisation().accordee {
+        return Err(Obstacle::Fenetre.dit());
     }
+    degagee()?;
     let image = natif::isoler(cible)?;
-    if !visible(cible, &natif::cibles()) {
-        return Err(tr().procedure.hors_perimetre.into());
-    }
+    degagee()?;
     let [_, _, l, h] = cible.cadre;
     if ((image.largeur() as f64 / l) / (image.hauteur() as f64 / h) - 1.).abs() > 0.03 {
         return Err(tr().procedure.hors_perimetre.into());
@@ -117,6 +166,7 @@ mod tests {
             cadre: [-25., 25., 50., 50.],
             ..a.clone()
         };
+        let visible = |a: &Cible, pile: &[Cible]| obstacle(a, None, pile, 7).is_none();
         assert!(visible(&a, &[a.clone(), b.clone()]));
         assert!(!visible(&a, &[b.clone(), a.clone()]));
         assert!(!visible(&a, &[b]));
@@ -129,6 +179,52 @@ mod tests {
         ));
         assert!(!visible(&a, &[a.clone(), a.clone()]));
         assert!(prise(&a).is_err());
+    }
+
+    /// Une fenêtre en plein écran passe forcément sous le panneau : il ne gêne que sur la zone
+    /// tracée, et c'est lui que le message accuse. Toute autre fenêtre devant la cible, même
+    /// à côté de la zone, arrête la prise comme avant (critère 132.5).
+    #[test]
+    fn le_panneau_ne_gene_que_sur_la_zone_tracee() {
+        const NOUS: u32 = 7;
+        let cible = Cible {
+            id: "1".into(),
+            pid: 1,
+            application: "firefox".into(),
+            titre: "Tableau".into(),
+            cadre: [0., 0., 1280., 800.],
+        };
+        let zone = [40., 100., 600., 500.];
+        let fenetre = |pid, titre: &str, x| Cible {
+            id: "2".into(),
+            pid,
+            application: String::new(),
+            titre: titre.into(),
+            cadre: [x, 120., 475., 560.],
+        };
+        let devant = |f: Cible, zone| obstacle(&cible, zone, &[f, cible.clone()], NOUS);
+        let panneau = |x| fenetre(NOUS, ACCUEIL, x);
+        assert_eq!(devant(panneau(700.), Some(zone)), None);
+        assert_eq!(devant(panneau(600.), Some(zone)), Some(Obstacle::Panneau));
+        assert_eq!(Obstacle::Panneau.dit(), tr().defilement.panneau_devant);
+        // Sans zone tracée, la garde vaut pour la fenêtre entière.
+        assert_eq!(devant(panneau(700.), None), Some(Obstacle::Fenetre));
+        // Une fenêtre qui n'est pas le panneau : une autre application, la même sous notre
+        // titre, ou l'une des nôtres.
+        for f in [
+            fenetre(9, "Messagerie", 700.),
+            fenetre(9, ACCUEIL, 700.),
+            fenetre(NOUS, "Réglages", 700.),
+            fenetre(0, "", 700.),
+        ] {
+            assert_eq!(devant(f, Some(zone)), Some(Obstacle::Fenetre));
+        }
+        // Les deux à la fois : la fenêtre étrangère l'emporte.
+        let pile = [panneau(600.), fenetre(9, "Messagerie", 700.), cible.clone()];
+        assert_eq!(
+            obstacle(&cible, Some(zone), &pile, NOUS),
+            Some(Obstacle::Fenetre)
+        );
     }
 }
 
@@ -181,7 +277,7 @@ pub fn pilotage() -> bool {
 pub fn avancer(cible: &Cible, zone: [f64; 4], horizontal: bool, pas: i32) -> bool {
     if !pilotage()
         || !super::du_systeme(false).autorisation().accordee
-        || !visible(cible, &natif::cibles())
+        || obstacle(cible, Some(zone), &natif::cibles(), std::process::id()).is_some()
     {
         return false;
     }

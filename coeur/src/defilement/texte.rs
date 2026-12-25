@@ -25,22 +25,38 @@ const RECOUVREMENT_EN_LARGEUR: u32 = 1024;
 const RECOUVREMENT_EN_HAUTEUR: u32 = 192;
 
 pub fn plages(l: u32, h: u32) -> Vec<RectPx> {
-    let axe = |n: u32, recouvrement: u32| {
+    plages_ancrees(l, h, [0, 0])
+}
+
+/// Les mêmes zones, comptées depuis `ancre` et non depuis le coin de l'image. Une image qui
+/// grandit, même par le haut ou par la gauche, garde ses zones au même endroit du contenu
+/// tant que l'ancre suit celui-ci : celles que l'ajout ne touche pas ont les mêmes pixels.
+pub fn plages_ancrees(l: u32, h: u32, ancre: [i32; 2]) -> Vec<RectPx> {
+    let axe = |n: u32, recouvrement: u32, ancre: i32| {
+        let pas = COTE_D_UNE_ZONE - recouvrement;
+        let decalage = ancre.rem_euclid(pas as i32) as u32;
+        // Devant l'ancre, une première zone écourtée, qui recouvre la suivante autant que les
+        // autres.
         let mut debut = 0;
+        let mut fin = if decalage > 0 && decalage < n {
+            decalage + recouvrement
+        } else {
+            COTE_D_UNE_ZONE
+        };
         let mut v = vec![];
         while debut < n && v.len() < 4096 {
-            let taille = (n - debut).min(COTE_D_UNE_ZONE);
-            v.push((debut, taille));
-            if debut + taille == n {
+            v.push((debut, fin.min(n) - debut));
+            if fin >= n {
                 break;
             }
-            debut += taille - recouvrement;
+            debut = fin - recouvrement;
+            fin = debut + COTE_D_UNE_ZONE;
         }
         v
     };
     let mut zones = vec![];
-    for (y, hauteur) in axe(h, RECOUVREMENT_EN_HAUTEUR) {
-        for (x, largeur) in axe(l, RECOUVREMENT_EN_LARGEUR) {
+    for (y, hauteur) in axe(h, RECOUVREMENT_EN_HAUTEUR, ancre[1]) {
+        for (x, largeur) in axe(l, RECOUVREMENT_EN_LARGEUR, ancre[0]) {
             if zones.len() >= 4096 {
                 return vec![];
             }

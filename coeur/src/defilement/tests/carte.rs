@@ -66,3 +66,57 @@ fn une_zone_d_une_vue_se_place_dans_le_rendu() {
     assert_eq!(p.place(v, zone(12, 9), false), [31, 8, 10, 6]);
     assert_eq!(p.place(v, zone(0, 9), true)[0], 0);
 }
+
+/// Critère 131.5 : le plus grand rectangle sans trou se garde seul, bandes comprises, et
+/// l'enveloppe entière revient telle quelle.
+#[test]
+fn une_prise_trouee_se_termine_sur_sa_plus_grande_portion_complete() {
+    let bandes = Bandes {
+        gauche: 1,
+        haut: 1,
+        bas: 0,
+    };
+    let vue = |x, y| extrait(x, y, 40, 40, true);
+    let mut p = Planche::commencer(&vue(0, 0), bandes, BUDGET).unwrap();
+    assert_eq!(p.portion_complete(), None);
+    // Un tour incomplet : en bas à gauche, il manque 30 × 60.
+    for (x, y) in [(30, 0), (60, 0), (60, 30), (60, 60), (30, 60)] {
+        p.ajouter(&vue(x, y)).unwrap();
+    }
+    assert_eq!(p.dimensions(true), [101, 101]);
+    // 100 × 40 en haut, 40 × 100 à droite, 70 × 40 en bas : le premier trouvé l'emporte.
+    let v = p.portion_complete().unwrap();
+    assert_eq!((v.x, v.y, v.largeur, v.hauteur), (0, 0, 100, 40));
+    let version = p.version();
+    assert!(p.limiter(true) && !p.limiter(true));
+    assert!(p.complete() && p.limitee() && p.trous().is_empty());
+    assert_ne!(p.version(), version);
+    assert_eq!(p.rendu(true).unwrap(), extrait(0, 0, 100, 40, true));
+    assert_eq!(p.rendu(false).unwrap(), extrait(0, 0, 100, 40, false));
+    assert!(p.limiter(false) && !p.limiter(false));
+    assert_eq!(p.rendu(true), Err(Incident::Trou));
+    // Une bande de plus en bas : la portion ne commence plus à l'origine.
+    for (x, y) in [(60, 90), (60, 120), (60, 150)] {
+        p.ajouter(&vue(x, y)).unwrap();
+    }
+    assert!(p.limiter(true));
+    assert_eq!(p.rendu(true).unwrap(), extrait(60, 0, 40, 190, true));
+    // Une prise de plus rouvre l'assemblage.
+    p.ajouter(&vue(60, 180)).unwrap();
+    assert!(!p.limitee() && !p.complete());
+}
+
+/// Critère 133.1 : l'aperçu d'une prise très haute garde de quoi la reconnaître en largeur.
+#[test]
+fn l_apercu_de_la_carte_garde_sa_largeur() {
+    let vue = |y| extrait(0, y, 200, 120, false);
+    let mut p = Planche::commencer(&vue(0), Bandes::default(), BUDGET).unwrap();
+    let a = p.apercu_de_la_carte(true);
+    assert_eq!((a.largeur(), a.hauteur()), (200, 120));
+    for i in 1..40 {
+        p.ajouter(&vue(i * 60)).unwrap();
+    }
+    assert_eq!(p.dimensions(true), [200, 2460]);
+    assert!(p.apercu(480, true).largeur() < 40);
+    assert_eq!(p.apercu_de_la_carte(true).largeur(), 200);
+}

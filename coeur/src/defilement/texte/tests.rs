@@ -252,3 +252,49 @@ fn deux_colonnes_d_une_rangee_se_lisent_de_gauche_a_droite() {
     );
     assert_eq!(textes(&index.lignes()), ["Ville", "Montant", "Bordeaux"]);
 }
+
+/// Critère 134.4 : une image qui grandit garde ses zones au même endroit du contenu, d'où
+/// qu'elle grandisse. Seules celles que l'ajout touche changent.
+#[test]
+fn les_zones_suivent_le_contenu_quand_l_image_grandit() {
+    // Les zones, comptées depuis l'ancre : le même endroit du contenu a la même place.
+    let zones = |l, h, ancre: [i32; 2]| -> Vec<[i64; 4]> {
+        plages_ancrees(l, h, ancre)
+            .into_iter()
+            .map(|z| {
+                let place = |n: u32, a: i32| i64::from(n) - i64::from(a);
+                let (l, h) = (i64::from(z.largeur), i64::from(z.hauteur));
+                [place(z.x, ancre[0]), place(z.y, ancre[1]), l, h]
+            })
+            .collect()
+    };
+    let avant = zones(3000, 9000, [0, 0]);
+    assert_eq!(plages_ancrees(3000, 9000, [0, 0]), plages(3000, 9000));
+    for (l, h, ancre) in [
+        (3000, 9400, [0, 0]),
+        (3000, 9400, [0, 400]),
+        (3000, 12_700, [0, 3700]),
+        (3300, 9000, [300, 0]),
+    ] {
+        let apres = zones(l, h, ancre);
+        let gardees = avant.iter().filter(|z| apres.contains(z)).count();
+        // Une bande ou une colonne de zones au plus se relit, en plus de ce qui est neuf.
+        assert!(
+            gardees * 5 >= avant.len() * 2,
+            "{gardees} sur {} : {ancre:?}",
+            avant.len()
+        );
+        // Tout est lu, et deux zones voisines se recouvrent toujours assez.
+        for y in [0, h / 2, h - 192] {
+            for x in [0, l / 2, l - 1024] {
+                assert!(
+                    plages_ancrees(l, h, ancre).iter().any(|z| x >= z.x
+                        && y >= z.y
+                        && x + 1024 <= z.x + z.largeur
+                        && y + 192 <= z.y + z.hauteur),
+                    "{x}, {y} dans {l} × {h}, {ancre:?}"
+                );
+            }
+        }
+    }
+}

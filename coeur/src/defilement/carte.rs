@@ -3,6 +3,19 @@
 //! où finit une page qui défile.
 use super::*;
 
+/// Les bords des vues, triés sur chaque axe, et combien de vues couvrent chaque case.
+struct Cases {
+    xs: Vec<i32>,
+    ys: Vec<i32>,
+    compte: Vec<i32>,
+}
+
+impl Cases {
+    fn prise(&self, i: usize, j: usize) -> bool {
+        self.compte[j * self.xs.len() + i] > 0
+    }
+}
+
 impl Planche {
     /// Les vues qui ont apporté des pixels, dans l'ordre. Un retour sur une zone déjà prise
     /// n'en est pas une.
@@ -15,11 +28,8 @@ impl Planche {
             .collect()
     }
 
-    /// Les rectangles de l'enveloppe qu'aucune vue ne couvre, de haut en bas.
-    pub fn trous(&self) -> Vec<Vue> {
-        if self.complete() {
-            return vec![];
-        }
+    /// Le découpage de l'enveloppe par les bords des vues, et ce que chaque case a de pris.
+    fn cases(&self) -> Cases {
         let vues = self.acquises();
         let bornes = |axe: fn(&Vue) -> (i32, u32)| {
             let mut b: Vec<i32> = vues
@@ -32,16 +42,39 @@ impl Planche {
             b
         };
         let (xs, ys) = (bornes(|v| (v.x, v.largeur)), bornes(|v| (v.y, v.hauteur)));
+        // Chaque vue s'inscrit à ses quatre coins ; le cumul dit combien couvrent une case.
+        let l = xs.len();
+        let mut compte = vec![0i32; l * ys.len()];
+        let rang = |b: &[i32], v: i32| b.partition_point(|n| *n < v);
+        for v in &vues {
+            let (x0, x1) = (rang(&xs, v.x), rang(&xs, v.x + v.largeur as i32));
+            let (y0, y1) = (rang(&ys, v.y), rang(&ys, v.y + v.hauteur as i32));
+            compte[y0 * l + x0] += 1;
+            compte[y0 * l + x1] -= 1;
+            compte[y1 * l + x0] -= 1;
+            compte[y1 * l + x1] += 1;
+        }
+        for i in 0..compte.len() {
+            let (x, y) = (i % l, i / l);
+            let gauche = if x > 0 { compte[i - 1] } else { 0 };
+            let dessus = if y > 0 { compte[i - l] } else { 0 };
+            let coin = if x > 0 && y > 0 { compte[i - l - 1] } else { 0 };
+            compte[i] += gauche + dessus - coin;
+        }
+        Cases { xs, ys, compte }
+    }
+
+    /// Les rectangles de l'enveloppe qu'aucune vue ne couvre, de haut en bas.
+    pub fn trous(&self) -> Vec<Vue> {
+        if self.complete() {
+            return vec![];
+        }
+        let cases = self.cases();
         let mut trous: Vec<Vue> = vec![];
-        for y in ys.windows(2) {
+        for (j, y) in cases.ys.windows(2).enumerate() {
             let mut rangee: Vec<Vue> = vec![];
-            for x in xs.windows(2) {
-                if vues.iter().any(|v| {
-                    v.x <= x[0]
-                        && v.y <= y[0]
-                        && v.x + v.largeur as i32 >= x[1]
-                        && v.y + v.hauteur as i32 >= y[1]
-                }) {
+            for (i, x) in cases.xs.windows(2).enumerate() {
+                if cases.prise(i, j) {
                     continue;
                 }
                 let largeur = (x[1] - x[0]) as u32;
@@ -66,6 +99,69 @@ impl Planche {
             }
         }
         trous
+    }
+
+    /// Le plus grand rectangle sans trou de l'assemblage : là où une prise incomplète peut
+    /// s'arrêter sans qu'un pixel manque. `None` quand elle est déjà entière.
+    pub fn portion_complete(&self) -> Option<Vue> {
+        if self.complete() {
+            return None;
+        }
+        let cases = self.cases();
+        let (xs, ys) = (&cases.xs, &cases.ys);
+        let mut meilleure: Option<Vue> = None;
+        // De bande en bande, la hauteur prise d'un seul tenant au-dessus de chaque colonne ;
+        // puis le plus grand rectangle posé sur cette ligne, par une pile de hauteurs
+        // croissantes.
+        let mut hauteurs = vec![0i32; xs.len()];
+        for j in 0..ys.len() - 1 {
+            let mut pile: Vec<(i32, i32)> = vec![];
+            for i in 0..xs.len() {
+                let h = if i + 1 < xs.len() && cases.prise(i, j) {
+                    hauteurs[i] + ys[j + 1] - ys[j]
+                } else {
+                    0
+                };
+                hauteurs[i] = h;
+                let mut debut = xs[i];
+                while let Some(&(x, k)) = pile.last()
+                    && k >= h
+                {
+                    pile.pop();
+                    debut = x;
+                    let v = Vue {
+                        x,
+                        y: ys[j + 1] - k,
+                        largeur: (xs[i] - x) as u32,
+                        hauteur: k as u32,
+                    };
+                    if meilleure.is_none_or(|m| v.surface() > m.surface()) {
+                        meilleure = Some(v);
+                    }
+                }
+                if h > 0 {
+                    pile.push((debut, h));
+                }
+            }
+        }
+        meilleure
+    }
+
+    /// S'en tient à la portion complète, ou revient à l'enveloppe entière. Rien n'est défait :
+    /// les tuiles gardent tout, et une prise de plus rouvre l'assemblage.
+    pub fn limiter(&mut self, oui: bool) -> bool {
+        let portion = if oui { self.portion_complete() } else { None };
+        if portion.is_none() && (oui || self.portion.is_none()) {
+            return false;
+        }
+        self.portion = portion;
+        self.version += 1;
+        true
+    }
+
+    /// S'en tient-on à une portion ?
+    pub fn limitee(&self) -> bool {
+        self.portion.is_some()
     }
 
     /// Où tombe `zone`, prise dans l'image de la vue `v`, une fois dans le rendu : le coin,

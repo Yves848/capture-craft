@@ -14,6 +14,8 @@
 //! tournent sur le Mac et sur un PC. Chacun rend la raison de ce qui échoue — une langue que
 //! le système ne lit pas, surtout (spécification, § 5.5) —, jamais un texte vide.
 
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+mod essais;
 pub mod fond;
 #[cfg(target_os = "linux")]
 mod linux;
@@ -21,8 +23,6 @@ mod linux;
 mod macos;
 #[cfg(target_os = "windows")]
 mod windows;
-#[cfg(any(target_os = "macos", target_os = "windows"))]
-mod essais;
 
 use std::sync::mpsc::{self, Receiver};
 
@@ -99,7 +99,7 @@ pub fn lire_les_mots(image: &ImageRvba, langue: Option<&str>) -> Result<Vec<Lign
         let mut index = ccraft_coeur::defilement::Index::default();
         let zones = ccraft_coeur::defilement::plages(image.largeur(), image.hauteur());
         if zones.is_empty() {
-            return Err(tr().defilement.budget.into());
+            return Err(tr().defilement.trop_de_zones.into());
         }
         for z in zones {
             let lignes = lire_les_mots(&rogner(image, z)?, langue)?;

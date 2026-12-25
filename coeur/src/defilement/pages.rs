@@ -9,6 +9,8 @@ pub struct Decoupe {
     gauche: u32,
     haut: u32,
 }
+/// Au-delà, une découpe n'est plus un document qu'on relit.
+const MORCEAUX_MAX: usize = 4096;
 fn limites(total: u32, max: u32, repete: u32) -> Resultat<Vec<u32>> {
     if total == 0 || max == 0 || repete >= max || repete >= total {
         return Err(Incident::Dimensions);
@@ -16,8 +18,8 @@ fn limites(total: u32, max: u32, repete: u32) -> Resultat<Vec<u32>> {
     let mut positions = vec![0];
     let mut fin = 0u32;
     while fin < total {
-        if positions.len() > 4096 {
-            return Err(Incident::Budget);
+        if positions.len() > MORCEAUX_MAX {
+            return Err(Incident::Morceaux);
         }
         fin = fin
             .saturating_add(if fin == 0 { max } else { max - repete })
@@ -104,8 +106,8 @@ impl Decoupe {
     pub fn nouvelle([l, h]: [u32; 2], taille: [u32; 2], gauche: u32, haut: u32) -> Resultat<Self> {
         let x = limites(l, taille[0], gauche)?;
         let y = limites(h, taille[1], haut)?;
-        if (x.len() - 1) * (y.len() - 1) > 4096 {
-            return Err(Incident::Budget);
+        if (x.len() - 1) * (y.len() - 1) > MORCEAUX_MAX {
+            return Err(Incident::Morceaux);
         }
         Ok(Self { x, y, gauche, haut })
     }
@@ -129,15 +131,22 @@ impl Decoupe {
         let v = if horizontal { &self.x } else { &self.y };
         &v[1..v.len() - 1]
     }
-    pub fn deplacer(&mut self, horizontal: bool, indice: usize, valeur: u32) -> bool {
+    /// D'où à où une coupure se déplace : entre ses voisines, et au-delà de la bande répétée.
+    pub fn marge(&self, horizontal: bool, indice: usize) -> Option<std::ops::RangeInclusive<u32>> {
         let (v, min) = if horizontal {
-            (&mut self.x, self.gauche)
+            (&self.x, self.gauche)
         } else {
-            (&mut self.y, self.haut)
+            (&self.y, self.haut)
         };
-        if indice >= v.len() - 2 || valeur <= v[indice].max(min) || valeur >= v[indice + 2] {
+        let marge = v.get(indice)?.max(&min) + 1..=v.get(indice + 2)?.saturating_sub(1);
+        (!marge.is_empty()).then_some(marge)
+    }
+    pub fn deplacer(&mut self, horizontal: bool, indice: usize, valeur: u32) -> bool {
+        let permis = self.marge(horizontal, indice);
+        if permis.is_none_or(|m| !m.contains(&valeur)) {
             return false;
         }
+        let v = if horizontal { &mut self.x } else { &mut self.y };
         v[indice + 1] = valeur;
         true
     }
@@ -242,7 +251,7 @@ impl Decoupe {
         let (w, t) = (self.x[col + 1] - x, self.y[ligne + 1] - y);
         let (l, b) = (g + w, h + t);
         if u64::from(l) * u64::from(b) > LIMITE_IMAGE {
-            return Err(Incident::Budget);
+            return Err(Incident::Surface);
         }
         let mut pixels = vec![0; l as usize * b as usize * 4];
         let mut densite = None;
@@ -275,7 +284,7 @@ impl Decoupe {
 /// PDF 1.4, une seule image RVB opaque par page. Pas de police, texte OCR,
 /// lien ou pièce jointe. Les octets de chaque flux ont une longueur exacte.
 pub fn pdf(nombre: usize, mut page: impl FnMut(usize) -> Resultat<ImageRvba>) -> Resultat<Vec<u8>> {
-    if !(1..=4096).contains(&nombre) {
+    if !(1..=MORCEAUX_MAX).contains(&nombre) {
         return Err(Incident::Dimensions);
     }
     let mut octets = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n".to_vec();
@@ -297,7 +306,7 @@ pub fn pdf(nombre: usize, mut page: impl FnMut(usize) -> Resultat<ImageRvba>) ->
         let (l, h) = (image.largeur(), image.hauteur());
         let taille = l as usize * h as usize * 3;
         if octets.len().saturating_add(taille) > 160 * 1024 * 1024 {
-            return Err(Incident::Budget);
+            return Err(Incident::PdfTropLourd);
         }
         let k = (14_400. / f64::from(l.max(h))).min(72. / image.densite().map_or(96., |d| d.ppp()));
         let (w, b) = (k * l as f64, k * h as f64);

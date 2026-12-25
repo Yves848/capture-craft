@@ -1189,10 +1189,10 @@ pub static TEXTES: Textes = Textes {
         depose_pour_ouvrir: "Drop to open this capture",
         ton_texte: "Your text",
         aide_de_la_saisie: "Enter: confirm · Shift+Enter: new line · Esc: cancel",
-        image_trop_grande: |l, h, max| {
+        image_reduite: |l, h, pas| {
             format!(
-                "Image of {l} × {h} pixels: larger than this screen can display ({max} pixels \
-                 per side at most)"
+                "Image of {l} × {h} pixels: shown {pas} times smaller to save memory. It is \
+                 saved in full."
             )
         },
         bibliotheque_ne_s_ouvre_pas: "The library won't open",
@@ -2331,7 +2331,6 @@ pub static TEXTES: Textes = Textes {
         rectifier: "Correct my answer",
     },
     defilement: Defilement {
-        unite: "MiB",
         acquises: |n| {
             if n == 1 {
                 format!("{n} view captured")
@@ -2363,6 +2362,56 @@ pub static TEXTES: Textes = Textes {
         nouvelle: "New view",
         a_verifier: "View to check, outlined on the map.",
         bloc_droite: "The right break cuts through content. Check the neighbouring page.",
+        panneau_devant: "The Capture-Craft panel covers the drawn area. Move it aside, then resume.",
+        mesures: |l, h, mpx, mio| {
+            format!("{l} × {h} px · Image {mpx} / 32 MP · Memory {mio} / 192 MiB")
+        },
+        image_proche: "Close to 32 MP, the limit of the editor and the full PNG. Finish here, or split into pages.",
+        image_pleine: "Over 32 MP: too large for the editor and the full PNG. Split into pages, or undo the last capture.",
+        memoire_proche: "The memory for views is almost full. Finish this capture, then start another.",
+        vue_trop_grande: "The drawn area is over 12 MP. Start again with a smaller area.",
+        trop_de_zones: "This image has too many regions to read. Read it in several parts.",
+        perdue: "The join stopped and the capture is lost. Start it again.",
+        garder_complete: |l, h| format!("Keep the complete part ({l} × {h} px)"),
+        partie_gardee: "Only the complete part is kept. “Resume” brings the rest back.",
+        tout_revoir: "Back to the whole capture",
+        refus_vide: "Capture a view first.",
+        refus_attente: "A view awaits your decision. Keep the verified part, or retry the join.",
+        refus_trou: "An area is missing. Capture it, or keep the complete part.",
+        revenir: "This view does not touch anything yet. Keep going toward the last reliable view.",
+        vue_de_cote: "Area added. The view set aside is still waiting: keep going toward it.",
+        hors_de_l_image: "A view is waiting aside: it is not in the image.",
+        bouge: "The content never stops moving, like a video. Stop it, or start again with a still area.",
+        raccord_en_cours: "Joining…",
+        interrompu: "Export stopped. Nothing was left in the folder.",
+        reste: |nom| format!("The temporary folder “{nom}” could not be removed. Delete it."),
+        protege: "This folder is write-protected. Choose another location.",
+        disque_plein: "The disk is full. Free some space, or choose another location.",
+        ecriture: |e| format!("Unable to write: {e}"),
+        avancement: |n, total| format!("{n} / {total} pages written"),
+        png_trop_grand: |mpx| {
+            format!(
+                "Full PNG closed: the image is {mpx} MP, and the limit is 32 MP. “Numbered images” and “Paginated PDF” remain possible."
+            )
+        },
+        page_trop_grande: "A page is over 32 MP. Reduce its width or height.",
+        trop_de_morceaux: "More than 4,096 pages. Increase their width or height.",
+        pdf_trop_lourd: "The PDF is over 160 MiB. Choose “Numbered images”.",
+        introuvable: |q| format!("Nothing found for “{q}”."),
+        autres_lignes: |n| {
+            if n == 1 {
+                "One more line. Refine the search.".into()
+            } else {
+                format!("{n} more lines. Refine the search.")
+            }
+        },
+        prive: "Confidential capture: it cannot be exported as pages.",
+        verifier: "This profile requires a check that page export does not perform.",
+        depuis_l_editeur: "Close the pages, then copy or save the capture from the editor.",
+        depuis_la_prise: "Close the pages, then choose “Open in editor”.",
+        reglages_changes: "The settings changed. Close the pages, then open them again.",
+        filigrane_prise: "The watermark is applied from the editor. Close the pages, open the capture in the editor, then split it from there.",
+        filigrane_illisible: "The chosen watermark cannot be read. Fix it in the settings, then open the pages again.",
 
         titre: "Scrolling",
         aide: "Draw the scrolling area inside one window.",
@@ -2381,11 +2430,11 @@ pub static TEXTES: Textes = Textes {
         stable: "Unchanged view",
         retour: "Previously captured area",
         ajout: "Area added",
-        manque: "No overlap. Scroll back and capture an intermediate view.",
+        manque: "No overlap: this view is set aside. Click “Resume”, then go back toward the last reliable view. It will join by itself.",
         doute: "Several joins possible. Find a distinctive feature.",
-        change: "Content changed. Inspect both views before continuing.",
+        change: "The content changed. Click “Undo last capture”, then “Resume”.",
         trou: "Missing area, hatched on the map.",
-        budget: "Memory limit reached. Finish the verified part or reduce the area.",
+        budget: "The memory for views is full (192 MiB): this view does not fit. Keep the verified part, then open it or split it into pages.",
         taille: "Incompatible dimensions or density. Select the area again.",
         cible: "Select an area in one visible window and allow capture of that window.",
         attente: "Waiting for a stable view",
@@ -2403,7 +2452,6 @@ pub static TEXTES: Textes = Textes {
         carte: "Capture map",
         fiable: "Last reliable view",
         conflit: "View to check",
-        memoire: "Tile memory",
         pages: "Split and paginate…",
         paginer: "Pages and images",
         png: "Full PNG",
@@ -2416,7 +2464,7 @@ pub static TEXTES: Textes = Textes {
         page: "Page",
         repeter: "Bands to repeat in pixels",
         exporter: "Export to a new folder…",
-        existe: "Directory exists or could not be written.",
+        existe: "A “capture-pages” folder is already there. Rename it, or choose another location.",
         ecrit: "Export complete",
         fermer: "Close",
         interrompre: "Cancel",

@@ -77,18 +77,18 @@
       "titre": "Capture a scrolling page",
       "intro": "Combine a long article or a table wider than your display into one image.",
       "etapes": [
-        "Press **D** during selection. Frame the scrolling area in a single window. Move the tracking panel aside and mark fixed bands such as the table header.",
+        "Press **D** during selection. Frame the scrolling area in a single window. Move the tracking panel beside that area and mark fixed bands such as the table header.",
         "Start and scroll in small steps. Keep about a third of the previous image in view. For a table, move horizontally as well.",
-        "Watch the map: it numbers the views, hatches what is missing and tells you which way to scroll. If content changed between two views, compare the two extracts shown. Finish when coverage is complete."
+        "Watch the map: it numbers the views, hatches what is missing and tells you which way to scroll. If content changed between two views, compare the two extracts, undo the last capture, then resume. Finish when coverage is complete, or keep the complete part."
       ],
-      "note": "Automatic control depends on the system and permissions. When scrolling manually, wait for each frame to join the mosaic."
+      "note": "Automatic control depends on the system and permissions. When scrolling manually, wait for each frame to join the mosaic. Above 32 million pixels, the editor no longer takes the whole image: split it into pages."
     },
     "pagination": {
       "titre": "Split and paginate a PDF",
       "intro": "Make a long screenshot legible in print without cutting through important rows.",
       "etapes": [
         "In the editor, redact private information on the full image, then open the split and paginate tool.",
-        "Move breaks between rows and repeat the header. Check both pages on each side of a break.",
+        "Drag breaks between rows, or type their position, and repeat the header. Check both pages on each side of a break.",
         "Use local search to find the last row. Export a PDF or numbered images and check the result in another viewer."
       ],
       "note": "If a mask crosses a page break, inspect both pieces in the final file."
