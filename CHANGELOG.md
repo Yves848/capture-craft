@@ -5,6 +5,18 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [1.1.0] — 2026-12-25
+
+Capture-Craft 1.1.0 range les modèles du Studio par projet et laisse un guide montrer une
+capture propre à chaque langue. Elle corrige surtout les fonctions arrivées avec la 1.0.0 :
+capture en défilant, guides, retouches, Studio, mesures et bibliothèque. Un travail en cours
+ne se perd plus à la fermeture sans que l’application le demande.
+
+Les documents et réglages existants se lisent sans changement. La 1.0.2 refuse trois fichiers
+de la 1.1.0 : un guide où une langue a sa propre capture, une copie retouchée dont tu as réécrit
+la liste des changements, et les préréglages d’illustration une fois l’un d’eux modifié. Les
+exécutables Windows sont non signés.
+
 ### Ajouté
 
 - **Studio** : l’onglet Charte range les modèles de chaque projet, avec vignette, nom et
