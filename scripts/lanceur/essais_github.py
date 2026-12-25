@@ -181,6 +181,23 @@ class Miroir(unittest.TestCase):
         self.assertNotIn(JETON, str(e.exception))
 
 
+# Les jetons que GitHub reconnaît à leur seule forme. Ceux des siens, `ghp_`, portent une somme de
+# contrôle : un faux ne le bloque pas.
+JETON_ECRIT = "|".join((
+    "glpat-[0-9A-Za-z_-]{20}", "github_pat_[0-9A-Za-z_]{22}", "xox[abprs]-[0-9A-Za-z-]{10}",
+    "sk_live_[0-9A-Za-z]{16}", "sk-ant-[0-9A-Za-z_-]{20}", "AIza[0-9A-Za-z_-]{35}", "npm_[0-9A-Za-z]{36}"))
+
+
+class Historique(unittest.TestCase):
+    def test_aucun_faux_jeton_n_est_ecrit_d_une_piece(self):
+        """GitHub refuse l'envoi dès qu'un commit en porte un, et l'historique ne se réécrit pas."""
+        r = subprocess.run(["git", "grep", "-InE", "-e", JETON_ECRIT], capture_output=True, text=True,
+                           cwd=Path(__file__).resolve().parents[2])
+        self.assertIn(r.returncode, (0, 1), r.stderr)
+        lieux = [":".join(ligne.split(":", 2)[:2]) for ligne in r.stdout.splitlines()]
+        self.assertEqual(lieux, [], "écrire ce faux jeton en deux morceaux, comme dans masquage_assiste.rs")
+
+
 class FauxGitHub(BaseHTTPRequestHandler):
     """Ce que l'API de GitHub fait des releases : un brouillon ne se voit qu'avec un compte."""
 
