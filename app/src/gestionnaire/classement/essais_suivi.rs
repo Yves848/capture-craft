@@ -108,6 +108,32 @@ mod tests {
         f.finir();
     }
 
+    /// Le bilan d'espace accorde ce qu'il compte.
+    #[test]
+    fn un_seul_fichier_se_compte_au_singulier() {
+        let r = dossier("singulier");
+        let seule = ranger(&Bibliotheque::a(r.clone()), 5, "Terminal");
+        for p in Fichiers::de(&r, &seule).unwrap().chemins {
+            if p != seule {
+                let _ = std::fs::remove_file(p);
+            }
+        }
+        let mut f = Fenetre::sur(r);
+        f.g.classement.outil = Some(Outil::Nettoyer);
+        f.g.mesurer_espace();
+        for _ in 0..200 {
+            f.passe(vec![]);
+            if !f.g.classement.montants.is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        f.passe(vec![]);
+        let attendu = " · 1 fichier · 0 lien physique";
+        assert!(f.montre(attendu), "{:?}", f.textes());
+        f.finir();
+    }
+
     /// Une note tapée survit à un clic sur une autre capture : elle attend, on y revient d'un
     /// geste, et une fois appliquée elle n'attend plus.
     #[test]

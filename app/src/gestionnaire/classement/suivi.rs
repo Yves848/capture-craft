@@ -503,13 +503,11 @@ impl Gestionnaire {
         }
         for (nom, v) in &p.montants {
             ui.label(format!(
-                "{} · {} · {} {} · {} {}",
+                "{} · {} · {} · {}",
                 if nom.is_empty() { t.sans } else { nom },
                 v.octets,
-                v.fichiers,
-                t.fichiers,
-                v.partages,
-                t.partages
+                (t.fichiers)(v.fichiers),
+                (t.partages)(v.partages)
             ));
             if v.incomplet {
                 ui.weak(t.partiels);
@@ -528,8 +526,9 @@ impl Gestionnaire {
             ui.strong(catalogue::cle(self.bibliotheque.racine(), v).unwrap_or_default());
             if let Some(b) = b {
                 ui.label(format!(
-                    "{} · {} {}",
-                    b.volume.octets, b.volume.fichiers, t.fichiers
+                    "{} · {}",
+                    b.volume.octets,
+                    (t.fichiers)(b.volume.fichiers)
                 ));
                 for p in b.chemins.iter().filter(|p| p.is_file()) {
                     ui.weak(

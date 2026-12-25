@@ -760,7 +760,7 @@ pub static TEXTES: Textes = Textes {
         prive: "Les références et l’historique sont indisponibles pour une capture confidentielle.",
         introuvable: "Essai incomplet ou modifié. Vérifie les fichiers de la référence.",
         enregistre: "Test enregistré avec ses deux rendus protégés.",
-        rejouer_zone: "Reprendre la zone du test",
+        rejouer_zone: "Reprendre la même zone",
 
         comparer: "Comparer",
         autre: "Comparer avec un fichier…",
@@ -3325,8 +3325,11 @@ pub static TEXTES: Textes = Textes {
         protection: "Aperçu indisponible ou protection modifiée",
         nettoyer: "Espace et nettoyage",
         espace: "Taille mesurée en octets",
-        fichiers: "fichiers",
-        partages: "liens physiques",
+        fichiers: |n| format!("{n} fichier{}", if n > 1 { "s" } else { "" }),
+        partages: |n| {
+            let s = if n > 1 { "s" } else { "" };
+            format!("{n} lien{s} physique{s}")
+        },
         attention: "Seuls les usages connus sont vérifiés. Des originaux sensibles peuvent rester dans la corbeille. L’espace ne sera pas forcément libéré.",
         corbeille: "Confirmer la mise à la corbeille",
         arrivee: "Déplacer vers",
