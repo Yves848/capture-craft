@@ -91,6 +91,7 @@ pub static TEXTES: Textes = Textes {
         lot: "Fichiers à créer",
         conserver: "Le retrait est refusé si un fichier a changé ou si un nouveau document utilise l’image.",
         aucun_lien: "Le fichier a été créé, mais le lien de bibliothèque n’a pas pu être enregistré.",
+        liens_gardes: "Lot retiré, mais la bibliothèque cite encore ses fichiers.",
         erreur_favoris: "Impossible de lire ou de sauvegarder les favoris.",
         dossier_choisi: "Dossier autorisé",
         ancien: "Ancien lien",
@@ -212,6 +213,26 @@ pub static TEXTES: Textes = Textes {
         retirer: "Retirer le dernier masque",
         perdu: "Présentation suspendue. Vérifie la fenêtre et les protections avant de reprendre.",
         quitter: "Fermer et effacer",
+        a_perdre: |etapes, demo| {
+            let mut dit = match etapes {
+                0 => String::new(),
+                1 => "Une étape n’est pas enregistrée : « Créer le brouillon » la garde.".into(),
+                n => format!(
+                    "{n} étapes ne sont pas enregistrées : « Créer le brouillon » les garde."
+                ),
+            };
+            if demo {
+                if !dit.is_empty() {
+                    dit.push(' ');
+                }
+                dit.push_str(
+                    "La démo n’est pas exportée : commence par « Ouvrir dans Démo courte ».",
+                );
+            }
+            dit
+        },
+        rester: "Continuer",
+        fermer_la_palette: "Fermer la palette",
         autre: "Changer de source",
         palette: "Palette flottante",
         ranger: "Réduire",
@@ -457,6 +478,7 @@ pub static TEXTES: Textes = Textes {
         reprendre: "Reprendre",
         active: "Capture en cours",
         attente: "Départ dans",
+        prochaine: "Prochaine prise dans",
 
         preparer: "Préparer",
         regles: "Déclencheur",
@@ -522,6 +544,7 @@ pub static TEXTES: Textes = Textes {
         confidentiel: "La capture en série est indisponible dans le profil Confidentiel.",
         retour: "Bibliothèque",
         abandon: "Fermer et effacer",
+        a_perdre: "Cette série n’est pas exportée. Garde une vue, la séquence ou la démo avant de fermer.",
         indicateur: "La capture cesse si la fenêtre n’est plus identifiable ou visible.",
 
         temps: "Temps depuis le départ",
@@ -644,7 +667,7 @@ pub static TEXTES: Textes = Textes {
             "Identité de chaque pixel à la même échelle.",
             "Position et taille des quatre bords.",
             "Contenu variable, cadre stable.",
-            "Déplacement autorisé à contenu identique.",
+            "Déplacement autorisé, à contenu et échelle identiques.",
             "Écart maximal par canal RGBA.",
             "Hors contrôle. Reste visible dans les preuves.",
             "Aplat sur les deux images et les preuves.",
@@ -758,12 +781,12 @@ pub static TEXTES: Textes = Textes {
         prive: "Les références et l’historique sont indisponibles pour une capture confidentielle.",
         introuvable: "Essai incomplet ou modifié. Vérifie les fichiers de la référence.",
         enregistre: "Test enregistré avec ses deux rendus protégés.",
-        rejouer_zone: "Reprendre la zone du test",
+        rejouer_zone: "Reprendre la même zone",
 
         comparer: "Comparer",
         autre: "Comparer avec un fichier…",
         coller: "Comparer avec le presse-papiers",
-        reprendre: "Comparer avec une nouvelle sélection",
+        reprendre: "Comparer avec une nouvelle capture",
         depot: "Comment utiliser cette image ?",
         assembler: "Assembler",
         ouvrir: "Ouvrir",
@@ -780,6 +803,12 @@ pub static TEXTES: Textes = Textes {
         suivant: "Suivant",
         legende: "Les exclusions restent visibles. Vérifie les masques de chaque capture séparément.",
         incompatible: "Dimensions différentes. Vérifie le cadrage ou essaie l’alignement automatique.",
+        cadrage: |[l, h], [lb, hb]| {
+            format!(
+                "Cadrages différents : à la même échelle, « Après » mesure {lb} × {hb} px au lieu de {l} × {h}. Reprends la même zone, ou compare côte à côte."
+            )
+        },
+        sans_ressemblance: "Les images ne se ressemblent pas assez pour être recalées. Reprends la même zone, ou compare côte à côte.",
         attente: "Calcul des écarts…",
         verdicts: [
             "Identique",
@@ -787,6 +816,7 @@ pub static TEXTES: Textes = Textes {
             "Régression",
             "Comparaison impossible",
         ],
+        differences: "Différences",
         erreurs: [
             "Dimensions incompatibles",
             "Seuil hors limites",
@@ -797,6 +827,8 @@ pub static TEXTES: Textes = Textes {
             "La zone stricte exige les pixels d’origine à la même échelle",
             "Trop de régions distinctes",
             "Image trop grande",
+            "Cadrages différents",
+            "Les densités ne sont pas du simple au double. Reprends la capture à la même échelle, ou compare côte à côte.",
         ],
         exporter: "Exporter le rapport PNG…",
         exporte: "Rapport exporté",
@@ -807,7 +839,10 @@ pub static TEXTES: Textes = Textes {
         position: "Position du volet",
         opacite: "Opacité",
         invalide: "Les réglages ont changé. Rouvre la comparaison.",
-        bilan: |n, d, p, taux| format!("{n} régions   ·   {d} / {p} pixels   ·   {taux:.4} %"),
+        bilan: |n, d, p, taux| {
+            let regions = if n < 2 { "région" } else { "régions" };
+            format!("{n} {regions}   ·   {d} / {p} pixels   ·   {taux:.4} %").replace('.', ",")
+        },
         deplacement: |x, y, p| format!("Décalage ({x}, {y})   ·   {p} px sans correspondance"),
         densite: |n| format!("{n:.0} ppp"),
         dimensions: |l, h| format!("{l} × {h} px"),
@@ -820,6 +855,8 @@ pub static TEXTES: Textes = Textes {
         verification_requise: "Ce profil exige une vérification. Ouvre la capture dans l’éditeur pour la vérifier avant partage.",
         sans_archive: "En mémoire · Pas d’archivage",
         impossible: "Impossible d’ouvrir l’annotation sécurisée. Aucune capture enregistrée.",
+        tampon_confidentiel: "Capture confidentielle : un tampon s’écrirait sur le disque. Rien n’est ajouté.",
+        tampon_bloque: "Ce profil bloque ce tampon. Ouvre l’aperçu avant partage pour voir l’alerte. Rien n’est ajouté.",
         fermeture: "Abandonner la capture en mémoire ?",
         ignorer: "Abandonner",
 
@@ -946,6 +983,8 @@ pub static TEXTES: Textes = Textes {
         avec_le_filigrane: "avec le filigrane",
         sans_filigrane: |raison| format!("sans filigrane : {raison}"),
         decimal: |v| format!("{v:.1}").replace('.', ","),
+        centiemes: |v| format!("{v:.2}").replace('.', ","),
+        virgule: ",",
         lire_un_decimal: |texte| texte.trim().replace(',', ".").parse().ok(),
         pourcent: |v| format!("{v}\u{202f}%"),
         suffixe_pourcent: " %",
@@ -1183,6 +1222,12 @@ pub static TEXTES: Textes = Textes {
                  enregistrer, elles sont perdues."
             )
         },
+        capture_non_enregistree: |nom| {
+            format!(
+                "La capture «\u{a0}{nom}\u{a0}» n’est enregistrée nulle part. Sans \
+                 enregistrer, elle est perdue."
+            )
+        },
         taille_d_affichage: "Taille d'affichage de l'image : à 100 %, un pixel de l'image \
                              occupe un pixel de l'écran",
         aide_du_zoom: |commande| {
@@ -1205,10 +1250,10 @@ pub static TEXTES: Textes = Textes {
         depose_pour_ouvrir: "Dépose pour ouvrir cette capture",
         ton_texte: "Ton texte",
         aide_de_la_saisie: "Entrée : valider · Maj+Entrée : à la ligne · Échap : annuler",
-        image_trop_grande: |l, h, max| {
+        image_reduite: |l, h, pas| {
             format!(
-                "Image de {l} × {h} pixels : plus grande que ce que cet écran affiche ({max} \
-                 pixels de côté au plus)"
+                "Image de {l} × {h} pixels : elle s'affiche {pas} fois plus petite, faute de \
+                 mémoire. Elle s'enregistre entière."
             )
         },
         bibliotheque_ne_s_ouvre_pas: "La bibliothèque ne s'ouvre pas",
@@ -1320,6 +1365,7 @@ pub static TEXTES: Textes = Textes {
         },
         non_capture: |e| format!("non capturé — {e}"),
         ecran_inconnu: "écran inconnu",
+        selection_jamais_ouverte: "La sélection n'a pas pu s'ouvrir. L'écran est rendu : réessaie.",
         selection_introuvable: |nom| {
             format!(
                 "{nom} : la fenêtre de sélection n'a pas été retrouvée pour la poser au-dessus de \
@@ -1523,7 +1569,7 @@ pub static TEXTES: Textes = Textes {
             1 => "1 capture".to_owned(),
             n => format!("{n} captures"),
         },
-        affichees: |n| format!(", {n} affichées"),
+        affichees: |n| format!(", {n} affichée{}", if n > 1 { "s" } else { "" }),
         lecture_de_la_bibliotheque: "Lecture de la bibliothèque…",
         aucune_capture: "Aucune capture pour l'instant",
         aucune_capture_detail: |touche| {
@@ -1859,6 +1905,7 @@ pub static TEXTES: Textes = Textes {
             "" => "Hyprland la donne déjà à autre chose".into(),
             par => format!("Hyprland la donne déjà à « {par} »"),
         },
+        deja_ouverte: "Capture-Craft est déjà ouvert, et c'est l'autre qui répond",
         reglage_hyprland: "Pour la donner à Capture-Craft : ajouter la ligne hl.unbind(\"PRINT\") \
                            à ~/.config/hypr/bindings.lua",
         reglage_pas_un_dictionnaire: "AppleSymbolicHotKeys n'est pas un dictionnaire",
@@ -2108,6 +2155,21 @@ pub static TEXTES: Textes = Textes {
         },
         fil_arrete: "La lecture s'est arrêtée sans rien rendre.",
     },
+    incident: Incident {
+        titre: "Capture-Craft s'est arrêté",
+        relancee: |journal| {
+            format!(
+                "Capture-Craft s'est arrêté d'un coup et s'est relancé. Une annotation non \
+                 enregistrée est perdue ; les captures rangées sont intactes. Détail : {journal}"
+            )
+        },
+        arretee: |journal| {
+            format!(
+                "Capture-Craft s'est arrêté plusieurs fois de suite et ne se relance plus. Ouvre-le à \
+                 nouveau pour retrouver le raccourci. Détail : {journal}"
+            )
+        },
+    },
     mise_a_jour: MiseAJour {
         titre: "Mises à jour",
         detail: "Les nouvelles versions viennent des releases du projet, sur \
@@ -2263,25 +2325,65 @@ pub static TEXTES: Textes = Textes {
         chercher: "Recherche locale des cibles…",
         aucune_cible: "Aucune correspondance fiable. Vérifie la position.",
         renomme: "Le libellé a peut-être changé.",
+        position: "Position",
+        libelle_change: |ancien, nouveau| {
+            format!("Libellé changé : « {ancien} » est devenu « {nouveau} ».")
+        },
+        libelle_perdu: |ancien| format!("« {ancien} » ne se lit plus dans la nouvelle capture."),
+        ecrire_libelle: |nouveau| format!("Écrire « {nouveau} »"),
+        garder_libelle: |ancien| format!("Garder « {ancien} »"),
+        libelle_garde: |ancien| format!("« {ancien} » reste dans ce texte."),
+        revenir_au_choix: "Revoir ce choix",
+        libelle_a_decider: |ancien| {
+            format!("Décide d’abord pour « {ancien} », que tes textes citent encore.")
+        },
         coupure: "Objet coupé ou en dehors de la zone.",
         chevauche: "Chevauchement possible avec un autre objet.",
         original_seul: "Ce rendu aplati ne permet pas de retrouver les objets d’origine.",
         taille_change: "Les dimensions ont changé. Vérifie le cadrage et chaque objet.",
         prive: "La capture confidentielle reste en mémoire. Aucun guide ne peut la conserver.",
-        correction: "Corriger cette occurrence",
         consigne: "Consigne",
         echelle: "Échelle des annotations",
+        echelle_a_verifier: "Aucune densité ne la confirme. Vérifie la taille des objets.",
         lot: "Actualiser la série",
         suspendre: "Suspendre",
         reprendre: "Reprendre la série",
         passer: "Sauter cette étape",
         arreter: "Arrêter la série",
+        abandonner_la_prise: "La nouvelle prise d’une étape n’est pas encore acceptée. L’abandonner ?",
+        abandonner: "Abandonner la prise",
+        a_la_fermeture: "La nouvelle prise d’une étape n’est pas encore acceptée. « Créer la révision » la garde.",
         masque: "Contrôler le masque",
         lentille: "Lentille",
+        reste_a_verifier: |n| match n {
+            1 => "Vérifie encore 1 objet.".into(),
+            n => format!("Vérifie encore {n} objets."),
+        },
         retour: "Annuler le déplacement",
         vue: "Nouvelle prise",
         choix_zone: "Sélectionner une autre zone",
         pas_de_lecture: "La capture doit être vérifiée avant tout export.",
+        etats_formes: [
+            "En place",
+            "Déplacée",
+            "Ambiguë",
+            "Manquante",
+            "Sans repère",
+            "Non cherchée",
+        ],
+        bilan_formes: [
+            "En place",
+            "Déplacées",
+            "Ambiguës",
+            "Manquantes",
+            "Sans repère",
+            "Non cherchées",
+        ],
+        forme_sans_indice: "« Sans repère » : la forme couvre un aplat, sans texte ni détail à reconnaître. Vérifie sa place toi-même.",
+        forme_non_cherchee: "« Non cherchée » : la forme est hors du cadre, sous un masque, ou au-delà du nombre de recherches permis. Vérifie sa place toi-même.",
+        apparues: "Nouveaux éléments",
+        apparues_aide: "Absents de la capture précédente. Ils restent visibles tant que tu ne les simplifies pas.",
+        usages: "Étapes et langues qui montrent cette capture :",
     },
     lecture_guide: LectureGuide {
         langues: "Versions linguistiques",
@@ -2290,14 +2392,50 @@ pub static TEXTES: Textes = Textes {
         instruction: "Consigne",
         sous_titre: "Légende de l’image",
         alternative_traduction: "Description pour un lecteur d’écran",
-        autre_image: "Disposition différente · utiliser une autre étape",
+        autre_image: "Autre image pour cette langue",
+        choisir_image: "Choisir une capture…",
+        autre_etape: "Étape montrée",
+        image_de_l_etape: "Image de l’étape",
+        image_propre: |nom| {
+            format!("Cette langue montre « {nom} ». Les autres gardent l’image de l’étape.")
+        },
+        image_commune: "Revenir à l’image de l’étape",
+        image_d_une_etape: "Cette langue montre l’image d’une autre étape.",
         neutre: "Vérifie les libellés, montants et dates encore visibles. Choisis une autre image si la disposition change.",
+        lecture_en_cours: "Recherche des textes encore visibles…",
+        sans_texte: "Aucun texte ne subsiste dans l’image. Elle convient à toutes les langues.",
+        rien_de_lu: "Aucun texte reconnu dans l’image. La lecture peut en manquer : vérifie les libellés, montants et dates.",
+        textes_restants: |textes, n| {
+            let suite = match n - textes.len() {
+                0 => String::new(),
+                r => format!(" et {r} de plus"),
+            };
+            format!(
+                "Textes encore lisibles dans l’image : « {} »{suite}. La lecture peut en manquer. S’ils comptent pour le lecteur, choisis une autre image pour cette langue.",
+                textes.join(" », « ")
+            )
+        },
+        masques_avant_lecture: "Vérifie d’abord les masques de cette image.",
         choisir_langue: "Langue de l’aperçu et de l’export",
         originale: "Texte initial",
         manque_traduction: "Choisis une version complète et relue pour exporter ce guide.",
+        langue_attend: |code, etapes| {
+            let noms: Vec<_> = etapes.iter().map(ToString::to_string).collect();
+            match noms.split_last() {
+                Some((n, [])) => format!("{code} attend l’étape {n}."),
+                Some((n, debut)) => {
+                    format!("{code} attend les étapes {} et {n}.", debut.join(", "))
+                }
+                None => String::new(),
+            }
+        },
+        langue_absente: "Il manque une traduction relue pour chaque étape.",
         relu: "Traduction validée",
         confirmer_traduction: "Valider les textes et l’image",
         enlever: "Retirer cette traduction",
+        enlever_question: "Effacer les textes de cette langue pour cette étape ?",
+        enlever_oui: "Effacer les textes",
+        enlever_non: "Garder les textes",
         sensible: "Donnée potentiellement sensible. Corrige le texte avant d’enregistrer.",
         revoir: "Traduction à compléter ou à revoir",
         brouillon: "Enregistre une révision avant de traduire cette étape.",
@@ -2329,6 +2467,11 @@ pub static TEXTES: Textes = Textes {
         charge: "Chargement en cours",
         aucun: "Aucune réponse certaine. Décris ce que tu observes.",
         controle: "La suggestion reste à confirmer. Un clic seul ne prouve pas le résultat.",
+        texte_dans_la_zone: "Il se trouve dans la zone stricte.",
+        texte_hors_zone: "Il est hors de la zone stricte. Il peut venir d’une autre application.",
+        texte_sans_zone: "Il peut venir d’une autre application. Vérifie sa place dans l’image, ou trace une zone stricte.",
+        texte_repris: "Texte repris. La réponse reste non vérifiée : indique toi-même ce que tu as observé.",
+        adopter: "Utiliser ce message",
         manque: "La destination de ce choix n’existe plus.",
         impasse: "Ce parcours ne permet pas de sortir.",
         inaccessible: "Aucun choix ne mène à cette étape.",
@@ -2355,6 +2498,24 @@ pub static TEXTES: Textes = Textes {
         verifier: "Vérifier une fenêtre…",
         confirmer: "Vérifier une seule fois",
         portee: "Toute la fenêtre choisie sera capturée une seule fois. La comparaison reste en mémoire.",
+        sans_fenetre: "Aucune fenêtre à proposer.",
+        empechements: [
+            "La fenêtre est couverte, même en partie. Dégage-la et recommence.",
+            "La fenêtre a bougé depuis ton accord. Choisis-la à nouveau.",
+            "La fenêtre a changé de taille depuis ton accord. Choisis-la à nouveau.",
+            "L’échelle de l’écran a changé depuis ton accord. Choisis à nouveau la fenêtre.",
+            "La fenêtre a été fermée. Rouvre-la et recommence.",
+            "La fenêtre a changé de titre depuis ton accord. Choisis-la à nouveau.",
+            "Le système n’a pas donné l’image de cette fenêtre.",
+        ],
+        sans_reference: "L’image du résultat manque dans cette version du guide.",
+        reference_masquee: "Un masque couvre une partie de l’image du résultat : elle ne se compare pas.",
+        autre_taille: |[a, b], [c, d]| {
+            format!(
+                "Tailles différentes : {a} × {b} px dans le guide, {c} × {d} px pour cette fenêtre."
+            )
+        },
+        rien_a_comparer: "Les zones gardées dans le guide ne laissent rien à comparer.",
         impossible: "Vérification impossible. Indique la réponse à la main.",
         different: "Résultat inconnu. Indique la réponse à la main.",
         correspond: "L’image correspond au résultat attendu.",
@@ -2363,7 +2524,91 @@ pub static TEXTES: Textes = Textes {
         rectifier: "Corriger ma réponse",
     },
     defilement: Defilement {
-        unite: "Mio",
+        a_perdre: "La capture défilante n’est enregistrée nulle part. « Ouvrir dans l’éditeur » la garde.",
+        mise_a_jour: "La mise à jour s’installe pendant ce temps. L’accueil la montrera ensuite.",
+        acquises: |n| {
+            if n <= 1 {
+                format!("{n} vue acquise")
+            } else {
+                format!("{n} vues acquises")
+            }
+        },
+        direction: |x, y| {
+            let cote = ["la gauche", "la droite"][usize::from(x > 0)];
+            let sens = ["le haut", "le bas"][usize::from(y > 0)];
+            match (x, y) {
+                (_, 0) => format!("Défile vers {cote}."),
+                (0, _) => format!("Défile vers {sens}."),
+                _ => format!("Défile vers {cote}, puis vers {sens}."),
+            }
+        },
+        sans_trou: "Rien ne manque entre les vues prises.",
+        colonne_estimee: |n| {
+            format!("Colonne fixe estimée à {n} px. Règle toi-même l’en-tête et le pied.")
+        },
+        entete_estime: |haut, bas| {
+            format!("En-tête fixe estimé à {haut} px, pied à {bas} px. Règle toi-même la colonne.")
+        },
+        ne_defile_pas: "Cette zone ne défile pas dans ce sens. Change d’axe, ou fais défiler toi-même.",
+        sans_fin: "Limite de durée atteinte, et du contenu arrive encore. La page est peut-être sans fin : garde ce qui est pris, ou reprends.",
+        deja: "Déjà assemblé",
+        nouvelle: "Nouvelle vue",
+        a_verifier: "Vue à vérifier, entourée sur la carte.",
+        bloc_droite: "La coupure de droite traverse du contenu. Vérifie la page voisine.",
+        panneau_devant: "Le panneau de Capture-Craft couvre la zone tracée. Écarte-le, puis reprends.",
+        derangee: "La fenêtre a bougé, ou une autre la couvre. Dégage-la, puis clique sur « Reprendre ».",
+        autre_fenetre: "La fenêtre a changé de taille ou de titre, ou s’est fermée. Remets-la comme avant, ou abandonne et retrace la zone.",
+        mesures: |l, h, mpx, mio| {
+            format!("{l} × {h} px · Image {mpx} / 32 Mpx · Mémoire {mio} / 192 Mio")
+        },
+        image_proche: "Bientôt 32 Mpx, la limite de l’éditeur et du PNG entier. Termine ici, ou découpe en pages.",
+        image_pleine: "Plus de 32 Mpx : trop grand pour l’éditeur et le PNG entier. Découpe en pages, ou annule la dernière prise.",
+        memoire_proche: "La mémoire des vues est bientôt pleine. Termine cette prise, puis commences-en une autre.",
+        vue_trop_grande: "La zone tracée dépasse 12 Mpx. Recommence avec une zone plus petite.",
+        trop_de_zones: "Cette image a trop de zones à lire. Lis-la en plusieurs parties.",
+        perdue: "Le raccord s’est arrêté et la prise est perdue. Recommence-la.",
+        garder_complete: |l, h| format!("Garder la partie complète ({l} × {h} px)"),
+        partie_gardee: "Seule la partie complète est gardée. Le reste revient avec « Reprendre ».",
+        tout_revoir: "Revenir à la prise entière",
+        refus_vide: "Prends d’abord une vue.",
+        refus_attente: "Une vue attend ta décision. Garde la partie vérifiée, ou reprends le raccord.",
+        refus_trou: "Il manque une zone. Prends-la, ou garde la partie complète.",
+        revenir: "Cette vue ne touche encore rien. Continue vers la dernière vue fiable.",
+        vue_de_cote: "Zone ajoutée. La vue mise de côté attend encore : continue vers elle.",
+        hors_de_l_image: "Une vue attend de côté : elle n’est pas dans l’image.",
+        bouge: "Le contenu bouge sans arrêt, comme une vidéo. Arrête-le, ou recommence avec une zone fixe.",
+        raccord_en_cours: "Raccord en cours…",
+        interrompu: "Export interrompu. Rien n’est resté dans le dossier.",
+        reste: |nom| {
+            format!("Le dossier provisoire « {nom} » n’a pas pu être effacé. Supprime-le.")
+        },
+        protege: "Ce dossier est protégé en écriture. Choisis un autre emplacement.",
+        disque_plein: "Le disque est plein. Libère de la place, ou choisis un autre emplacement.",
+        ecriture: |e| format!("Écriture impossible : {e}"),
+        avancement: |n, total| format!("{n} / {total} pages écrites"),
+        png_trop_grand: |mpx| {
+            format!(
+                "PNG entier fermé : l’image fait {mpx} Mpx, et la limite est de 32 Mpx. « Images numérotées » et « PDF paginé » restent possibles."
+            )
+        },
+        page_trop_grande: "Une page dépasse 32 Mpx. Réduis sa largeur ou sa hauteur.",
+        trop_de_morceaux: "Plus de 4 096 pages. Agrandis leur largeur ou leur hauteur.",
+        pdf_trop_lourd: "Le PDF dépasse 160 Mio. Choisis « Images numérotées ».",
+        introuvable: |q| format!("Rien trouvé pour « {q} »."),
+        autres_lignes: |n| {
+            if n == 1 {
+                "Une ligne de plus. Précise la recherche.".into()
+            } else {
+                format!("{n} lignes de plus. Précise la recherche.")
+            }
+        },
+        prive: "Prise confidentielle : elle ne s’exporte pas en pages.",
+        verifier: "Ce profil demande une vérification, que l’export en pages ne fait pas.",
+        depuis_l_editeur: "Ferme les pages, puis copie ou enregistre la capture depuis l’éditeur.",
+        depuis_la_prise: "Ferme les pages, puis choisis « Ouvrir dans l’éditeur ».",
+        reglages_changes: "Les réglages ont changé. Ferme les pages, puis rouvre-les.",
+        filigrane_prise: "Le filigrane se pose depuis l’éditeur. Ferme les pages, ouvre la prise dans l’éditeur, puis découpe-la de là.",
+        filigrane_illisible: "Le filigrane réglé est illisible. Corrige-le dans les réglages, puis rouvre les pages.",
 
         titre: "Défilement",
         aide: "Trace la zone à faire défiler dans une seule fenêtre.",
@@ -2382,11 +2627,11 @@ pub static TEXTES: Textes = Textes {
         stable: "Vue immobile",
         retour: "Zone déjà acquise",
         ajout: "Zone ajoutée",
-        manque: "Aucun repère commun. Reviens en arrière et prends une zone intermédiaire.",
+        manque: "Aucun repère commun : cette vue est mise de côté. Clique sur « Reprendre », puis reviens vers la dernière vue fiable. Elle se raccordera d’elle-même.",
         doute: "Plusieurs raccords possibles. Cherche un repère distinctif.",
-        change: "Le contenu a changé. Vérifie les deux vues avant de reprendre.",
-        trou: "Zone manquante. Reviens sur la partie vide de la carte.",
-        budget: "Limite mémoire atteinte. Termine sur la partie vérifiée ou réduis la zone.",
+        change: "Le contenu a changé. Clique sur « Annuler la dernière prise », puis sur « Reprendre ».",
+        trou: "Zone manquante, hachurée sur la carte.",
+        budget: "La mémoire des vues est pleine (192 Mio) : cette vue n’entre plus. Garde la partie vérifiée, puis ouvre-la ou découpe-la en pages.",
         taille: "Dimensions ou densité incompatibles. Reprends la sélection.",
         cible: "Choisis une zone dans une seule fenêtre visible et autorise la capture de cette fenêtre.",
         attente: "En attente de stabilisation",
@@ -2398,12 +2643,12 @@ pub static TEXTES: Textes = Textes {
         bas: "Pied",
         garder: "Conserver les bandes une fois",
         estimer: "Estimer les limites",
+        aide_estimer: "Un départ de côté donne la colonne. Vers le bas, il donne l’en-tête et le pied.",
         horizontal: "Horizontal",
         vertical: "Vertical",
         carte: "Carte des prises",
         fiable: "Dernière vue fiable",
         conflit: "Vue à vérifier",
-        memoire: "Mémoire des tuiles",
         pages: "Découper et paginer…",
         paginer: "Pages et images",
         png: "PNG entier",
@@ -2416,7 +2661,7 @@ pub static TEXTES: Textes = Textes {
         page: "Page",
         repeter: "Bandes à répéter en pixels",
         exporter: "Exporter dans un nouveau dossier…",
-        existe: "Dossier déjà présent, inaccessible ou écriture interrompue.",
+        existe: "Un dossier « capture-pages » est déjà là. Renomme-le, ou choisis un autre emplacement.",
         ecrit: "Export terminé",
         fermer: "Fermer",
         interrompre: "Interrompre",
@@ -2427,7 +2672,7 @@ pub static TEXTES: Textes = Textes {
         vide: "Aucun texte reconnu",
         arreter: "Arrêter la lecture",
         complet: "Lecture terminée",
-        bloc: "Une coupure traverse encore du contenu. Vérifie la page suivante.",
+        bloc: "La coupure du bas traverse du contenu. Vérifie la page suivante.",
     },
     montage: Montage {
         valider: "J’ai vérifié cette illustration",
@@ -2591,6 +2836,7 @@ pub static TEXTES: Textes = Textes {
         densite: "Échelle de la prise",
         systeme: "Système de la prise",
         indetermine: "Non déterminé",
+        ou: "ou",
         partiel: "Zone incomplète ou masquée",
         prive: "Confidentiel · Contrôles en mémoire, sans sauvegarde des règles ni export de palette.",
         pipette: "Clique pour prélever un pixel ou trace une zone pour obtenir la moyenne et la palette.",
@@ -2677,13 +2923,24 @@ pub static TEXTES: Textes = Textes {
         haut: "Haut",
         a_droite: "Droite",
         bas: "Bas",
-        centre: "Centre",
-        espacement: "Espacement",
+        centre: "Centre en largeur",
+        espacement: "Espacement en largeur",
+        centre_haut: "Centre en hauteur",
+        espacement_haut: "Espacement en hauteur",
         methode: "Prélèvement",
         source: "Origine",
         alerte: "L’action n’a pas abouti. Vérifie le fichier et les autorisations.",
         ecrit: "Copie enregistrée",
         confirmation: "Abandonner les changements",
+        regles_perdues: "Des règles ne sont pas enregistrées. « Enregistrer une copie » les garde.",
+        cotes_perdues: "Des cotes ont changé. « Revenir à l’éditeur » les garde.",
+        contexte_absent: "Système, thème ou état de la prise à préciser",
+        revue_ailleurs: |nom| {
+            format!(
+                "Revue de « {nom} ». Cette capture n’est plus ouverte : rouvre-la pour voir ses repères."
+            )
+        },
+        revue_deja_la: "Cette revue est déjà dans ce dossier. Choisis-en un autre.",
         detecter: "Proposer les composants",
         apercu: "Aperçu",
         varie: "Contraste variable aux points indiqués",
@@ -2790,6 +3047,8 @@ pub static TEXTES: Textes = Textes {
         resultats: "Lignes retenues",
         apercu: "Aperçu de la sortie",
         doute: "Sélectionne une valeur pour la comparer à l’image.",
+        corrections_perdues: "Tes corrections ne sont ni copiées ni exportées.",
+        modele_perdu: "Ton modèle n’est pas enregistré.",
         valeur: "Valeur",
         horodatage: "Horodatage",
         niveau: "Niveau",
@@ -2836,9 +3095,38 @@ pub static TEXTES: Textes = Textes {
         charte: "Charte",
         modele: "Modèle",
         importer: "Importer une palette",
+        palette_coupee: "La charte garde cinq couleurs. Les suivantes de cette palette sont laissées de côté.",
+        parentes: "Compositions de ce projet",
+        meme_charte: "Même charte",
+        autre_charte: "Autre charte",
+        reprendre_charte: "Reprendre cette charte",
+        logos: "Logos de la charte",
         ouvrir: "Ouvrir",
         sauver: "Enregistrer sous…",
-        sauver_modele: "Créer un modèle sans contenu",
+        sauver_modele: "Exporter un modèle sans contenu…",
+        modeles: "Modèles de ce projet",
+        aucun_modele: "Aucun modèle pour l’instant. Range la mise en page ouverte pour la reprendre dans une autre composition.",
+        sans_categorie: "Sans catégorie",
+        categorie: "Catégorie",
+        modele_utiliser: "Nouvelle composition",
+        modele_modifier: "Modifier",
+        modele_classer: "Nom et catégorie",
+        modele_ranger: "Ranger comme modèle",
+        modele_enregistrer: "Enregistrer le modèle",
+        modele_renoncer: "Annuler",
+        modele_sans_contenu: "La mise en page et la charte sont gardées. Les images, les textes, les adresses et l’historique n’y entrent pas.",
+        modele_en_attente: "Enregistre ou abandonne d’abord la composition ouverte.",
+        modele_illisible: "Cette version ne lit pas ce fichier. Il reste tel quel.",
+        modele_change: "Ce modèle a changé dans une autre fenêtre. Rien n’a été écrit. Rouvre-le, ou range ta version sous un autre nom.",
+        modele_pris: "Un modèle de ce projet porte déjà ce nom. Rien n’a été remplacé.",
+        modele_nom: "Commence par une lettre sans accent, puis des lettres, des chiffres, - ou _, 56 au plus. Windows réserve CON, NUL, COM1 et leurs voisins.",
+        modele_projet: "Windows réserve ce nom de projet. Change-le pour ranger des modèles.",
+        modele_occupe: "Une autre fenêtre écrit un modèle. Recommence.",
+        modele_bibliotheque: "La bibliothèque est introuvable. Les modèles s’y rangent.",
+        modele_disque: "Le dossier des modèles ne se lit pas ou ne s’écrit pas. Aucun modèle n’a été changé.",
+        modele_prive: "Profil Confidentiel. Aucun modèle ne se range ni ne se modifie. Tu peux en utiliser un.",
+        revision: |n| format!("révision {n}"),
+        modele_ouvert: |nom, n| format!("Modèle ouvert : {nom}, révision {n}"),
         sortir: "Fermer",
         fermer: "Abandonner les modifications",
         annuler: "Annuler",
@@ -2849,6 +3137,7 @@ pub static TEXTES: Textes = Textes {
         universel: "Contenu indépendant de la langue",
         masquer: "Visible",
         verrouiller: "Verrouiller",
+        verrou_partage: "Verrouillé dans toutes les variantes. Décoche « Cette variante uniquement » pour le libérer.",
         habillage: "Habillage",
         aucun: "Aucun",
         navigateur: "Navigateur",
@@ -2873,7 +3162,9 @@ pub static TEXTES: Textes = Textes {
         grouper: "Grouper",
         degrouper: "Dégrouper",
         aligner: "Aligner à gauche",
-        distribuer: "Répartir",
+        distribuer: "Répartir en largeur",
+        aligner_haut: "Aligner en haut",
+        distribuer_haut: "Répartir en hauteur",
         centrer: "Centrer",
         copier: "Dupliquer",
         retirer: "Retirer",
@@ -2883,6 +3174,8 @@ pub static TEXTES: Textes = Textes {
         lien: "Relier les détails",
         alternative: "Texte alternatif",
         ajuster: "Proposer une taille qui tient",
+        aucune_disposition: "Le texte ne tient dans aucune disposition, même au corps minimum de la charte. Raccourcis-le, change ses retours à la ligne ou agrandis le format.",
+        place_fixe: "Le texte ne tient pas dans son cadre, et aucune disposition ne le déplace. Agrandis le cadre ou raccourcis le texte.",
         accepter: "Accepter",
         rejeter: "Rejeter",
         source: "Source absente ou illisible",
@@ -2904,14 +3197,32 @@ pub static TEXTES: Textes = Textes {
         pret: "Prêt",
         inchange: "Inchangé",
         ecrit: "Enregistré",
+        liens_refuses: "Enregistré, mais la bibliothèque n’a pas noté le lien de toutes les captures : le nettoyage peut les proposer. Enregistre sous un autre nom pour réessayer.",
         echec: "Échec",
         arrete: "Interrompu",
         prive: "Confidentiel · Composition en mémoire, sans sauvegarde ni export.",
-        non_enregistre: "Une source reste en mémoire. Enregistre-la avant de conserver un projet lié.",
+        non_enregistre: "Une capture n’est qu’en mémoire. Enregistre-la, puis enregistre la composition.",
+        regle_du_nom: "Lettres sans accent, chiffres, tiret ou souligné. Commence par une lettre.",
+        enregistrer_la_source: "Enregistrer la capture",
+        source_liee: "Capture enregistrée et liée. La composition peut s’enregistrer.",
+        source_non_enregistree: "La capture n’est pas enregistrée. La composition reste ouverte.",
+        a_la_fermeture: "Cette composition n’est pas enregistrée. « Enregistrer sous… » la garde, fermer encore l’abandonne.",
+        autre_capture: "Une autre capture attend. Enregistre la composition si tu la gardes, puis ferme le Studio.",
         taille: "Taille réelle",
         adapter: "Ajuster",
         titre_min: "Corps minimum",
-        rechercher: "Chercher la cible",
+        tracer: "Tracer la cible",
+        tracer_aide: "Trace la zone à agrandir sur la capture.",
+        cible_avant: "Ancienne cible",
+        cible_apres: "Nouvelle image",
+        cible_reprendre: "Placer la cible ici",
+        cible_perdue: "Aucune zone assez ressemblante dans la nouvelle image. Trace la cible.",
+        cible_de: |langue| format!("Cible en {langue}"),
+        cible_proposee: "Proposition",
+        cible_introuvable: "Aucune zone assez ressemblante dans la capture de cette langue. Trace la cible.",
+        cible_absente: "Pas encore de cible dans cette langue.",
+        cible_sans_capture: "Choisis d’abord la capture de cette langue.",
+        detail_a_verifier: "Son cadre reste vide tant que la cible n’est pas vérifiée.",
         nom: "Nom",
         autres: "Autres formats",
         choix: "Sélectionner",
@@ -3013,6 +3324,19 @@ pub static TEXTES: Textes = Textes {
         analyser: "Analyser les rendus",
         par_image: "Rechercher par image",
         externe: "Choisir un PNG local",
+        requete: "Image de recherche",
+        requete_aide: "Elle reste à sa place et n’entre pas dans la bibliothèque. Les captures sont classées de la plus proche à la plus éloignée.",
+        requete_aucune: "Aucune capture proche. Choisis-en une pour la comparer quand même.",
+        requete_changee: "L’image de recherche a changé sur le disque. Choisis-la de nouveau.",
+        lointaine: "Peu de ressemblance",
+        en_attente: "Pas encore appliqué",
+        saisie_gardee: "Ta saisie n’est pas encore appliquée. Classer la garde.",
+        saisie_sans_capture: "Cette capture n’est plus dans la bibliothèque.",
+        saisie_a_la_fermeture: "Une saisie de Classer n’est pas encore appliquée. Applique-la, ou ferme encore une fois pour l’abandonner.",
+        saisie_privee_a_la_fermeture: "Une saisie de Classer n’est pas appliquée. En mode Confidentiel, elle sera perdue.",
+        fermer_sans_appliquer: "Fermer sans appliquer",
+        reprendre: "Reprendre",
+        abandonner: "Abandonner",
         differente: "Une différence minime peut être importante. Les documents et leurs usages restent distincts.",
         empiler: "Empiler la sélection",
         separer: "Sortir de la pile",
@@ -3038,15 +3362,36 @@ pub static TEXTES: Textes = Textes {
         protection: "Aperçu indisponible ou protection modifiée",
         nettoyer: "Espace et nettoyage",
         espace: "Taille mesurée en octets",
-        fichiers: "fichiers",
-        partages: "liens physiques",
+        fichiers: |n| format!("{n} fichier{}", if n > 1 { "s" } else { "" }),
+        partages: |n| {
+            let s = if n > 1 { "s" } else { "" };
+            format!("{n} lien{s} physique{s}")
+        },
         attention: "Seuls les usages connus sont vérifiés. Des originaux sensibles peuvent rester dans la corbeille. L’espace ne sera pas forcément libéré.",
         corbeille: "Confirmer la mise à la corbeille",
         arrivee: "Déplacer vers",
+        regles_en_conflit: |noms| format!("Règles en conflit, rien n’est classé : {noms}."),
+        regle_sans_effet: "Une règle de classement n’a pas pu s’appliquer à cette capture.",
 
         sauver: "Appliquer le classement",
-
-        verrou: "Cette capture est ouverte, protégée ou utilisée.",
+        a_confirmer: "Vérifie le bilan, puis confirme.",
+        tout_type: "Tous les types",
+        epinglee: "Épinglée à l’écran. L’épingle garde son image, mais la capture part à la corbeille.",
+        reprise: "L’original n’est plus là, comme après une suppression interrompue. Confirmer jette ce qui reste.",
+        motif_ouverte: "Ouverte dans l’éditeur. Ferme-la d’abord.",
+        motif_utilisee: "Utilisée par un document. Voir Versions et usages.",
+        motif_lien: "Lien rompu : un document qui l’utilisait est introuvable. Voir Versions et usages.",
+        motif_version: "Une version est conservée. Voir Versions et usages.",
+        motif_favorite: "Favorite. Retire le favori dans Classer.",
+        motif_pile: "Dans une pile. Sors-la dans Images proches.",
+        motif_voisin: "Un document du même nom est posé à côté de l’image.",
+        motif_douteuse: "Original remplacé ou document illisible.",
+        motif_illisible: "Un de ses fichiers ne se lit pas.",
+        motif_bibliotheque: "La bibliothèque n’a pas pu être lue en entier.",
+        detacher: "Retirer ce lien",
+        detacher_aide: "Document introuvable. S’il a été déplacé ou si son disque est débranché, il utilise peut-être encore cette capture.",
+        detacher_confirmer: "Confirmer le retrait",
+        liberer: "Ne plus conserver",
         analyse: "Analyse en cours",
 
         selection: "Sur la sélection visible uniquement",
@@ -3148,6 +3493,33 @@ pub static TEXTES: Textes = Textes {
         aucun_objet: "Aucun objet correspondant",
     },
     maquette: Maquette {
+        haut: "Haut",
+        milieu: "Milieu",
+        bas: "Bas",
+        sur: "Aligner sur",
+        premiere: "La première retouche",
+        repere: |texte, x, y| format!("« {texte} » · {x}, {y}"),
+        voisins: |cote, hauteur| {
+            let n = |n: Option<u32>| n.map_or("–".into(), |n| format!("{n} px"));
+            format!(
+                "Voisins les plus proches · ↔ {} · ↕ {}",
+                n(cote),
+                n(hauteur)
+            )
+        },
+        a_revoir: "à revoir",
+        rattachee: "Le document ou ses masques ont changé. Revois et valide chaque variante.",
+        touchees: |n| {
+            if n == 1 {
+                "Une retouche touche une zone protégée. Déplace-la ou désactive-la.".into()
+            } else {
+                format!("{n} retouches touchent une zone protégée. Déplace-les ou désactive-les.")
+            }
+        },
+        pertinente: "Encore à faire · une place trouvée",
+        ambigue: "Plusieurs places possibles. Choisis la bonne.",
+        liste: "Liste des retouches, à corriger au besoin",
+        liste_proposee: "Revenir à la liste proposée",
         titre: "Retoucher une copie",
         observer: "Observé",
         proposer: "Proposé",
@@ -3186,7 +3558,7 @@ pub static TEXTES: Textes = Textes {
         gauche: "Gauche",
         centre: "Centrer",
         droite: "Droite",
-        aligner: "Aligner sur la première",
+        aligner: "Aligner et répartir",
         repartir: "Répartir la rangée",
         alerte: "Revois le résultat avant de valider la variante.",
         valider: "Valider la variante",
@@ -3205,20 +3577,29 @@ pub static TEXTES: Textes = Textes {
         texture: "Fond ambigu. Modifie la sélection ou choisis un fond uni.",
         deborde: "Texte vide, sensible, trop long ou non représentable. Ajuste la zone ou le texte.",
         chevauche: "Des retouches se chevauchent. Vérifie les positions.",
+        recouvre: "Une retouche chevauche un élément resté en place. Vérifie sa position.",
         accepter: "Accepter ce chevauchement",
         confidentiel: "La confidentialité ou les règles de sortie empêchent l’écriture.",
         controle_manuel: "Contrôle visuel uniquement. Teste le comportement séparément.",
-        explication: "Ajout au commentaire",
-        notes: "Titre et description du ticket",
+        explication: "Commentaire à relire et à corriger",
+        notes: "Titre et description du ticket, à corriger au besoin",
 
         reprendre: "Reprendre sur la nouvelle capture",
         suite: "Nouvelle maquette indépendante",
-        deja: "Déjà conforme · opération ignorée",
-        incertain: "Cible à confirmer",
+        deja: "Déjà faite d’après le contrôle. Coche-la si tu la vois encore.",
+        incertain: "Cible introuvable. Donne sa place, ou laisse-la.",
         masques: "J’ai vérifié les masques de la nouvelle capture",
         garder: "Reprendre cette retouche",
 
-        original: "Retour à la première maquette",
+        original: "Retour à la maquette précédente",
+        vers_la_suite: "Aller à la nouvelle maquette",
+        retiree: |nom| format!("Variante « {nom} » retirée. Annuler la rend."),
+        a_un_document: |nom| {
+            format!(
+                "Cette image a un document, qui porte ses masques. Ouvre plutôt « {nom} », juste à côté."
+            )
+        },
+        originaux: "Le dossier « .originaux » garde les captures sans leurs masques. Choisis l’image visible de la bibliothèque.",
         suivi: "Comparer une autre capture…",
         auto: "Alignement global",
         absent: "Non vérifié",
@@ -3232,7 +3613,6 @@ pub static TEXTES: Textes = Textes {
         controle_titre: "Commentaires et contrôle",
         aucun: "Aucun élément repéré. Trace la sélection à la main.",
         entrer: "Choisir le texte détecté",
-        distance: "Écart horizontal",
         reference: "Comparer à la variante",
         format: "Dossier local · aucun envoi à GitLab",
         analyse_erreur: "Calcul interrompu. Relance la détection.",
@@ -3249,12 +3629,74 @@ pub static TEXTES: Textes = Textes {
         lot_pause: "Suspendre la série",
         lot_suite: "Reprendre la série",
         lot_aide: "Les originaux et les révisions existantes restent inchangés. Les étapes ci-dessous seront enregistrées dans un nouveau brouillon.",
+        lot_deja: "Formes déjà posées",
+        lot_exceptions: "Retouchées à la main",
+        lot_incompatibles: "Sous un masque ou hors du cadre",
+        lot_reglages: "Cette étape garde ses propres réglages. Ceux de la série n’y sont pas appliqués.",
+        lot_appliquer: "Appliquer ceux de la série",
+        lot_garder: "Garder ceux de l’étape",
+        lot_rouvrir: "Rouvrir",
+        lot_en_cours: "En cours",
+        lot_abandonner: "Abandonner la série",
+        lot_question: |n| match n {
+            0 => "Abandonner la série ? Les formes de l’étape ouverte seront perdues.".into(),
+            1 => "Abandonner la série ? Les formes de l’étape traitée seront perdues.".into(),
+            n => {
+                format!("Abandonner la série ? Les formes des {n} étapes traitées seront perdues.")
+            }
+        },
+        lot_oui: "Oui, tout abandonner",
+        lot_non: "Continuer la série",
+        source_absente: |etape| {
+            format!(
+                "{etape} : sa capture manque ou ne se lit plus. Remets le fichier à sa place, puis réessaie."
+            )
+        },
+        cibles_liberees: |n| {
+            match n {
+            1 => "Une forme que l’étape ne montre plus est de nouveau simplifiée. « Annuler » lui rend son détail.".into(),
+            n => format!("{n} formes que l’étape ne montre plus sont de nouveau simplifiées. « Annuler » leur rend leur détail."),
+        }
+        },
+        style_a_detecter: "Réglages repris. Lance « Détecter les éléments » pour poser des formes.",
+        style_sans_effet: "Les formes posées ne changent pas : ce préréglage ne diffère que par le détail ou les éléments à proposer, qui servent à la détection. Pour en profiter, retire les formes puis relance la détection. L’illustration est à valider de nouveau.",
+        style_dupliquer: "Dupliquer le préréglage",
+        style_supprimer: "Supprimer le préréglage",
+        style_question: |nom| {
+            format!(
+                "Supprimer le préréglage « {nom} » ? Les illustrations déjà faites gardent leurs formes."
+            )
+        },
+        style_oui: "Oui, supprimer",
+        style_non: "Le garder",
+        style_enregistrer: "Enregistrer le préréglage",
+        style_remplacer: "Remplacer par les réglages actuels",
+        style_enregistre: "Préréglage enregistré.",
+        svg_prive: "Une capture confidentielle reste en mémoire : elle ne s’exporte pas en SVG.",
+        svg_filigrane: "Le profil pose un filigrane, que le SVG ne sait pas dessiner. Le PNG reste disponible.",
+        svg_reduit: "Le profil ramène les images à 1×, ce que le SVG ne sait pas faire. Le PNG reste disponible.",
+        svg_papier: "Le SVG ne dessine que des formes sur papier uni. Coche « Papier uni sans capture », ou garde le PNG.",
+        svg_a_valider: "Valide l’illustration avant de l’exporter en SVG.",
+        svg_invalide: "Ce document ne se dessine pas en SVG. Le PNG reste disponible.",
+        svg_cote: "cote",
+        svg_masque: "masque qui n’est pas un rectangle opaque",
+        svg_elements: |noms| {
+            format!(
+                "Le SVG ne sait pas dessiner ces éléments : {noms}. Retire-les, ou garde le PNG."
+            )
+        },
+        quitter: "Quitter sans appliquer",
+        quitter_question: "Quitter sans appliquer ? Tes changements seront perdus.",
+        quitter_oui: "Oui, quitter",
+        quitter_non: "Rester",
         proposition: "Essayer cette position",
         trouver: "Retrouver les formes déplacées",
 
         titre: "Simplifier la capture",
         originale: "Capture protégée",
         simplifiee: "Illustration",
+        commune_vue: "Illustration commune",
+        variante_vue: "Variante de l’étape",
         autonome: "Papier uni sans capture",
         avis: "Une forme décorative peut être retirée. Pour cacher des informations, pose un masque dans l’éditeur.",
         choisir: "Sélection",
@@ -3276,6 +3718,7 @@ pub static TEXTES: Textes = Textes {
         entetes: "Conserver les en-têtes",
         cibles: "Conserver les cibles des annotations",
         conflit: "Une cible est protégée par un masque. Elle reste cachée.",
+        sans_forme: "Une annotation ne montre aucune forme. Si tu veux garder ce qu’elle désigne, sélectionne la forme et restaure son détail.",
         tracer: "Trace une zone. Avec Sélection, utilise Maj pour choisir plusieurs formes et tire le coin inférieur droit pour les redimensionner.",
         objets: "Formes",
         conserver: "Restaurer le détail",
@@ -3296,12 +3739,14 @@ pub static TEXTES: Textes = Textes {
         svg: "Exporter le SVG…",
         pret: "Illustration validée",
         revoir: "Vérifie l’illustration avant sa diffusion.",
-        svg_refus: "Le SVG nécessite du papier uni, sans cadre, filigrane ni annotation autre qu’un masque rectangulaire opaque. Le PNG reste disponible.",
         termine: "SVG enregistré",
         echec: "Écriture impossible. Vérifie le dossier et choisis un nom disponible.",
         retour: "Appliquer dans l’éditeur",
         styles: "Préréglages",
         associer: "Associer au profil actif",
+        style_change: |nom| format!("Le préréglage « {nom} » a changé depuis cette illustration."),
+        style_actuel: "Passer à la version actuelle",
+        style_garder: "Garder les réglages d’origine",
         charger: "Appliquer le préréglage",
         nom: "Nom du préréglage",
         lot: "Simplifier la série",
@@ -3311,7 +3756,7 @@ pub static TEXTES: Textes = Textes {
     procedure: Procedure {
         pause_action: "Mettre en pause",
         proposer: "Lire le nom de la commande",
-        libelles: "format|csv|exporter|télécharger|ouvrir|enregistrer|valider|annuler|fichier|éditer|copier|coller|suivant|retour|fermer|export|download|open|save|cancel|file|edit|copy|paste|next|back|close|ok",
+        libelles: "format|csv|exporter|télécharger|ouvrir|enregistrer|valider|annuler|fichier|éditer|copier|coller|suivant|retour|fermer|export|download|open|save|cancel|file|edit|copy|paste|next|back|close|ok|édition|affichage|insertion|outils|fenêtre|aide|view|insert|tools|window|help",
         aucun: "Libellé incertain. Saisis la consigne à la main.",
         choix: "Clique sur « {} ».",
         menu: "Menu et option possibles",
@@ -3328,8 +3773,12 @@ pub static TEXTES: Textes = Textes {
         reprendre: "Reprendre",
         retirer: "Retirer la dernière prise",
         abandonner: "Abandonner la procédure",
+        a_confirmer: "Abandonner ces prises ? Rien ne les a encore enregistrées.",
+        garder: "Garder les prises",
+        a_la_fermeture: "Ces prises ne sont pas enregistrées. « Créer les étapes » les garde, fermer encore les abandonne.",
         hors_perimetre: "Fenêtre masquée, absente ou modifiée. Rechoisis la fenêtre.",
         indisponible: "Capture ciblée indisponible. Ajoute les étapes à la main.",
+        sans_reponse: "La fenêtre n’a pas rendu son image. Place-la en entier sur un seul écran, puis réessaie.",
         manuel: "Ajouter à la main",
         geste: "Gestes",
         groupes: "Proposer des regroupements",
@@ -3341,11 +3790,18 @@ pub static TEXTES: Textes = Textes {
         clic: "Clique sur la commande indiquée.",
         glisser: "Fais glisser l’élément vers la cible.",
         affecter: "Créer les étapes",
-        sans_suivi: "Ce système ne fournit pas les clics dans les autres fenêtres. Utilise la prise à la demande ou ajoute une capture existante.",
+        sans_suivi: "Choisis une fenêtre et prends-la, puis indique le geste sur son image. Les clics faits dans les autres applications ne sont pas suivis. Les saisies peuvent être visibles dans l’image.",
         prendre: "Prendre cette fenêtre",
         terminer: "Terminer la sélection",
         meme_image: "Doublon possible",
         perimetre: "Fenêtres autorisées",
+        sans_image: "Image manquante. Fournis-en une pour cette étape, ou retire-la.",
+        fournir: "Fournir une image",
+        images_manquantes: |n| match n {
+            1 => "Il manque l’image d’une étape.".into(),
+            n => format!("Il manque l’image de {n} étapes."),
+        },
+        menus: "fichier|édition|affichage|insertion|format|outils|fenêtre|aide|file|edit|view|insert|tools|window|help",
     },
     mode_operatoire: ModeOperatoire {
         rapprocher: "Rapprocher un README…",
@@ -3361,9 +3817,13 @@ pub static TEXTES: Textes = Textes {
         refuser: "Utiliser la proposition",
         conserver: "Utiliser le texte de l’auteur",
         texte_perime: "Le plan a changé. Rapproche à nouveau le README avant de valider.",
+        numero_perime: "Le numéro a changé. Garde un brouillon pour le redessiner.",
+        renvoi_suivi: "Renvois mis à jour",
+        renvoi_a_verifier: "Renvois à vérifier",
+        etape_retiree: "étape retirée",
 
         guides: "Guides et versions",
-        guide_invalide: "Guide incomplet ou modifié. Vérifie les fichiers de cette révision.",
+        guide_invalide: "Guide incomplet ou modifié. Vérifie les fichiers de cette version.",
         prive: "Les guides sont indisponibles en mode Confidentiel.",
         validee: "Version validée",
         brouillon: "Brouillon",
@@ -3371,7 +3831,7 @@ pub static TEXTES: Textes = Textes {
         sauver: "Garder un brouillon",
         approuver: "Créer la version validée",
         revision_requise: "Vérifie chaque étape puis crée une version validée avant d’exporter.",
-        enregistre: "Nouvelle révision enregistrée dans tes guides privés.",
+        enregistre: "Nouvelle version enregistrée dans tes guides privés.",
         dupliquer: "Dupliquer cette étape",
         ajouter: "Ajouter une capture…",
         rattacher: "Rattacher…",
@@ -3420,5 +3880,20 @@ pub static TEXTES: Textes = Textes {
         exporte: "Mode opératoire exporté",
         echec: |e| format!("Le mode opératoire ne s'est pas exporté — {e}"),
         interrompu: "l'export s'est arrêté sans rien rendre",
+        liens_refuses: |n| {
+            if n == 1 {
+                "La bibliothèque n’a pas noté le lien d’une capture : le nettoyage peut la proposer. Garde un brouillon pour réessayer.".into()
+            } else {
+                format!(
+                    "La bibliothèque n’a pas noté le lien de {n} captures : le nettoyage peut les proposer. Garde un brouillon pour réessayer."
+                )
+            }
+        },
+        fermeture_apres_l_ecriture: "Écriture en cours. La fenêtre se fermera ensuite.",
+        a_perdre_guide: "Des changements de ce guide ne sont dans aucune version. « Garder un brouillon » les enregistre.",
+        a_perdre_illustrations: "Les illustrations de la série ne sont pas appliquées au guide. « Terminer la série » les garde.",
+        a_perdre_correction: "La correction d’une étape n’est pas enregistrée. « Garder un brouillon » l’enregistre.",
+        a_perdre_prive: "Des changements de ce guide ne sont enregistrés nulle part. En mode Confidentiel, ils seront perdus.",
+        fermer_sans_enregistrer: "Fermer sans enregistrer",
     },
 };

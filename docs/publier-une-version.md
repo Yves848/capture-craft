@@ -223,6 +223,22 @@ mais elle arrive chez chacun sans geste.
   `CAPTURE_CRAFT_MISES_A_JOUR` lui donne une autre adresse de release que l'API du projet —
   un serveur local, par exemple, qui sert la release, l'archive et `SHA256SUMS`.
 
+## Les paquets du lanceur d'ArtCraft
+
+Rien ne les publie encore : ils attendent le dépôt GitHub de #25. Ils se refont des archives d'une
+version, sans rien recompiler ([ADR 0081](adr/0081-le-lanceur-d-artcraft-recoit-ses-paquets-refaits-de-gitlab.md)).
+
+Sur le Mac, dans la session qui signe, le DMG ; sur n'importe quel poste ensuite, les deux autres et
+`SHA256SUMS.txt`. `PAQUETS` est le dossier des trois archives de la version :
+
+```sh
+sh scripts/lanceur/dmg-macos.sh PAQUETS/capture-craft-X.Y.Z-macos-arm64.zip PAQUETS
+python3 scripts/lanceur/paquets.py PAQUETS POUR-GITHUB
+```
+
+La seconde commande échoue s'il manque un paquet. Avant la demande au catalogue, relire les règles du
+lanceur : `scripts/lanceur/paquets.py` en porte une copie.
+
 ## Quand ça échoue
 
 - **Avant `publier`**, rien n'est publié : corriger par une demande de fusion. Le tag peut

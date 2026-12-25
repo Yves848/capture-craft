@@ -157,7 +157,7 @@ impl Atelier {
                     "guide-instant"
                 });
                 self.autoriser(c)?;
-                crate::recette::dossier_neuf(&dossier, |p| {
+                crate::recette::dossier_neuf(&dossier, t.destination, |p| {
                     for (nom, png) in g.images.iter().zip(images) {
                         crate::disque::ecrire(&p.join(nom), &png)?;
                     }

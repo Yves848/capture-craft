@@ -189,6 +189,27 @@ fn rapport_ne_republie_pas_les_anciennes_images() {
     assert!(!md.contains(" <script>"));
     assert!(md.contains("À revoir"));
 }
+/// Collé dans une issue, un avis ne prévient personne. L'adresse d'un tiers reste lisible.
+#[test]
+fn un_avis_dans_le_compte_rendu_ne_notifie_aucun_compte() {
+    let mut d = commente();
+    d.fils[0].initial.auteur = "@marie".into();
+    d.fils[0].initial.texte = "@all (@root) voir é@equipe, jean@exemple.be".into();
+    let f = d.rapport(&d.visa().unwrap(), false).unwrap();
+    let md = String::from_utf8(f[1].1.clone()).unwrap();
+    // Ce que la forge cherche, une fois le Markdown lu : une arobase, sans lettre devant.
+    let mut lu = String::new();
+    for ev in pulldown_cmark::Parser::new(&md) {
+        if let pulldown_cmark::Event::Text(t) = ev {
+            lu.push_str(&t)
+        }
+    }
+    let mention = regex::Regex::new(r"(?:^|[^A-Za-z0-9_])@[A-Za-z0-9_]").unwrap();
+    assert_eq!(mention.find(&lu), None);
+    let sans = lu.replace('\u{200b}', "");
+    assert!(sans.contains("@all (@root) voir é@equipe, jean@exemple.be"));
+    assert!(lu.contains("jean@exemple.be"));
+}
 #[test]
 fn transparence_et_taille_declares_sont_controles() {
     let i = ImageRvba::new(1, 1, vec![10, 25, 35, 0]).unwrap();

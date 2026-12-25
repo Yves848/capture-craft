@@ -12,7 +12,7 @@ fn enregistrer(f: &Path, octets: &[u8]) -> Resultat<()> {
     let mut flux = options.open(f).map_err(|_| Refus::Fichier)?;
     if flux
         .write_all(octets)
-        .and_then(|_| flux.sync_all())
+        .and_then(|_| crate::disque::forcer(&flux))
         .is_err()
     {
         drop(flux);
@@ -20,6 +20,22 @@ fn enregistrer(f: &Path, octets: &[u8]) -> Resultat<()> {
         return Err(Refus::Fichier);
     }
     Ok(())
+}
+/// Pourquoi ce fichier ne s'ouvre pas comme nouvelle capture, et lequel choisir : une image
+/// d'origine montre ce que cachent les masques de son document.
+fn original(chemin: &Path) -> Option<String> {
+    let t = &tr().maquette;
+    if chemin
+        .components()
+        .any(|c| c.as_os_str().eq_ignore_ascii_case(".originaux"))
+    {
+        return Some(t.originaux.into());
+    }
+    let document = chemin
+        .extension()
+        .filter(|s| s.eq_ignore_ascii_case("png"))
+        .and_then(|_| crate::bibliotheque::document_d_origine(chemin))?;
+    Some((t.a_un_document)(&document.file_name()?.to_string_lossy()))
 }
 impl Atelier {
     pub(super) fn demander(&mut self, action: Demarche, c: &Partage) {
@@ -41,7 +57,7 @@ impl Atelier {
         if self.prive
             || tampon.change_l_image()
             || tampon.alerte()
-            || Operation::texte_sensible(&a.notes)
+            || Operation::texte_sensible(&a.texte)
         {
             return Err(Refus::Confidentiel);
         }
@@ -75,7 +91,7 @@ impl Atelier {
         let ecrire = || {
             for f in &a.dossier.fichiers {
                 if f.nom.ends_with(".md") {
-                    enregistrer(&temp.join(f.nom), a.markdown().as_bytes())?;
+                    enregistrer(&temp.join(f.nom), a.texte.as_bytes())?;
                 } else {
                     enregistrer(&temp.join(f.nom), &f.octets)?
                 }
@@ -91,7 +107,7 @@ impl Atelier {
         }
         r
     }
-    fn appliquer(
+    pub(super) fn appliquer(
         &mut self,
         f: &Path,
         c: &Partage,
@@ -103,26 +119,37 @@ impl Atelier {
         }
         match demarche {
             Demarche::Ouvrir => {
-                let p = Projet::lire(&fs::read_to_string(f).map_err(|_| Refus::Fichier)?)?;
-                p.verifier(self.scene.document())?;
+                let mut p = Projet::lire(&fs::read_to_string(f).map_err(|_| Refus::Fichier)?)?;
+                let changee = p.rattacher(&self.scene)?;
                 self.active = 0;
                 self.reference = 0;
                 self.selection = None;
                 self.projet = p;
+                self.retirees.clear();
                 self.invalider();
-                self.modifie = false;
+                self.modifie = changee.is_some();
+                self.message = changee.as_ref().map(|_| {
+                    let t = &tr().maquette;
+                    let touchees = self
+                        .projet
+                        .variantes
+                        .iter()
+                        .flat_map(|v| &v.etat().operations)
+                        .filter(|o| o.active && !self.scene.permet(o))
+                        .count();
+                    if touchees == 0 {
+                        t.rattachee.to_owned()
+                    } else {
+                        format!("{} {}", t.rattachee, (t.touchees)(touchees))
+                    }
+                });
+                self.a_revoir = changee.unwrap_or_default();
             }
             Demarche::Candidate => {
                 let chemin = fs::canonicalize(f).map_err(|_| Refus::Source)?;
-                if chemin
-                    .components()
-                    .any(|c| c.as_os_str().eq_ignore_ascii_case(".originaux"))
-                    || (chemin
-                        .extension()
-                        .is_some_and(|s| s.eq_ignore_ascii_case("png"))
-                        && crate::bibliotheque::document_d_origine(&chemin).is_some())
-                {
-                    return Err(Refus::Protection);
+                if let Some(raison) = original(&chemin) {
+                    self.message = Some(raison);
+                    return Ok(());
                 }
                 let ouvert = crate::fichiers::ouvrir(&chemin).map_err(|_| Refus::Fichier)?;
                 self.nouvelle = Some(Arc::new(Scene::nouvelle(
@@ -157,13 +184,7 @@ impl Atelier {
         }
     }
     pub(super) fn preparer(&mut self, ui: &egui::Ui, mode: Sortie) -> Resultat<()> {
-        let d = self.projet.produire(
-            self.variante().id,
-            &self.scene,
-            mode,
-            self.nouvelle.as_deref(),
-            &self.regles,
-        )?;
+        let d = self.produire(self.variante().id, mode)?;
         let mut images = vec![];
         for fichier in d.fichiers.iter().filter(|f| f.nom.ends_with(".png")) {
             let image = decoder_png(&fichier.octets)
@@ -172,6 +193,12 @@ impl Atelier {
             let tuiles = partage::charger(ui.ctx(), &image);
             images.push((image, tuiles))
         }
+        let texte = d
+            .fichiers
+            .iter()
+            .find(|f| f.nom.ends_with(".md"))
+            .map(|f| String::from_utf8_lossy(&f.octets).into_owned())
+            .unwrap_or_default();
         self.message = None;
         self.apercu = Some(Apercu {
             dossier: d,
@@ -179,7 +206,7 @@ impl Atelier {
             index: 0,
             largeur: (ui.available_width() - (ui.available_width() * 0.36).clamp(250., 430.) - 24.)
                 .clamp(240., 1120.),
-            notes: String::new(),
+            texte,
         });
         Ok(())
     }
@@ -206,7 +233,7 @@ impl Atelier {
                 ui,
                 None,
                 t.sortie,
-                !self.prive && self.dialogue.is_none() && !Operation::texte_sensible(&a.notes),
+                !self.prive && self.dialogue.is_none() && !Operation::texte_sensible(&a.texte),
                 None,
                 None,
             )
@@ -215,7 +242,11 @@ impl Atelier {
         ui.horizontal_wrapped(|ui| {
             ui.label(t.format);
             ui.label(t.lecture);
-            ui.add(egui::Slider::new(&mut a.largeur, 240.0..=2400.0).suffix(" px"));
+            ui.add(
+                egui::Slider::new(&mut a.largeur, 240.0..=2400.0)
+                    .suffix(" px")
+                    .decimales(),
+            );
         });
         if let Some(m) = &self.message {
             ui.label(m);
@@ -261,18 +292,21 @@ impl Atelier {
                                 }
                                 ui.strong(t.explication);
                                 ui.add(
-                                    egui::TextEdit::multiline(&mut a.notes)
-                                        .desired_rows(3)
+                                    egui::TextEdit::multiline(&mut a.texte)
+                                        .id_salt("explication")
+                                        .code_editor()
+                                        .desired_rows(16)
                                         .desired_width(f32::INFINITY),
                                 );
-                                if Operation::texte_sensible(&a.notes) {
+                                if Operation::texte_sensible(&a.texte) {
                                     ui.colored_label(apparence::jetons().erreur, t.confidentiel);
                                 }
+                            } else {
+                                ui.add(
+                                    egui::Label::new(egui::RichText::new(&a.texte).monospace())
+                                        .wrap(),
+                                );
                             }
-                            ui.add(
-                                egui::Label::new(egui::RichText::new(a.markdown()).monospace())
-                                    .wrap(),
-                            );
                         });
                 },
             );
@@ -283,24 +317,5 @@ impl Atelier {
         if exporter {
             self.demander(Demarche::Exporter, c)
         }
-    }
-}
-impl Apercu {
-    fn markdown(&self) -> String {
-        let mut s = self
-            .dossier
-            .fichiers
-            .iter()
-            .find(|f| f.nom.ends_with(".md"))
-            .map(|f| String::from_utf8_lossy(&f.octets).into_owned())
-            .unwrap_or_default();
-        if !self.notes.trim().is_empty() {
-            for l in self.notes.lines() {
-                s.push_str("\n    ");
-                s.push_str(l.trim());
-            }
-            s.push('\n')
-        }
-        s
     }
 }

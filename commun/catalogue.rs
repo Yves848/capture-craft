@@ -10,6 +10,7 @@ use std::{
     fs,
     io::{self, Write},
     path::{Path, PathBuf},
+    sync::Mutex,
     time::UNIX_EPOCH,
 };
 pub type Resultat<T> = io::Result<T>;
@@ -26,7 +27,7 @@ fn horloge() -> u64 {
         .as_secs()
 }
 const DOSSIER: &str = ".classement";
-fn dossier(r: &Path) -> Resultat<PathBuf> {
+pub(crate) fn dossier(r: &Path) -> Resultat<PathBuf> {
     let d = r.join(DOSSIER);
     match fs::symlink_metadata(&d) {
         Ok(m) if m.is_dir() => Ok(d),
@@ -35,7 +36,7 @@ fn dossier(r: &Path) -> Resultat<PathBuf> {
         Err(e) => Err(e),
     }
 }
-fn preparer(r: &Path) -> Resultat<PathBuf> {
+pub(crate) fn preparer(r: &Path) -> Resultat<PathBuf> {
     let d = dossier(r)?;
     let mut b = fs::DirBuilder::new();
     #[cfg(unix)]
@@ -76,7 +77,7 @@ impl Drop for Verrou {
         let _ = self.0.unlock();
     }
 }
-fn verrou(d: &Path, nom: &str) -> Resultat<Verrou> {
+pub(crate) fn verrou(d: &Path, nom: &str) -> Resultat<Verrou> {
     let p = d.join(nom);
     verifier(&p)?;
     let mut o = fs::OpenOptions::new();
@@ -90,7 +91,7 @@ fn verrou(d: &Path, nom: &str) -> Resultat<Verrou> {
     f.try_lock().map_err(|_| conflit())?;
     Ok(Verrou(f))
 }
-fn deposer(p: &Path, s: &[u8]) -> Resultat<()> {
+pub(crate) fn deposer(p: &Path, s: &[u8]) -> Resultat<()> {
     verifier(p)?;
     let tmp = p.with_extension(format!(
         "{}-{}.tmp",
@@ -103,9 +104,9 @@ fn deposer(p: &Path, s: &[u8]) -> Resultat<()> {
     let mut options = fs::OpenOptions::new();
     priver(&mut options);
     let mut f = options.write(true).create_new(true).open(&tmp)?;
-    let fin = f.write_all(s).and_then(|_| f.sync_all());
+    let fin = f.write_all(s).and_then(|_| crate::disque::forcer(&f));
     drop(f);
-    let fin = fin.and_then(|_| fs::rename(&tmp, p));
+    let fin = fin.and_then(|_| crate::disque::renommer(&tmp, p));
     if fin.is_err() {
         let _ = fs::remove_file(tmp);
     }
@@ -139,6 +140,19 @@ pub fn lire(r: &Path) -> Resultat<Registre> {
 fn valide(id: &str) -> bool {
     id.len() == 24 && id.bytes().all(|c| c.is_ascii_hexdigit())
 }
+/// Combien de fois ce programme a écrit chaque registre. Un guide, une composition ou l'éditeur
+/// l'écrivent pendant qu'une fenêtre en montre une lecture : elle voit ainsi qu'elle a vieilli.
+static ECRITURES: Mutex<BTreeMap<PathBuf, u64>> = Mutex::new(BTreeMap::new());
+fn compteur() -> std::sync::MutexGuard<'static, BTreeMap<PathBuf, u64>> {
+    ECRITURES.lock().unwrap_or_else(|e| e.into_inner())
+}
+/// `r` est un chemin résolu : [`modifier`] compte sous celui-là, d'où qu'on l'appelle.
+pub fn ecritures(r: &Path) -> u64 {
+    compteur().get(r).copied().unwrap_or_default()
+}
+pub fn toutes_les_ecritures() -> u64 {
+    compteur().values().sum()
+}
 pub fn modifier<T>(r: &Path, operation: impl FnOnce(&mut Registre) -> Resultat<T>) -> Resultat<T> {
     let d = preparer(r)?;
     let _v = verrou(&d, "ecriture")?;
@@ -150,6 +164,8 @@ pub fn modifier<T>(r: &Path, operation: impl FnOnce(&mut Registre) -> Resultat<T
         registre: reg,
     };
     deposer(&d.join("registre.json"), &serde_json::to_vec_pretty(&f)?)?;
+    let resolu = fs::canonicalize(r).unwrap_or_else(|_| r.to_owned());
+    *compteur().entry(resolu).or_default() += 1;
     Ok(v)
 }
 pub fn cle(r: &Path, p: &Path) -> Resultat<String> {
@@ -168,6 +184,19 @@ fn emplacement(c: &str) -> Option<Emplacement> {
         return None;
     }
     Emplacement::de_l_image_visible(&c.split('/').collect::<Vec<_>>())
+}
+/// Ce que les quatre fichiers d'une capture disent d'elle.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Etat {
+    /// Le document et l'original vont ensemble, ou l'image visible est seule.
+    Entier,
+    /// L'original n'est plus là, et le document qui reste le nomme : c'est ce que laisse une
+    /// mise à la corbeille arrêtée en route, où l'original part le premier (ADR 0014).
+    Interrompu,
+    /// Un document voisin de l'image visible la prend peut-être pour son original.
+    Voisin,
+    /// Original remplacé, document illisible, reste sans explication.
+    Douteux,
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Fichiers {
@@ -236,28 +265,41 @@ impl Fichiers {
     /// Vérifier le lien avec l'original à partir des mêmes octets que le bilan.
     /// Un document voisin du PNG visible ne fait pas partie des quatre fichiers
     /// gérés. Il peut lui-même désigner le PNG comme son original.
-    fn instantane(&self) -> Resultat<(String, bool)> {
+    fn instantane(&self) -> Resultat<(String, Etat)> {
         let mut etat: [String; 4] = Default::default();
         let mut lie = false;
+        let mut nomme = false;
         for (i, p) in self.chemins.iter().enumerate() {
             if verifier(p)? {
                 let octets = fs::read(p)?;
                 etat[i] = empreinte_sha256(&octets);
-                if i == 2 {
-                    lie = std::str::from_utf8(&octets)
+                if i == 2
+                    && let Some(d) = std::str::from_utf8(&octets)
                         .ok()
                         .and_then(|json| Document::lire(json).ok())
-                        .is_some_and(|d| d.origine.sha256 == etat[0]);
+                {
+                    lie = d.origine.sha256 == etat[0];
+                    nomme = self.chemins[0]
+                        .file_name()
+                        .is_some_and(|n| n == d.origine.fichier.as_str());
                 }
             }
         }
         let isole = etat[..3].iter().all(String::is_empty);
-        let coherent = !etat[3].is_empty()
-            && (lie || isole)
-            && !verifier(&self.visible().with_extension("json"))?;
+        let genre = if verifier(&self.visible().with_extension("json"))? {
+            Etat::Voisin
+        } else if etat[3].is_empty() {
+            Etat::Douteux
+        } else if lie || isole {
+            Etat::Entier
+        } else if etat[0].is_empty() && nomme {
+            Etat::Interrompu
+        } else {
+            Etat::Douteux
+        };
         Ok((
             empreinte_sha256(&serde_json::to_vec(&(&self.cle, etat))?),
-            coherent,
+            genre,
         ))
     }
     pub fn rendu(&self) -> Resultat<(Vec<u8>, ImageRvba)> {
@@ -477,8 +519,8 @@ pub fn plan(
     } else {
         None
     };
-    let (fichiers, coherent) = f.instantane()?;
-    bloque |= !coherent;
+    let (fichiers, entier) = f.instantane()?;
+    bloque |= entier != Etat::Entier;
     let etat = empreinte_sha256(&serde_json::to_vec(&(
         &id,
         &fichiers,
@@ -539,8 +581,8 @@ pub fn appliquer(r: &Path, p: &Plan) -> Resultat<PathBuf> {
             return Err(conflit());
         }
         garde = Some(garder(r, &f)?);
-        let (etat, coherent) = f.instantane()?;
-        if !coherent || etat != p.fichiers {
+        let (etat, entier) = f.instantane()?;
+        if entier != Etat::Entier || etat != p.fichiers {
             return Err(conflit());
         }
         let suivi = reg.suivi(&f.cle);
@@ -594,21 +636,13 @@ pub fn observer(r: &Path, f: &Fichiers, garder_image: bool) -> Resultat<()> {
 }
 pub fn image_version(r: &Path, f: &Fichiers, s: &Suivi, v: &Version) -> Resultat<ImageRvba> {
     let releve = f.lecture(&f.stamp()?)?;
-    if releve.erreur
-        || releve.masques != v.masques
-        || v.id.len() != 64
-        || !v.id.bytes().all(|v| v.is_ascii_hexdigit())
-        || !valide(&s.id)
-    {
+    if releve.erreur || releve.masques != v.masques {
         return Err(refus());
     }
     if v.id == releve.version {
         return Ok(f.rendu()?.1);
     }
-    let p = dossier(r)?.join(format!("{}-{}.png", s.id, v.id));
-    if !verifier(&p)? {
-        return Err(refus());
-    }
+    let p = version_gardee(r, s, v)?.ok_or_else(refus)?;
     Ok(decoder_png(&fs::read(p)?).map_err(|_| refus())?.image)
 }
 pub fn rattacher(r: &Path, f: &Fichiers, usage: Usage) -> Resultat<()> {
@@ -664,46 +698,115 @@ impl Comptage {
         v
     }
 }
+/// L'image d'une version que quelqu'un a conservée. Les versions relevées quand on enregistre
+/// une annotation n'en ont pas : elles ne sont qu'une ligne du registre.
+pub fn version_gardee(r: &Path, s: &Suivi, v: &Version) -> Resultat<Option<PathBuf>> {
+    if !valide(&s.id) || v.id.len() != 64 || !v.id.bytes().all(|x| x.is_ascii_hexdigit()) {
+        return Err(refus());
+    }
+    let p = dossier(r)?.join(format!("{}-{}.png", s.id, v.id));
+    Ok(verifier(&p)?.then_some(p))
+}
+/// Les fichiers d'une capture, l'image visible en dernier (ADR 0014) : tant qu'elle est là,
+/// une mise à la corbeille arrêtée en route se voit et se reprend.
 pub fn chemins(r: &Path, f: &Fichiers, s: Option<&Suivi>) -> Resultat<Vec<PathBuf>> {
-    let mut chemins = f.chemins.to_vec();
+    let [originale, texte, document, visible] = f.chemins.clone();
+    let mut chemins = vec![originale, texte, document];
     if let Some(s) = s {
-        let d = dossier(r)?;
         for v in &s.versions {
-            if !valide(&s.id) || v.id.len() != 64 || !v.id.bytes().all(|x| x.is_ascii_hexdigit()) {
-                return Err(refus());
-            }
-            let p = d.join(format!("{}-{}.png", s.id, v.id));
-            if verifier(&p)? && !chemins.contains(&p) {
+            if let Some(p) = version_gardee(r, s, v)?
+                && !chemins.contains(&p)
+            {
                 chemins.push(p)
             }
         }
     }
+    chemins.push(visible);
     Ok(chemins)
+}
+/// Ce qui retient une capture hors de la corbeille. Chaque motif se lève autrement : la
+/// fenêtre le nomme, plutôt qu'un refus dont on ne sait pas sortir.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Motif {
+    Ouverte,
+    Utilisee,
+    LienRompu,
+    VersionGardee,
+    Favorite,
+    EnPile,
+    Voisin,
+    Douteuse,
+    Illisible,
+    Bibliotheque,
+}
+/// Ce qui protège une capture, quel que soit l'état de ses fichiers : l'éditeur qui la tient,
+/// les usages connus, les versions que quelqu'un a conservées, le favori et la pile. Une
+/// version que l'annotation a remplacée d'elle-même n'en est pas : rien n'en est gardé, et
+/// elle fermerait la corbeille à toute capture annotée.
+pub fn protections(r: &Path, reg: &Registre, f: &Fichiers) -> Resultat<Vec<Motif>> {
+    let mut motifs = vec![];
+    if occupe(r, f)? {
+        motifs.push(Motif::Ouverte);
+    }
+    if let Some(s) = reg.fiches.get(&f.cle) {
+        if s.usages.iter().any(|u| u.document.is_file()) {
+            motifs.push(Motif::Utilisee);
+        }
+        if s.usages.iter().any(|u| !u.document.is_file()) {
+            motifs.push(Motif::LienRompu);
+        }
+        for v in &s.versions {
+            if version_gardee(r, s, v)?.is_some() {
+                motifs.push(Motif::VersionGardee);
+                break;
+            }
+        }
+        if s.infos.favori {
+            motifs.push(Motif::Favorite);
+        }
+    }
+    if reg.piles.iter().any(|p| p.contains(&reg.identite(&f.cle))) {
+        motifs.push(Motif::EnPile);
+    }
+    Ok(motifs)
 }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Bilan {
     pub etat: String,
     pub volume: Volume,
-    pub bloque: bool,
+    /// Pourquoi la capture reste. Vide, elle peut partir une fois confirmée.
+    pub motifs: Vec<Motif>,
+    /// Une suppression s'est arrêtée en route : la confirmer jette ce qui reste.
+    pub reprise: bool,
     pub chemins: Vec<PathBuf>,
+}
+impl Bilan {
+    pub fn bloque(&self) -> bool {
+        !self.motifs.is_empty()
+    }
 }
 pub fn bilan(r: &Path, reg: &Registre, f: &Fichiers) -> Resultat<Bilan> {
     f.securiser(r)?;
     let s = reg.fiches.get(&f.cle);
     let chemins = chemins(r, f, s)?;
     let volume = Comptage::default().compter(&chemins);
-    let (fichiers, coherent) = f.instantane()?;
-    let bloque = !coherent
-        || volume.incomplet
-        || volume.fichiers == 0
-        || occupe(r, f)?
-        || s.is_some_and(|s| !s.usages.is_empty() || s.versions.len() > 1 || s.infos.favori)
-        || reg.piles.iter().any(|p| p.contains(&reg.identite(&f.cle)));
+    let (fichiers, entier) = f.instantane()?;
+    let mut motifs = protections(r, reg, f)?;
+    match entier {
+        Etat::Entier | Etat::Interrompu => {}
+        Etat::Voisin => motifs.push(Motif::Voisin),
+        Etat::Douteux => motifs.push(Motif::Douteuse),
+    }
+    if volume.incomplet || volume.fichiers == 0 {
+        motifs.push(Motif::Illisible);
+    }
+    let bloque = !motifs.is_empty();
     let etat = empreinte_sha256(&serde_json::to_vec(&(fichiers, s, &volume, bloque))?);
     Ok(Bilan {
         etat,
         volume,
-        bloque,
+        motifs,
+        reprise: entier == Etat::Interrompu,
         chemins,
     })
 }
@@ -755,6 +858,32 @@ mod tests {
         drop(v);
         assert!(verrou(&d, "ecriture").is_ok());
         drop(heritee);
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    /// Un antivirus relit `registre.json` juste après son écriture : le classement ne se perd
+    /// pas pour autant.
+    #[cfg(windows)]
+    #[test]
+    fn un_fichier_lache_a_temps_se_remplace() {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        let d = std::env::temp_dir().join(format!("catalogue-tenu-{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        let p = d.join("registre.json");
+        fs::write(&p, "ancien").unwrap();
+        let tenu = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(&p)
+            .unwrap();
+        let lacher = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(120));
+            drop(tenu);
+        });
+        deposer(&p, b"nouveau").unwrap();
+        lacher.join().unwrap();
+        assert_eq!(fs::read_to_string(&p).unwrap(), "nouveau");
         fs::remove_dir_all(d).unwrap();
     }
 }

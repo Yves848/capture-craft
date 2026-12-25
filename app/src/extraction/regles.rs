@@ -19,8 +19,12 @@ fn liste(s: &str) -> Vec<String> {
 }
 fn saisie(ui: &mut egui::Ui, titre: &str, v: &mut String) -> bool {
     ui.label(titre);
-    ui.add(egui::TextEdit::singleline(v).desired_width(f32::INFINITY))
-        .changed()
+    ui.add(
+        egui::TextEdit::singleline(v)
+            .id_salt(("regle", titre))
+            .desired_width(f32::INFINITY),
+    )
+    .changed()
 }
 impl Atelier {
     pub(super) fn champ_actif(&mut self, i: usize) {

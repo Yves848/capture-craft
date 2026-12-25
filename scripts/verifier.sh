@@ -146,13 +146,15 @@ controler_rust() {
 # système — fenêtres, presse-papiers, capture —, dont les paquets `-sys` sont la trace.
 controler_coeur() {
   if cargo tree -p ccraft-coeur --locked --target all -e normal,build --prefix none \
-       --format '{p}' > "$journal" 2>&1; then
+       --format '{p}' > "$journal" 2> "$diagnostics"; then
+    # Comme pour les licences : seule la sortie standard contient des paquets.
     sed 's/ (\*)$//' "$journal" | sort -u | grep -E \
       '^([a-z0-9_-]+-sys|windows|windows-[a-z0-9_-]+|objc2|objc2-[a-z0-9_-]+|core-foundation|core-graphics|x11|x11rb|wayland-[a-z0-9_-]+|winit|egui|eframe|wgpu|glow) v' \
       | while IFS= read -r paquet; do
           signaler "le cœur dépend d’un système : $paquet — ADR 0004"
         done
   else
+    cat "$diagnostics" >> "$journal"
     en_echec "cœur : arbre des dépendances illisible"
   fi
 }
@@ -183,6 +185,17 @@ if [ -d site/test ]; then
   fi
 fi
 
+# Les paquets du lanceur d'ArtCraft (ADR 0081) : un nom qu'il ne lit pas est écarté sans un mot.
+lanceur_saute=""
+if [ -f scripts/lanceur/essais.py ]; then
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -B scripts/lanceur/essais.py > "$journal" 2>&1 \
+      || en_echec "paquets du lanceur : tests en échec"
+  else
+    lanceur_saute="les paquets du lanceur (python3 introuvable)"
+  fi
+fi
+
 # Le code est désormais jugé par les contrôles ci-dessus : le marqueur est à 0.
 MARQUEUR_CONTROLES_A_ECRIRE=0
 # ---------------------------------------------------------------------------------
@@ -191,6 +204,9 @@ MARQUEUR_CONTROLES_A_ECRIRE=0
 site_non_controle() {
   if [ -n "$site_saute" ]; then
     echo "Non contrôlé ici : $site_saute. Installer node pour lancer node --test site/test/."
+  fi
+  if [ -n "$lanceur_saute" ]; then
+    echo "Non contrôlé ici : $lanceur_saute."
   fi
 }
 

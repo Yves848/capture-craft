@@ -307,6 +307,7 @@ impl Appli {
                 ui.spacing_mut().interact_size.y = 30.;
                 let champ = ui.add(
                     TextEdit::singleline(&mut palette.requete)
+                        .id_salt("action-cherchee")
                         .hint_text(t.chercher)
                         .desired_width(f32::INFINITY)
                         .char_limit(90),

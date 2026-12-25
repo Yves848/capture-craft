@@ -1,12 +1,18 @@
 //! Navigation, requêtes et aperçus. Les outils de classement s'appliquent
 //! uniquement à la sélection visible, dans l'ordre choisi.
 use super::*;
-use crate::catalogue::{self, Bilan, Fichiers, Plan};
+use crate::catalogue::{self, Bilan, Fichiers, Motif, Plan};
 use ccraft_coeur::classement::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 mod actions;
+#[cfg(test)]
+pub(super) mod essais;
+mod essais_suivi;
+mod requete;
+mod saisie;
 mod suivi;
+pub(super) use suivi::motif;
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub(super) enum VueCatalogue {
     #[default]
@@ -58,19 +64,32 @@ pub(super) struct Panneau {
     ancienne: String,
     nouvelle: String,
     modif: Modification,
+    /// La modification qu'on vient d'appliquer aux captures choisies : elle n'attend plus rien.
+    appliquee: Option<Modification>,
+    /// Les saisies d'autres captures, pas encore appliquées.
+    attente: Vec<saisie::Saisie>,
+    /// La question de la fermeture est à l'écran, pour ces saisies.
+    fermeture: Option<Vec<saisie::Saisie>>,
     identites: Vec<PathBuf>,
     ajouter: String,
     retirer: String,
-    plans: Vec<(PathBuf, Option<Plan>)>,
+    /// Le plan de chaque capture ; sans plan, le rang des règles qui se contredisent.
+    plans: Vec<(PathBuf, Result<Plan, Vec<usize>>)>,
     bilans: Vec<(PathBuf, Option<Bilan>)>,
     messages: Vec<(String, bool)>,
+    /// Le lien rompu dont le retrait attend sa confirmation.
+    a_detacher: Option<Usage>,
     image: Option<(Option<String>, Aspect)>,
+    /// Le fichier d'où vient `image`, quand ce n'est pas une capture de la bibliothèque.
+    requete: Option<requete::Requete>,
     dialogue: Option<Dialogue<Option<Lien>>>,
     portee: Option<Vec<PathBuf>>,
     suggestion: Option<String>,
     volumes: Option<Receiver<BTreeMap<String, catalogue::Volume>>>,
     montants: BTreeMap<String, catalogue::Volume>,
-    simulation: Option<(Regle, usize, usize)>,
+    /// La règle à activer, combien de captures elle classe, combien elle bloque, et les règles
+    /// qui la contredisent.
+    simulation: Option<(Regle, usize, usize, BTreeSet<usize>)>,
     distances: HashMap<String, u32>,
 
     proposees: Vec<(PathBuf, Proximite)>,
@@ -256,6 +275,7 @@ fn champ(ui: &mut egui::Ui, t: &str, v: &mut String) -> bool {
         }
         ui.add(
             egui::TextEdit::singleline(v)
+                .id_salt(("classement", t))
                 .hint_text(indice)
                 .desired_width(ui.available_width().max(42.)),
         )
@@ -305,6 +325,10 @@ impl Gestionnaire {
             Ok(reg) => {
                 if let Some(i) = &mut self.inventaire {
                     Arc::make_mut(i).registre = reg
+                }
+                // Il était celui de cette fenêtre, et elle montre ce qu'elle vient d'écrire.
+                if self.lecture.is_none() {
+                    self.registre_a_jour();
                 }
                 self.invalidation();
             }
@@ -507,7 +531,10 @@ impl Gestionnaire {
                         ui.separator();
                         match o {
                             Outil::Rechercher => self.champs(ui, prive),
-                            Outil::Classer => self.actions(ui),
+                            Outil::Classer => {
+                                self.saisies_en_attente(ui);
+                                self.actions(ui)
+                            }
                             Outil::Similaires => self.piles(ui),
                             Outil::Suivi => self.suivi_capture(ui),
                             Outil::Nettoyer => self.nettoyage(ui),
@@ -613,7 +640,22 @@ impl Gestionnaire {
                 }
             }
         });
-        champ(ui, t.annotation, &mut c.annotation);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(t.annotation);
+            let choisi = match c.annotation.as_str() {
+                "" => t.tout_type,
+                nom => suivi::nom_du_type(nom),
+            };
+            egui::ComboBox::from_id_salt("type-cherche")
+                .selected_text(choisi.to_owned())
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut c.annotation, String::new(), t.tout_type);
+                    for nom in suivi::TYPES {
+                        let texte = suivi::nom_du_type(nom);
+                        ui.selectable_value(&mut c.annotation, nom.into(), texte);
+                    }
+                });
+        });
         let couleur =
             champ(ui, t.couleur, &mut c.couleur) && c.couleur.trim_start_matches('#').len() == 6;
         ui.collapsing(t.champs, |ui| {

@@ -71,9 +71,10 @@ impl Demande {
         Demande::nouvelle(Genre::Dossier, titre)
     }
 
-    /// S'ouvre dans `dossier`, s'il y en a un.
+    /// S'ouvre dans `dossier`, s'il y en a un et s'il existe encore. Sous Linux, `zenity` se
+    /// lance dans ce dossier : disparu, le dialogue ne s'ouvre pas et compte pour annulé.
     pub fn depuis(mut self, dossier: Option<&Path>) -> Demande {
-        self.dossier = dossier.map(Path::to_path_buf);
+        self.dossier = dossier.filter(|d| d.is_dir()).map(Path::to_path_buf);
         self
     }
 }
@@ -255,6 +256,22 @@ mod tests {
         essai::perdre();
         assert_eq!(suivre(&mut dialogue, &ctx, Place::Seul), Some((8, None)));
         assert!(dialogue.is_none());
+    }
+
+    /// Le dossier du dernier export a pu être effacé, ou son disque retiré. Sous Linux, le
+    /// dialogue s'y lance : il ne s'ouvre pas, et rien ne le dit.
+    #[test]
+    fn un_dossier_disparu_ne_retient_pas_le_dialogue() {
+        let dir = std::env::temp_dir().join(format!("dialogue-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let demande = || Demande::dossier("Où ?");
+        assert_eq!(demande().depuis(Some(&dir)).dossier, Some(dir.clone()));
+        let fichier = dir.join("README.md");
+        std::fs::write(&fichier, "").unwrap();
+        assert_eq!(demande().depuis(Some(&fichier)).dossier, None);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(demande().depuis(Some(&dir)).dossier, None);
+        assert_eq!(demande().depuis(None).dossier, None);
     }
 
     /// Le vrai dialogue de Windows : il s'ouvre attaché à la fenêtre qui le demande, qui

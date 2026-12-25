@@ -3,11 +3,12 @@
 use super::*;
 use crate::comparaison::{Comparaison, Source};
 use ccraft_coeur::{
-    ImageRvba,
+    ImageRvba, RectPx,
     comparaison::Regle,
     decoder_png, empreinte_sha256,
     guide::{
         Guide,
+        langues::ImageLue,
         parcours::{Choix, Observation, Parcours, Probleme, Reference},
     },
 };
@@ -15,25 +16,23 @@ use ccraft_coeur::{
 #[derive(Default)]
 pub(super) struct Auteur {
     rang: usize,
-    langue: usize,
+    langue: super::langues::Edition,
     examen: Option<Comparaison>,
     message: Option<String>,
-    suggestion: Option<(Observation, String)>,
+    suggestion: Option<Suggestion>,
+    restants: super::restants::Restants,
 }
 
 pub(super) fn rendu(dir: &Path, info: &ccraft_coeur::guide::Etape) -> Result<ImageRvba, String> {
     if info.masque_a_controler() {
         return Err(tr().lecture_guide.masques.into());
     }
-    illustration(dir, info)
+    illustration(dir, &ImageLue::de(info))
 }
-pub(super) fn illustration(
-    dir: &Path,
-    info: &ccraft_coeur::guide::Etape,
-) -> Result<ImageRvba, String> {
+pub(super) fn illustration(dir: &Path, lue: &ImageLue) -> Result<ImageRvba, String> {
     let erreur = tr().mode_operatoire.guide_invalide;
-    let png = fs::read(dir.join(&info.id).join("rendu.png")).map_err(|_| erreur)?;
-    if empreinte_sha256(&png) != info.capture.rendu {
+    let png = fs::read(dir.join(&lue.dossier).join("rendu.png")).map_err(|_| erreur)?;
+    if empreinte_sha256(&png) != lue.capture.rendu {
         return Err(erreur.into());
     }
     decoder_png(&png)
@@ -68,16 +67,18 @@ fn intitule(i: usize, e: &Etape) -> String {
     format!("{} · {}", i + 1, label.chars().take(40).collect::<String>())
 }
 
+/// `aucune` : ce que montre l'absence de choix.
 pub(super) fn lien(
     ui: &mut egui::Ui,
     libelle: &str,
+    aucune: &str,
     choix: &mut Option<Reference>,
     etapes: &[Etape],
     rang: usize,
 ) {
     let t = &tr().lecture_guide;
     let nom = choix.as_ref().map_or_else(
-        || t.aucune.to_owned(),
+        || aucune.to_owned(),
         |r| {
             etapes
                 .iter()
@@ -95,7 +96,7 @@ pub(super) fn lien(
         .selected_text(nom)
         .width(265.)
         .show_ui(ui, |ui| {
-            ui.selectable_value(choix, None, t.aucune);
+            ui.selectable_value(choix, None, aucune);
             for (i, e) in etapes.iter().enumerate() {
                 if i != rang
                     && let Some(s) = &e.suivi
@@ -117,6 +118,7 @@ fn branches(ui: &mut egui::Ui, p: &mut Parcours, etapes: &[Etape], rang: usize) 
             ui.horizontal_wrapped(|ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut c.libelle)
+                        .id_salt("nom-du-choix")
                         .hint_text(t.libelle)
                         .desired_width(190.),
                 );
@@ -152,7 +154,7 @@ fn branches(ui: &mut egui::Ui, p: &mut Parcours, etapes: &[Etape], rang: usize) 
             });
             ui.horizontal_wrapped(|ui| {
                 ui.label(t.alternative);
-                lien(ui, t.alternative, &mut c.image, etapes, rang);
+                lien(ui, t.alternative, t.aucune, &mut c.image, etapes, rang);
             });
         });
     }
@@ -169,11 +171,126 @@ fn branches(ui: &mut egui::Ui, p: &mut Parcours, etapes: &[Etape], rang: usize) 
     }
 }
 
-fn reconnaitre(image: &ImageRvba, c: &Partage) -> Option<(Observation, String)> {
-    let t = &tr().lecture_guide;
+/// Un message connu, lu dans l'image du résultat, et d'où il vient.
+struct Suggestion {
+    etat: Observation,
+    texte: String,
+    cadre: Rect,
+    extrait: Extrait,
+}
+
+/// Le texte et ses alentours : une notification d'une autre application s'y reconnaît, ce que
+/// les mots seuls ne disent pas.
+struct Extrait {
+    image: ImageRvba,
+    coin: Vec2,
+    tuiles: Vec<(Rect, egui::TextureHandle)>,
+}
+impl Extrait {
+    fn autour(image: &ImageRvba, cadre: Rect) -> Self {
+        let k = crate::cadres::echelle_de_la_capture(image.densite());
+        let taille = Vec2::new(image.largeur() as f32, image.hauteur() as f32);
+        let voulue = Vec2::new(cadre.width() + 200. * k, cadre.height() + 110. * k)
+            .ceil()
+            .min(taille);
+        let coin = (cadre.center().to_vec2() - voulue / 2.)
+            .floor()
+            .clamp(Vec2::ZERO, taille - voulue);
+        let zone = RectPx {
+            x: coin.x as u32,
+            y: coin.y as u32,
+            largeur: voulue.x as u32,
+            hauteur: voulue.y as u32,
+        };
+        let image =
+            crate::capture::geometrie::rogner(image, zone).unwrap_or_else(|_| image.clone());
+        Self {
+            image,
+            coin,
+            tuiles: vec![],
+        }
+    }
+    fn montrer(&mut self, ui: &mut egui::Ui, cadre: Rect) {
+        if self.tuiles.is_empty() {
+            self.tuiles = crate::appli::partage::charger(ui.ctx(), &self.image);
+        }
+        let taille = Vec2::new(self.image.largeur() as f32, self.image.hauteur() as f32);
+        let pixel = 1. / crate::cadres::echelle_de_la_capture(self.image.densite());
+        let k = (ui.available_width() / taille.x).min(pixel);
+        let (r, _) = ui.allocate_exact_size(taille * k, Sense::hover());
+        for (portion, texture) in &self.tuiles {
+            ui.painter().image(
+                texture.id(),
+                Rect::from_min_size(r.min + portion.min.to_vec2() * k, portion.size() * k),
+                Rect::from_min_max(Pos2::ZERO, Pos2::new(1., 1.)),
+                Color32::WHITE,
+            );
+        }
+        let j = apparence::jetons();
+        let bord = egui::StrokeKind::Inside;
+        ui.painter()
+            .rect_stroke(r, 0, Stroke::new(1., j.bord_champ), bord);
+        let lu = Rect::from_min_size(
+            r.min + (cadre.min.to_vec2() - self.coin) * k,
+            cadre.size() * k,
+        );
+        let bord = egui::StrokeKind::Outside;
+        let lu = lu.expand(3.);
+        ui.painter()
+            .rect_stroke(lu, 3, Stroke::new(4., Color32::BLACK), bord);
+        ui.painter()
+            .rect_stroke(lu, 3, Stroke::new(2., Color32::YELLOW), bord);
+    }
+}
+
+fn reconnaitre(image: &ImageRvba, c: &Partage) -> Option<Suggestion> {
     let lignes = crate::lecture::lire_les_mots(image, c.langue_du_texte().as_deref()).ok()?;
-    let mut reconnues = lignes.iter().filter_map(|l| {
-        let s = l.texte.trim().trim_end_matches(['.', '…']).to_lowercase();
+    let (i, etat, texte) = message(lignes.iter().map(|l| l.texte.as_str()))?;
+    let [x, y, l, h] = lignes[i].cadre;
+    let cadre = Rect::from_min_size(Pos2::new(x, y), Vec2::new(l, h));
+    Some(Suggestion {
+        etat,
+        texte,
+        cadre,
+        extrait: Extrait::autour(image, cadre),
+    })
+}
+
+/// Le texte est dans la zone stricte, celle que l'auteur a désignée. À côté, ou sans zone,
+/// rien ne dit qu'il vient de son application.
+fn dans_la_zone(cadre: Rect, zone: Option<RectPx>) -> bool {
+    zone.is_some_and(|z| {
+        Rect::from_min_size(
+            Pos2::new(z.x as f32, z.y as f32),
+            Vec2::new(z.largeur as f32, z.hauteur as f32),
+        )
+        .expand(1.)
+        .contains_rect(cadre)
+    })
+}
+
+/// Une pastille numérotée se lit « © », « [2] » ou « Q ». Un chiffre nu reste : « 0 fichier »
+/// dit autre chose.
+fn sans_pastille(ligne: &str) -> &str {
+    match ligne.split_once(' ') {
+        Some((signe, reste))
+            if signe.chars().filter(|c| c.is_alphanumeric()).count() <= 1
+                && !signe.chars().all(|c| c.is_numeric()) =>
+        {
+            reste.trim_start()
+        }
+        _ => ligne,
+    }
+}
+
+/// Le seul message connu parmi les lignes lues, et le rang de sa ligne. Deux messages, ou
+/// aucun : rien à proposer.
+fn message<'a>(lignes: impl Iterator<Item = &'a str>) -> Option<(usize, Observation, String)> {
+    let t = &tr().lecture_guide;
+    let mut reconnues = lignes.enumerate().filter_map(|(i, l)| {
+        let s = sans_pastille(l.trim())
+            .trim_end_matches(['.', '…'])
+            .to_lowercase();
         [
             (t.pret, Observation::Reponse),
             (t.refus, Observation::Erreur),
@@ -181,10 +298,52 @@ fn reconnaitre(image: &ImageRvba, c: &Partage) -> Option<(Observation, String)> 
         ]
         .into_iter()
         .find(|(nom, _)| s == nom.to_lowercase())
-        .map(|(nom, etat)| (etat, nom.to_owned()))
+        .map(|(nom, etat)| (i, etat, nom.to_owned()))
     });
     let r = reconnues.next()?;
     reconnues.next().is_none().then_some(r)
+}
+
+/// Le message lu dans l'image du résultat, et sa place. Rien ne s'écrit avant que l'auteur ne le
+/// prenne. Hors de la zone qu'il a choisie, le texte s'écrit mais ne vaut pas réponse : c'est à
+/// lui de dire qu'il l'a observée. Rend ce qu'il faut alors lui dire.
+fn proposer(
+    ui: &mut egui::Ui,
+    suggestion: &mut Option<Suggestion>,
+    p: &mut Parcours,
+) -> Option<&'static str> {
+    let t = &tr().lecture_guide;
+    let s = suggestion.as_mut()?;
+    let sure = dans_la_zone(s.cadre, p.zone);
+    let (mut suite, mut terminer) = (None, false);
+    ui.horizontal_wrapped(|ui| {
+        ui.strong(&s.texte);
+        if ui.button(t.adopter).clicked() {
+            if s.etat == Observation::Erreur {
+                p.depannage = s.texte.clone();
+            } else {
+                p.resultat = s.texte.clone();
+            }
+            p.observation = if sure { s.etat } else { Observation::Inconnue };
+            suite = (!sure).then_some(t.texte_repris);
+            terminer = true;
+        }
+        if ui.button(tr().classement.ignorer).clicked() {
+            terminer = true;
+        }
+    });
+    ui.label(if sure {
+        t.texte_dans_la_zone
+    } else if p.zone.is_some() {
+        t.texte_hors_zone
+    } else {
+        t.texte_sans_zone
+    });
+    s.extrait.montrer(ui, s.cadre);
+    if terminer {
+        *suggestion = None;
+    }
+    suite
 }
 
 impl Auteur {
@@ -192,6 +351,7 @@ impl Auteur {
         &mut self,
         ui: &mut egui::Ui,
         d: &mut Dialogue,
+        inventaire: &Inventaire,
         c: &Partage,
     ) -> Result<bool, String> {
         let t = &tr().lecture_guide;
@@ -252,12 +412,27 @@ impl Auteur {
         let mut p = e.parcours.clone();
         ui.separator();
         ui.strong(&e.legende);
-        super::langues::editer(ui, etapes, self.rang, &mut p, &mut self.langue);
+        let dossier = d.atelier.version.as_ref().map(|v| v.dossier.as_path());
+        let choisie = self.langue.editer(
+            ui,
+            etapes,
+            self.rang,
+            &mut p,
+            super::langues::Entour {
+                inventaire,
+                entieres: super::revision::entieres(&mut d.atelier.entieres, ui.ctx()),
+                restants: &mut |ui, info| {
+                    if let Some(dossier) = dossier {
+                        self.restants.afficher(ui, dossier, info, c);
+                    }
+                },
+            },
+        );
         ui.checkbox(&mut p.facultative, t.facultative);
         ui.horizontal_wrapped(|ui| {
             ui.label(t.image);
             let avant = p.image.clone();
-            lien(ui, t.image, &mut p.image, etapes, self.rang);
+            lien(ui, t.image, t.aucune, &mut p.image, etapes, self.rang);
             if p.image != avant {
                 self.suggestion = None;
                 self.message = None;
@@ -298,25 +473,8 @@ impl Auteur {
             }
         }
         ui.weak(t.controle);
-        if let Some((etat, texte)) = &self.suggestion {
-            let mut terminer = false;
-            ui.horizontal(|ui| {
-                if ui.button(texte).clicked() {
-                    p.observation = *etat;
-                    if *etat == Observation::Erreur {
-                        p.depannage = texte.clone();
-                    } else {
-                        p.resultat = texte.clone();
-                    }
-                    terminer = true;
-                }
-                if ui.button(m.refuser).clicked() {
-                    terminer = true;
-                }
-            });
-            if terminer {
-                self.suggestion = None;
-            }
+        if let Some(m) = proposer(ui, &mut self.suggestion, &mut p) {
+            self.message = Some(m.into());
         }
         ui.horizontal_wrapped(|ui| {
             for (etat, nom) in [
@@ -351,6 +509,7 @@ impl Auteur {
             ui.strong(titre);
             ui.add(
                 egui::TextEdit::multiline(texte)
+                    .id_salt(("parcours", titre))
                     .frame(
                         egui::Frame::new()
                             .fill(j.champ)
@@ -363,7 +522,20 @@ impl Auteur {
             );
         }
         branches(ui, &mut p, etapes, self.rang);
-        d.etapes[self.rang].modifier_parcours(p);
+        let e = &mut d.etapes[self.rang];
+        if let Some((code, f)) = choisie {
+            match versions::Propre::choisir(&f, c) {
+                Ok((propre, ecran)) => {
+                    if let Some(t) = p.traductions.get_mut(&code) {
+                        t.ecran = Some(ecran);
+                    }
+                    e.ecrans.insert(code, propre);
+                    self.message = None;
+                }
+                Err(e) => self.message = Some(e),
+            }
+        }
+        e.modifier_parcours(p);
         Ok(fermer)
     }
 }
@@ -380,7 +552,12 @@ impl Etape {
 }
 
 impl Dialogue {
-    pub(super) fn suivre_parcours(&mut self, ctx: &egui::Context, c: &Partage) -> bool {
+    pub(super) fn suivre_parcours(
+        &mut self,
+        ctx: &egui::Context,
+        inventaire: &Inventaire,
+        c: &Partage,
+    ) -> bool {
         let Some(mut auteur) = self.atelier.parcours.take() else {
             return false;
         };
@@ -396,7 +573,7 @@ impl Dialogue {
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
                 .max_height(h)
-                .show(ui, |ui| match auteur.panneau(ui, self, c) {
+                .show(ui, |ui| match auteur.panneau(ui, self, inventaire, c) {
                     Ok(f) => fermer = f,
                     Err(e) => auteur.message = Some(e),
                 });
@@ -405,5 +582,175 @@ impl Dialogue {
             self.atelier.parcours = Some(auteur);
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Clique sur le bouton `libelle`, à la souris. Faux s'il n'est pas à l'écran.
+    fn cliquer(libelle: &str, suggestion: &mut Option<Suggestion>, p: &mut Parcours) -> bool {
+        let ctx = egui::Context::default();
+        let mut passe = |events: Vec<egui::Event>| {
+            let entree = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(800., 400.))),
+                events,
+                ..Default::default()
+            };
+            let mut sortie = ctx.run_ui(entree, |ui| {
+                proposer(ui, suggestion, p);
+            });
+            sortie.textures_delta.clear();
+            sortie.shapes
+        };
+        passe(vec![]);
+        let place = passe(vec![]).iter().find_map(|f| match &f.shape {
+            egui::Shape::Text(t) if t.galley.text() == libelle => {
+                Some(t.visual_bounding_rect().center())
+            }
+            _ => None,
+        });
+        let Some(pos) = place else {
+            return false;
+        };
+        let bouton = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        passe(vec![egui::Event::PointerMoved(pos)]);
+        passe(vec![bouton(true)]);
+        passe(vec![bouton(false)]);
+        true
+    }
+
+    /// 111.4 : le bouton qui dit « utiliser » reprend le message, l'autre l'écarte.
+    /// 111.6 : hors de la zone choisie, ou sans zone, le texte vient peut-être d'une autre
+    /// application. L'utiliser l'écrit, sans conclure à la place de l'auteur.
+    #[test]
+    fn utiliser_la_suggestion_ne_conclut_que_dans_la_zone_choisie() {
+        let t = &tr().lecture_guide;
+        let zone = |x| {
+            Some(RectPx {
+                x,
+                y: 20,
+                largeur: 160,
+                hauteur: 60,
+            })
+        };
+        let image = ImageRvba::new(600, 300, [240; 600 * 300 * 4].to_vec()).unwrap();
+        let cadre = Rect::from_min_size(Pos2::new(40., 30.), Vec2::new(90., 18.));
+        for (etat, message) in [
+            (Observation::Reponse, t.pret),
+            (Observation::Erreur, t.refus),
+        ] {
+            let lue = || {
+                Some(Suggestion {
+                    etat,
+                    texte: message.to_owned(),
+                    cadre,
+                    extrait: Extrait::autour(&image, cadre),
+                })
+            };
+            for (zone, conclusion) in [
+                (zone(30), etat),
+                (zone(300), Observation::Inconnue),
+                (zone(100), Observation::Inconnue),
+                (None, Observation::Inconnue),
+            ] {
+                let depart = Parcours {
+                    zone,
+                    ..Default::default()
+                };
+                let (mut suggestion, mut p) = (lue(), depart.clone());
+                assert!(cliquer(t.adopter, &mut suggestion, &mut p));
+                assert!(suggestion.is_none());
+                assert_eq!(p.observation, conclusion, "{zone:?}");
+                assert_eq!(format!("{}{}", p.resultat, p.depannage), message);
+                assert_eq!(p.depannage.is_empty(), etat == Observation::Reponse);
+
+                let (mut suggestion, mut p) = (lue(), depart.clone());
+                assert!(cliquer(tr().classement.ignorer, &mut suggestion, &mut p));
+                assert!(suggestion.is_none());
+                assert_eq!(p, depart);
+            }
+        }
+    }
+
+    /// 111.6 : l'extrait garde le texte au même endroit, au bord de l'image aussi.
+    #[test]
+    fn l_extrait_montre_le_texte_et_ses_alentours() {
+        let (l, h) = (600, 300);
+        let pixels =
+            (0..h).flat_map(|y| (0..l).flat_map(move |x| [x as u8, (x >> 8) as u8, y as u8, 255]));
+        let image = ImageRvba::new(l, h, pixels.collect()).unwrap();
+        for (x, y) in [(40., 30.), (250., 140.), (505., 280.), (0., 0.)] {
+            let cadre = Rect::from_min_size(Pos2::new(x, y), Vec2::new(90., 18.));
+            let e = Extrait::autour(&image, cadre);
+            assert_eq!((e.image.largeur(), e.image.hauteur()), (290, 128));
+            let au_texte = cadre.min - e.coin;
+            assert_eq!(
+                e.image.pixel(au_texte.x as u32, au_texte.y as u32),
+                image.pixel(x as u32, y as u32)
+            );
+        }
+    }
+
+    /// 112.2 : un choix sans nom fait apparaître un avertissement au-dessus des champs. La
+    /// première lettre l'efface : les suivantes arrivent quand même dans le champ.
+    #[test]
+    fn un_nom_se_tape_en_entier_quand_l_avertissement_s_efface() {
+        use super::super::numeros::tests::{Banc, etape};
+        let mut b = Banc::nouveau("saisie", vec![etape(1, &[]), etape(2, &[])]);
+        // Le choix mène à la suite : une fois nommé, plus aucun avertissement ne remplace celui-ci.
+        let vers = Some(b.d.etapes[1].id.clone());
+        b.d.etapes[0].parcours.choix.push(Choix {
+            vers,
+            ..Default::default()
+        });
+        let mut auteur = Auteur::default();
+        let mut f = crate::composants::banc::Fenetre::nouvelle();
+        let t = &tr().lecture_guide;
+        let c = b.c.clone();
+        let inv = Inventaire::default();
+        let mut panneau = |ui: &mut egui::Ui| auteur.panneau(ui, &mut b.d, &inv, &c).unwrap();
+        f.passe(vec![], &mut panneau);
+        let avertissement = |f: &crate::composants::banc::Fenetre| {
+            f.textes.iter().any(|x| x.texte.ends_with(t.doublon))
+        };
+        assert!(avertissement(&f));
+        f.cliquer(t.libelle, &mut panneau);
+        f.taper("Tableur", &mut panneau);
+        assert!(!avertissement(&f));
+        assert_eq!(b.d.etapes[0].parcours.choix[0].libelle, "Tableur");
+    }
+
+    /// 111.3 : la pastille numérotée posée à côté du message se lit comme un signe ou une
+    /// lettre seule. Elle ne cache pas le message ; tout autre mot en fait une autre phrase.
+    #[test]
+    fn une_pastille_devant_le_message_ne_le_cache_pas() {
+        let t = &tr().lecture_guide;
+        // Ce que Tesseract rend pour des pastilles 1, 2, 3, 7 et 12, à trois tailles.
+        for signe in ["", "© ", "@ ", "[2] ", "(:] ", "Q ", "ô ", "i "] {
+            let lue = format!("{signe}{}", t.pret);
+            assert_eq!(
+                message(["Export", &lue, "Fermer"].into_iter()),
+                Some((1, Observation::Reponse, t.pret.to_owned())),
+                "{lue}"
+            );
+        }
+        for autre in [
+            format!("0 {}", t.pret),
+            format!("Aucun {}", t.pret),
+            format!("{} ?", t.pret),
+            format!("{} demain", t.pret),
+            "©".to_owned(),
+            String::new(),
+        ] {
+            assert_eq!(message([autre.as_str()].into_iter()), None, "{autre}");
+        }
+        assert_eq!(message([t.pret, t.refus].into_iter()), None);
     }
 }

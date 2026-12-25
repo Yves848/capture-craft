@@ -42,8 +42,14 @@ pub fn charger_tout(c: &Composition, racine: &Path) -> Images {
             if r.chemin.as_os_str().is_empty() {
                 return None;
             }
-            let image = charger(&racine.join(&r.chemin)).ok()?;
-            Some((r.id, Arc::new(image)))
+            let f = racine.join(&r.chemin);
+            let image = charger(&f).or_else(|e| match e {
+                // Un PNG annoté depuis qu'on l'a lié est l'origine de son document. Il est là,
+                // mais il a changé : le rendu protégé du document le dit par son empreinte.
+                Incident::Protection => charger(&f.with_extension("json")),
+                e => Err(e),
+            });
+            Some((r.id, Arc::new(image.ok()?)))
         })
         .collect()
 }
@@ -71,7 +77,7 @@ pub fn ecrire(f: &Path, octets: &[u8]) -> Result<(), Incident> {
     let mut flux = op.open(f).map_err(|_| Incident::Destination)?;
     if flux
         .write_all(octets)
-        .and_then(|_| flux.sync_all())
+        .and_then(|_| crate::disque::forcer(&flux))
         .is_err()
     {
         drop(flux);

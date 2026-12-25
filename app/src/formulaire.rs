@@ -20,6 +20,35 @@ const LARGEUR_DES_ETIQUETTES: f32 = 78.0;
 /// La hauteur d'une ligne, hors de l'air que le filet laisse autour de lui.
 const LIGNE: f32 = 30.0;
 
+/// Un nombre déjà mis en forme, avec la virgule de la langue de l'écran.
+pub fn a_la_virgule(nombre: impl std::fmt::Display) -> String {
+    nombre
+        .to_string()
+        .replace('.', crate::langue::tr().commun.virgule)
+}
+
+/// Un champ ou une glissière dont le nombre a des décimales. egui les écrit et ne les lit qu'avec
+/// un point : « 1,5 », tapé dans l'interface française, était ignoré sans un mot.
+pub trait Decimales {
+    fn decimales(self) -> Self;
+}
+fn ecrire(v: f64, decimales: RangeInclusive<usize>) -> String {
+    a_la_virgule(egui::emath::format_with_decimals_in_range(v, decimales))
+}
+fn lire(texte: &str) -> Option<f64> {
+    (crate::langue::tr().commun.lire_un_decimal)(texte)
+}
+impl Decimales for egui::DragValue<'_> {
+    fn decimales(self) -> Self {
+        self.custom_formatter(ecrire).custom_parser(lire)
+    }
+}
+impl Decimales for egui::Slider<'_> {
+    fn decimales(self) -> Self {
+        self.custom_formatter(ecrire).custom_parser(lire)
+    }
+}
+
 /// Le titre d'un bloc, au-dessus de lui.
 pub fn titre(ui: &mut Ui, texte: &str) {
     let j = apparence::jetons();
@@ -499,6 +528,58 @@ pub fn tete(ui: &mut Ui, (icone, teinte): (Icone, Color32), nom: &str, detail: O
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Une virgule tapée au clavier compte, dans un champ comme à côté d'une glissière.
+    #[test]
+    fn un_nombre_a_virgule_s_ecrit_et_se_lit_en_francais() {
+        for glissiere in [false, true] {
+            let ctx = egui::Context::default();
+            apparence::installer(&ctx);
+            let mut k = 2.25_f64;
+            let mut vus = String::new();
+            let touche = |key| egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            };
+            // Le rail d'une glissière prend le clavier avant son nombre.
+            let rail = if glissiere {
+                vec![touche(egui::Key::Tab)]
+            } else {
+                vec![]
+            };
+            let gestes = [
+                vec![],
+                rail,
+                vec![touche(egui::Key::Tab)],
+                vec![],
+                vec![egui::Event::Text("1,5".into())],
+                vec![touche(egui::Key::Enter)],
+                vec![],
+            ];
+            for events in gestes {
+                let entree = egui::RawInput {
+                    events,
+                    ..Default::default()
+                };
+                let mut sortie = ctx.run_ui(entree, |ui| {
+                    if glissiere {
+                        ui.add(egui::Slider::new(&mut k, 0.0..=12.0).decimales());
+                    } else {
+                        ui.add(egui::DragValue::new(&mut k).decimales());
+                    }
+                });
+                sortie.textures_delta.clear();
+                if vus.is_empty() {
+                    vus = format!("{:?}", sortie.shapes);
+                }
+            }
+            assert!(vus.contains("\"2,25\""), "glissière {glissiere}");
+            assert_eq!(k, 1.5, "glissière {glissiere}");
+        }
+    }
 
     /// Une case se coche d'un clic au bout de son texte, pas seulement sur son carré.
     #[test]

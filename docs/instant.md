@@ -28,8 +28,11 @@ utilise **Essayer avec une alerte**.
 le témoin et les réglages temporaires. Pendant l’acquisition, **Échap** dans
 le panneau de capture a le même effet. En relecture, utilise **Tout effacer**.
 Fermer le panneau flottant arrête les prises et laisse la série à relire.
-Fermer la bibliothèque abandonne la série. Les copies et fichiers que tu as
-déjà créés restent à leur destination.
+Fermer la bibliothèque ou quitter l’application arrête aussi les prises. Si
+rien n’est sorti de la série, la fenêtre reste et te le demande. **Continuer**
+te laisse exporter ce que tu veux garder. **Fermer et effacer**, ou fermer
+de nouveau pendant la question, abandonne la série. Les copies et fichiers que tu
+as déjà créés restent à leur destination.
 
 ## Planifier des prises
 
@@ -43,9 +46,11 @@ déjà créés restent à leur destination.
 
 Le délai initial va de 0 à 600 secondes. La rafale et les intervalles
 acceptent 2 à 600 prises. L’intervalle demandé va de 50 à 2 000 ms, jusqu’à
-3 600 000 ms en mode Intervalles. Une seule prise peut être en cours. Si la
+3 600 000 ms en mode Intervalles. À partir d’une seconde,
+le panneau dit quand vient la prochaine prise. Une seule prise peut être en cours. Si la
 capture ou la lecture prend plus longtemps, le panneau indique la cadence
-demandée adaptée à la mémoire. Les horaires des prises montrent la cadence
+demandée adaptée à la mémoire. Une série indique aussi les prises faites sur
+le nombre demandé, comme 2 / 5. Les horaires des prises montrent la cadence
 obtenue. Un état très court peut tomber entre deux prises.
 
 ## Régler un déclencheur
@@ -102,6 +107,9 @@ relire. Pour élargir le contexte, choisis une autre miniature et affecte-la
 Une image finale sans transition ultérieure indique une fin inconnue.
 
 **Montrer les écarts** encadre les pixels modifiés et en affiche le nombre.
+Chaque endroit qui change a son cadre : ce qui se trouve entre deux cadres n’a pas bougé.
+Des changements dispersés partout se regroupent en quelques cadres plus larges.
+Pour ne suivre qu’un détail, trace **Zone à observer** autour de lui.
 La comparaison tient compte de la tolérance, du cadre et des exclusions.
 Vérifie les masques sur les trois vues, notamment si les informations se
 déplacent. Coche la confirmation et choisis le dossier parent. Les contrôles

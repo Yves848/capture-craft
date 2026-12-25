@@ -16,6 +16,9 @@
 //! rendu le raccourci global. Une variable plutôt qu'un argument : une version plus ancienne,
 //! qui ne la connaît pas, l'ignore, quand elle prendrait un argument pour un fichier à ouvrir.
 //!
+//! La variable `CAPTURE_CRAFT_APRES_INCIDENT` est la sienne aussi : elle fait dire à l'accueil
+//! que l'application s'est arrêtée d'un coup et s'est relancée ([`incident`], ADR 0080).
+//!
 //! La variable `CAPTURE_CRAFT_BIBLIOTHEQUE` déplace la bibliothèque, `Images/Capture-Craft`
 //! par défaut ; `CAPTURE_CRAFT_CONFIGURATION` désigne un autre fichier de configuration
 //! (ADR 0019). `CAPTURE_CRAFT_MISES_A_JOUR` lit la release à une autre adresse, et
@@ -42,9 +45,11 @@ mod comparaison;
 mod composants;
 mod configuration;
 mod copie;
+mod dalles;
 mod defilement;
 mod dialogues;
 mod diffusion;
+#[path = "../../commun/disque.rs"]
 mod disque;
 mod epingle;
 mod extraction;
@@ -55,6 +60,7 @@ mod gestionnaire;
 mod icone_application;
 mod icones;
 mod illustration;
+mod incident;
 mod instant;
 mod langue;
 mod lecture;
@@ -124,6 +130,9 @@ fn main() -> eframe::Result {
         configuration::langue_choisie().as_deref(),
         langue::du_systeme(),
     );
+    if !incident::installer(factice) {
+        return Ok(());
+    }
     let configuration = configuration::Partage::du_systeme();
 
     let options = eframe::NativeOptions {
@@ -137,9 +146,12 @@ fn main() -> eframe::Result {
         ),
         ..Default::default()
     };
-    lancer(
+    let resultat = lancer(
         options,
         Box::new(move |cc| {
+            if let Some(rendu) = &cc.wgpu_render_state {
+                incident::surveiller(&rendu.device);
+            }
             Ok(Box::new(chaine::Chaine::new(
                 cc,
                 factice,
@@ -148,7 +160,12 @@ fn main() -> eframe::Result {
                 configuration,
             )))
         }),
-    )
+    );
+    // Rendue au système, l'erreur ne se verrait que dans un terminal que personne n'a ouvert.
+    if let Err(e) = resultat {
+        incident::finir(&e.to_string());
+    }
+    Ok(())
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -166,5 +183,9 @@ fn lancer(mut options: eframe::NativeOptions, creer: eframe::AppCreator<'_>) -> 
     let boucle = winit::event_loop::EventLoop::<eframe::UserEvent>::with_user_event().build()?;
     linux::glisser::installer(&boucle);
     let mut application = eframe::create_native("Capture-Craft", options, creer, &boucle);
-    Ok(boucle.run_app(&mut application)?)
+    boucle.run_app(&mut application)?;
+    if let Some(erreur) = incident::erreur_de_la_boucle() {
+        incident::finir(erreur);
+    }
+    Ok(())
 }

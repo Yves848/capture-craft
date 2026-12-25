@@ -1,7 +1,7 @@
 //! L’atelier est temporaire. Le projet privé, le lecteur et le compte rendu
 //! ont chacun une destination explicite. Aucun original n’est conservé ici.
 use crate::{
-    composants::bouton_principal,
+    composants::{annonce, bouton_principal},
     configuration::Partage,
     dialogues::{self, Demande, Dialogue, Place},
     langue::{Langue, courante, tr},
@@ -122,6 +122,17 @@ impl Atelier {
             etat: Interface::default(),
         })
     }
+    /// Quitter perdrait des retours, ou leurs réponses.
+    pub fn a_perdre(&self) -> bool {
+        self.etat.modifie
+    }
+    /// La question de quitter est à l'écran, à la place du reste.
+    pub fn en_question(&self) -> bool {
+        self.etat.fermer
+    }
+    pub fn demander_a_quitter(&mut self) {
+        self.etat.fermer = true;
+    }
     pub fn afficher(&mut self, ui: &mut egui::Ui, c: &Partage) -> bool {
         let t = &tr().relecture;
         ui.visuals_mut().selection.stroke.color = crate::apparence::jetons().sur_accent;
@@ -194,9 +205,7 @@ impl Atelier {
             if self.generation != c.generation() {
                 ui.label(t.generation);
             }
-            if !s.message.is_empty() {
-                ui.label(&s.message);
-            }
+            annonce(ui, &s.message);
             if s.onglet == Onglet::Retours {
                 s.filtres(ui, d)
             } else {
@@ -298,14 +307,22 @@ impl Interface {
         }
         if self.onglet == Onglet::Preparer {
             ui.strong(t.dossier);
-            let mut change = ui.text_edit_singleline(&mut d.titre).changed();
+            let mut change = ui
+                .add(egui::TextEdit::singleline(&mut d.titre).id_salt("titre-de-la-relecture"))
+                .changed();
             ui.separator();
             ui.strong(t.nom);
             let v = &mut d.vues[self.vue];
-            change |= ui.text_edit_singleline(&mut v.nom).changed();
+            change |= ui
+                .add(egui::TextEdit::singleline(&mut v.nom).id_salt("nom-de-la-vue"))
+                .changed();
             ui.label(t.legende);
             change |= ui
-                .add(egui::TextEdit::multiline(&mut v.legende).desired_rows(2))
+                .add(
+                    egui::TextEdit::multiline(&mut v.legende)
+                        .id_salt("legende-de-la-vue")
+                        .desired_rows(2),
+                )
                 .changed();
             if change {
                 self.modifier(d)
@@ -392,5 +409,18 @@ impl Interface {
     }
 }
 
+#[cfg(test)]
+impl Atelier {
+    pub fn changer_pour_l_essai(&mut self) {
+        let d = self
+            .dossier
+            .as_ref()
+            .unwrap_or_else(|| panic!("{}", self.etat.message));
+        self.etat.modifier(d);
+    }
+    pub fn lu(&self) -> bool {
+        self.dossier.is_some()
+    }
+}
 #[cfg(test)]
 mod tests;

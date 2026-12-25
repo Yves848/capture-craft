@@ -39,10 +39,14 @@ const PERMISES: &[&str] = &[
     "PrintScreen",
     "eval {lua}",
     r#"no_anim=true, no_blur=true, no_dim=true, border_size=0, opacity=\"1.0 override 1.0 override 1.0 override\""#,
-    "hl.window_rule({{name={}, match={{class={}, title={}}}, {effets}}})",
+    "hl.window_rule({{name={}, match={{class={}, {critere}={}}}, {effets}}})",
     "float=true, center=true, no_anim=true, render_unfocused=true",
     "float=true, pin=true, rounding={RAYON_DES_CARTES}, {NUE}",
     "hl.window_rule({{name={}, enabled=false}})",
+    "no_anim=true, render_unfocused=true",
+    "window.tag({{tag={}, window={}}})",
+    "window.swap({{target={}, window={}}})",
+    "float=true, pin=true",
     "workspace={}, monitor={}, fullscreen=true, no_initial_focus={}, rounding=0, no_shadow=true, {NUE}",
     "workspace={}, no_initial_focus=true",
     "name:{COULISSES} silent",
@@ -63,12 +67,20 @@ const PERMISES: &[&str] = &[
     "hl.animation({{leaf={}, enabled=false}})",
     "local p=hl.get_cursor_pos() {} hl.dispatch(hl.dsp.cursor.move({{x=p.x, y=p.y}}))",
     "getoption cursor:invisible",
-    "window.resize({{x={}, y={}, window={}}})",
+    "window.resize({{x={l}, y={h}, window={fenetre}}})",
     // Des fichiers et dossiers sur le disque : leur nom ne change pas avec la langue, sans
     // quoi une configuration mise de côté ou une capture ne se retrouverait plus.
     "configuration illisible.json",
     "configuration illisible {n}.json",
     "AAAA-MM-JJ HH.MM.SS",
+    // Le journal des incidents (ADR 0080), qui se lit avec le code et ne se traduit pas, et le
+    // script d'une ligne qui montre une alerte de macOS — le texte montré, lui, est traduit.
+    "PANIC {infos}",
+    "carte graphique perdue ({raison:?}) : {message}",
+    "%Y-%m-%d %H:%M:%S",
+    "on run argv",
+    "display alert (item 1 of argv) message (item 2 of argv)",
+    "end run",
     // Polices et dossiers du système.
     "/System/Library/Fonts/SFNS.ttf",
     "SystemRoot",
@@ -111,6 +123,8 @@ const PERMISES: &[&str] = &[
     // Le début des messages du cœur qui nomment une annotation : on l'ôte pour qui la saisit
     // encore. Le cœur, et la ligne de commande, ne sont pas traduits (ADR 0025).
     "annotation n°",
+    // Une durée, dont les unités sont les mêmes dans les deux langues.
+    "{} min {:02} s",
 ];
 
 /// Une chaîne littérale relevée dans une source.
@@ -384,7 +398,10 @@ fn sources(dossier: &Path, toutes: &mut Vec<PathBuf>) {
                 continue;
             }
             sources(&chemin, toutes);
-        } else if chemin.extension().is_some_and(|e| e == "rs") {
+        } else if chemin.extension().is_some_and(|e| e == "rs")
+            // Une garde parle à qui lit le code, comme un message de panique.
+            && chemin.file_name().is_some_and(|n| n != "garde.rs")
+        {
             toutes.push(chemin);
         }
     }
@@ -402,6 +419,10 @@ fn aucune_phrase_de_l_interface_hors_des_catalogues() {
     let mut fautes = Vec::new();
     for fichier in &fichiers {
         let source = std::fs::read_to_string(fichier).expect("une source se lit");
+        // Un fichier entier d'essais : rien n'en paraît à l'écran.
+        if source.lines().any(|l| l == "#![cfg(test)]") {
+            continue;
+        }
         for l in litteraux(&source) {
             if ressemble_a_du_texte(&l.texte) && !PERMISES.contains(&l.texte.as_str()) {
                 fautes.push(format!(

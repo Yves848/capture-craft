@@ -238,6 +238,32 @@ impl Atelier {
             studio: None,
         })
     }
+    fn toucher(&mut self) {
+        self.serie.fiches[self.serie.actif].modifie = true;
+        // La question portait sur ce qu'il y avait avant : elle se repose.
+        self.fermer = false;
+    }
+    fn modifiee(&self) -> bool {
+        self.serie.fiches.iter().any(|f| f.modifie)
+    }
+    /// Quitter perdrait des extraits, ou la composition du Studio ouvert d'ici.
+    pub fn a_perdre(&self) -> bool {
+        self.modifiee() || self.studio.as_ref().is_some_and(|s| s.modifie())
+    }
+    /// La question de quitter est à l'écran.
+    pub fn en_question(&self) -> bool {
+        self.studio.as_ref().map_or(self.fermer, |s| s.retenu())
+    }
+    /// Le Studio couvre les extraits : il répond d'abord, les extraits ensuite.
+    pub fn demander_a_quitter(&mut self) {
+        self.fermer = self.modifiee();
+        match &mut self.studio {
+            Some(s) if s.modifie() => {
+                s.retenir();
+            }
+            _ => self.studio = None,
+        }
+    }
     fn changer(&mut self, indice: usize) -> Resultat<()> {
         let p = self.serie.fiches[indice].charger().map_err(erreur)?;
         if self.serie.fiches[indice].editeur.is_none() {
@@ -272,7 +298,7 @@ impl Atelier {
             return;
         }
         self.serie.projet.memoriser(avant);
-        self.serie.fiches[self.serie.actif].modifie = true;
+        self.toucher();
         self.avis.clear();
     }
     fn lecture(&mut self, ctx: &egui::Context, c: &Partage) {
@@ -289,6 +315,15 @@ impl Atelier {
             let _ = tx.send(r);
             ctx.request_repaint_of(hote);
         });
+    }
+}
+#[cfg(test)]
+impl Atelier {
+    pub fn changer_pour_l_essai(&mut self) {
+        self.toucher();
+    }
+    pub fn composer_pour_l_essai(&mut self, s: crate::studio::Atelier) {
+        self.studio = Some(s);
     }
 }
 #[cfg(test)]

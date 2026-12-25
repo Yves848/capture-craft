@@ -249,12 +249,17 @@ impl Serie {
             .zones
             .iter()
             .map(|z| {
-                let (s, role) = if aplats {
+                let (libelle, role) = if aplats {
                     (String::new(), false)
                 } else {
                     self.politique.substitution(&z.donnee, z.choix, z.doute)
                 };
-                (z.rect, s, role)
+                Remplacement {
+                    rect: z.rect,
+                    lu: &z.donnee.valeur,
+                    libelle,
+                    role,
+                }
             })
             .collect();
         composer(&v.base, &zones, tr().exemple.titre).map_err(erreur)

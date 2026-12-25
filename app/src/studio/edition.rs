@@ -1,20 +1,29 @@
 use super::*;
+/// Un nom de la composition, qui nomme aussi ses fichiers. Une frappe que la règle refuse ne
+/// change rien, et la règle se lit sous le champ jusqu'à la frappe suivante.
 fn champ(ui: &mut egui::Ui, nom: &str, s: &mut String) {
-    ui.horizontal_wrapped(|ui| {
+    let refuse = ui.horizontal_wrapped(|ui| {
         ui.label(nom);
         let mut v = s.clone();
-        if ui
-            .add(
-                egui::TextEdit::singleline(&mut v)
-                    .desired_width(152.)
-                    .char_limit(56),
-            )
-            .changed()
-            && identifiant(&v)
-        {
-            *s = v;
+        let champ = ui.add(
+            egui::TextEdit::singleline(&mut v)
+                .id_salt(("studio", nom))
+                .desired_width(152.)
+                .char_limit(56),
+        );
+        let cle = champ.id.with("refus");
+        if champ.changed() {
+            let permis = identifiant(&v);
+            if permis {
+                *s = v;
+            }
+            ui.data_mut(|d| d.insert_temp(cle, !permis));
         }
+        champ.has_focus() && ui.data(|d| d.get_temp(cle)).unwrap_or(false)
     });
+    if refuse.inner {
+        ui.label(tr().studio.regle_du_nom);
+    }
 }
 fn dimensions(ui: &mut egui::Ui, z: &mut RectPx) {
     ui.horizontal_wrapped(|ui| {
@@ -33,6 +42,23 @@ fn nombre(ui: &mut egui::Ui, n: &str, v: &mut u32, max: u32, min: u32) {
         ui.label(n);
         ui.add(egui::DragValue::new(v).range(min..=max).suffix(" px"));
     });
+}
+const DISPOSITIONS: [Disposition; 5] = [
+    Disposition::Grille,
+    Disposition::AvantApres,
+    Disposition::Superposition,
+    Disposition::Editoriale,
+    Disposition::Libre,
+];
+pub(super) fn nom_de_la_disposition(d: Disposition) -> &'static str {
+    let t = &tr().studio;
+    match d {
+        Disposition::Grille => t.grille,
+        Disposition::AvantApres => t.avant,
+        Disposition::Superposition => t.superposition,
+        Disposition::Editoriale => t.editorial,
+        Disposition::Libre => t.libre,
+    }
 }
 impl Atelier {
     pub(super) fn page_ui(&mut self, ui: &mut egui::Ui) {
@@ -71,28 +97,28 @@ impl Atelier {
         });
         ui.separator();
         ui.strong(t.disposition);
-        let f = &mut s.formats[self.format];
-        let page = &mut s.pages[self.page];
+        let cle = Cle {
+            page: s.pages[self.page].id,
+            format: s.formats[self.format].nom.clone(),
+            langue: s.langues[self.langue].clone(),
+        };
+        let mut choisie = None;
+        let f = &s.formats[self.format];
+        let page = &s.pages[self.page];
         ui.horizontal_wrapped(|ui| {
-            for (v, n) in [
-                (Disposition::Grille, t.grille),
-                (Disposition::AvantApres, t.avant),
-                (Disposition::Superposition, t.superposition),
-                (Disposition::Editoriale, t.editorial),
-                (Disposition::Libre, t.libre),
-            ] {
+            for v in DISPOSITIONS {
+                let n = nom_de_la_disposition(v);
                 let mut actif = f.disposition.unwrap_or(page.disposition);
                 if ui.selectable_value(&mut actif, v, n).clicked() {
-                    if self.local {
-                        f.disposition = Some(v)
-                    } else {
-                        page.disposition = v;
-                        f.disposition = None;
-                    }
+                    choisie = Some(v);
                 }
             }
         });
+        if let Some(v) = choisie {
+            s.disposer(&cle, v, self.local);
+        }
         ui.checkbox(&mut self.local, t.local);
+        let f = &mut s.formats[self.format];
         if self.local {
             let mut marge = f.marge.unwrap_or(s.charte.marge);
             if ui
@@ -125,7 +151,14 @@ impl Atelier {
                     .find(|n| !s.formats.iter().any(|f| f.nom == *n))
                     .unwrap();
                 self.format = s.formats.len();
+                let nouveau = f.nom.clone();
                 s.formats.push(f);
+                s.reprendre_les_verrous(|k| {
+                    (k.format == cle.format).then(|| Cle {
+                        format: nouveau.clone(),
+                        ..k.clone()
+                    })
+                });
             }
             if bouton(ui, t.retirer, s.formats.len() > 1) {
                 let n = s.formats.remove(self.format).nom;
@@ -135,7 +168,7 @@ impl Atelier {
         });
         let f = &mut s.formats[self.format];
         let ancien = f.nom.clone();
-        champ(ui, t.nom, &mut f.nom);
+        ui.push_id("format", |ui| champ(ui, t.nom, &mut f.nom));
         if f.nom != ancien {
             for v in &mut s.variantes {
                 if v.cle.format == ancien {
@@ -148,6 +181,7 @@ impl Atelier {
         ui.horizontal_wrapped(|ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut self.code)
+                    .id_salt("code-de-la-langue")
                     .desired_width(76.)
                     .char_limit(20)
                     .hint_text("en"),
@@ -159,7 +193,14 @@ impl Atelier {
                     && !s.langues.iter().any(|l| l.eq_ignore_ascii_case(&self.code)),
             ) {
                 self.langue = s.langues.len();
-                s.langues.push(std::mem::take(&mut self.code));
+                s.langues.push(self.code.clone());
+                s.reprendre_les_verrous(|k| {
+                    (k.langue == cle.langue).then(|| Cle {
+                        langue: self.code.clone(),
+                        ..k.clone()
+                    })
+                });
+                self.code.clear();
             }
             if bouton(ui, t.retirer, s.langues.len() > 1) {
                 let l = s.langues.remove(self.langue);
@@ -198,12 +239,74 @@ impl Atelier {
             }
         });
     }
+    /// Les autres compositions du projet : leur charte se reprend, et celles qui en ont une
+    /// autre se voient. Aucune n'est modifiée d'ici.
+    fn parentes(&mut self, ui: &mut egui::Ui) {
+        let t = &tr().studio;
+        self.relire_les_parentes();
+        let Some((_, parentes)) = self.parentes.as_ref().filter(|(_, p)| !p.is_empty()) else {
+            return;
+        };
+        ui.strong(t.parentes);
+        let mut choix = None;
+        for (n, p) in parentes.iter().enumerate() {
+            let c = &p.composition;
+            let meme = self.projet.actuel.meme_charte(c);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(format!("{} · {}", c.nom, c.charte.nom))
+                    .on_hover_text(p.chemin.to_string_lossy());
+                ui.weak(if meme { t.meme_charte } else { t.autre_charte });
+                if !meme && ui.small_button(t.reprendre_charte).clicked() {
+                    choix = Some(n);
+                }
+            });
+        }
+        if let Some(n) = choix {
+            self.reprendre_la_charte(n);
+        }
+        ui.separator();
+    }
+    /// Les logos de la charte, à poser sur la page.
+    fn logos(&mut self, ui: &mut egui::Ui) {
+        let t = &tr().studio;
+        let s = &mut self.projet.actuel;
+        let mut logos: Vec<_> = (s.ressources.iter())
+            .filter(|r| r.usage == Usage::Logo && s.charte.logos.contains(&r.id))
+            .map(|r| (r.id, r.chemin.file_name().unwrap_or_default().to_owned()))
+            .collect();
+        logos.sort();
+        if logos.is_empty() {
+            return;
+        }
+        ui.strong(t.logos);
+        ui.horizontal_wrapped(|ui| {
+            for (id, nom) in logos {
+                if ui.button(format!("+ {}", nom.to_string_lossy())).clicked() {
+                    let contenu = Contenu {
+                        ressource: Some(id),
+                        confirme: true,
+                        ..Default::default()
+                    };
+                    let bloc = s.ajouter(self.page, Nature::Logo, Some(contenu));
+                    self.selection = BTreeSet::from([bloc]);
+                }
+            }
+        });
+        ui.separator();
+    }
     pub(super) fn charte(&mut self, ui: &mut egui::Ui) {
         let t = &tr().studio;
         let s = &mut self.projet.actuel;
         champ(ui, tr().mesures.projet, &mut s.projet);
         champ(ui, t.modele, &mut s.modele);
+        if s.modele != Projet::default().actuel.modele {
+            ui.weak((t.revision)(s.revision_modele));
+        }
         ui.separator();
+        self.parentes(ui);
+        self.modeles_ui(ui);
+        self.logos(ui);
+        let s = &mut self.projet.actuel;
         let c = &mut s.charte;
         let ancien = c.clone();
         champ(ui, t.charte, &mut c.nom);
@@ -295,7 +398,7 @@ impl Atelier {
                         "{}  ·  #{}  {}",
                         nom(b.nature),
                         b.id,
-                        if b.verrou { "◇" } else { "" }
+                        if s.verrou(&k, b) { "◇" } else { "" }
                     ),
                 )
                 .clicked()
@@ -313,12 +416,16 @@ impl Atelier {
             self.ensemble(ui);
             return;
         }
+        self.chercher_dans_une_autre_langue(ui.ctx(), id);
+        let proposees = self.recherches_de(id);
+        let visable = self.viseur(id).is_some();
         let s = &mut self.projet.actuel;
         let position = s
             .places(&k)
             .ok()
             .and_then(|v| v.into_iter().find(|(b, _)| b.id == id).map(|(_, z)| z));
         let commun = s.communs.iter().any(|b| b.id == id);
+        let verrouille = s.verrou_de(&k, id);
         let liste = if commun {
             &mut s.communs
         } else {
@@ -329,6 +436,7 @@ impl Atelier {
         };
         let mut b = liste[i].clone();
         let original = b.clone();
+        let mut verrou = verrouille;
         ui.horizontal_wrapped(|ui| {
             if ui
                 .add_enabled(i + 1 < liste.len(), egui::Button::new("↑"))
@@ -345,8 +453,17 @@ impl Atelier {
                 liste.swap(i, i - 1);
             }
             ui.checkbox(&mut b.visible, t.masquer);
-            ui.checkbox(&mut b.verrou, t.verrouiller);
+            // Un verrou posé partout ne se lève pas pour une seule variante.
+            ui.add_enabled(
+                !(self.local && b.verrou),
+                egui::Checkbox::new(&mut verrou, t.verrouiller),
+            )
+            .on_disabled_hover_text(t.verrou_partage);
         });
+        if verrou != verrouille {
+            s.verrouiller(&k, &self.selection, verrou, self.local);
+            return;
+        }
         if ui.small_button(t.retirer).clicked() {
             liste.retain(|b| b.id != id && b.nature != Nature::Detail(id));
             self.selection.clear();
@@ -357,15 +474,7 @@ impl Atelier {
             ui.checkbox(&mut partage, t.commun);
         }
         if partage != commun {
-            liste.retain(|q| q.id != id);
-            if partage {
-                for p in &mut s.pages {
-                    p.blocs.retain(|x| x.id != id);
-                }
-                s.communs.push(b);
-            } else {
-                s.pages[self.page].blocs.push(b);
-            }
+            s.partager(&k, id, partage);
             return;
         }
         ui.separator();
@@ -378,13 +487,9 @@ impl Atelier {
                 z.x = f.largeur.saturating_sub(z.largeur) / 2;
                 z.y = f.hauteur.saturating_sub(z.hauteur) / 2;
             }
-            if z != avant && !b.verrou {
-                if self.local {
-                    s.corriger(&k, id).cadre = Some(z);
-                } else {
-                    b.cadre = super::toile::normaliser(z, &s.formats[self.format]);
-                    s.pages[self.page].disposition = Disposition::Libre;
-                }
+            if z != avant && !verrou {
+                s.placer(&k, &[(id, z)], self.local);
+                return;
             }
         }
         if self.local && ui.button(t.reinitialiser).clicked() {
@@ -414,7 +519,11 @@ impl Atelier {
             if b.nature.texte() {
                 ui.label(format!("{} · {}", nom(b.nature), k.langue));
                 if ui
-                    .add(egui::TextEdit::multiline(&mut contenu.texte).desired_rows(2))
+                    .add(
+                        egui::TextEdit::multiline(&mut contenu.texte)
+                            .id_salt("texte-du-bloc")
+                            .desired_rows(2),
+                    )
                     .changed()
                 {
                     contenu.confirme = false;
@@ -443,34 +552,79 @@ impl Atelier {
                 }
             } else if let Nature::Detail(parent) = b.nature {
                 ui.label(format!("{} · #{parent}", t.origine));
-                let mut cible = s
-                    .variante(&k)
-                    .and_then(|v| v.corrections.iter().find(|r| r.id == id))
-                    .and_then(|c| c.cible)
-                    .or(contenu.cible)
-                    .unwrap_or(RectPx {
-                        x: 0,
-                        y: 0,
-                        largeur: 100,
-                        hauteur: 100,
-                    });
+                let connue = s.cible(&k, &b);
+                if connue.is_none() {
+                    ui.label(t.cible_absente);
+                }
+                let mut cible = connue.unwrap_or(RectPx {
+                    x: 0,
+                    y: 0,
+                    largeur: 100,
+                    hauteur: 100,
+                });
                 let ancien = cible;
                 dimensions(ui, &mut cible);
-                for (_, zone) in self.propositions.iter().filter(|(i, _)| *i == id) {
-                    if ui
-                        .small_button(format!("{} · {},{}", t.rechercher, zone.x, zone.y))
-                        .clicked()
-                    {
-                        cible = *zone;
+                // Le tracé se fait sur la capture : sans elle, le bouton n'aurait rien à armer.
+                let tracer = egui::Button::selectable(self.viser, t.tracer);
+                if ui.add_enabled(visable, tracer).clicked() {
+                    self.viser = !self.viser;
+                    self.guide |= self.viser;
+                }
+                if !visable {
+                    ui.weak(t.cible_sans_capture);
+                }
+                if self.viser {
+                    ui.weak(t.tracer_aide);
+                }
+                // Après une nouvelle image : ce que la cible montrait, et où cela se retrouve.
+                let mut reprise = None;
+                for n in proposees {
+                    let r = &self.recherches[n];
+                    let depart = match &r.ailleurs {
+                        Some(langue) => (t.cible_de)(langue),
+                        None => t.cible_avant.to_owned(),
+                    };
+                    let montrer = |ui: &mut egui::Ui, nom: &str, t: &egui::TextureHandle| {
+                        ui.vertical(|ui| {
+                            ui.weak(nom);
+                            ui.image((t.id(), t.size_vec2() * 0.7));
+                        });
+                    };
+                    if r.trouvees.is_empty() {
+                        montrer(ui, &depart, &r.extrait);
+                        ui.label(if r.ailleurs.is_some() {
+                            t.cible_introuvable
+                        } else {
+                            t.cible_perdue
+                        });
+                    }
+                    // Deux zones peuvent se ressembler trait pour trait : leur numéro se
+                    // retrouve sur la capture.
+                    for (rang, (zone, texture)) in r.trouvees.iter().enumerate() {
+                        let mut arrivee = if r.ailleurs.is_some() {
+                            t.cible_proposee.to_owned()
+                        } else {
+                            t.cible_apres.to_owned()
+                        };
+                        if r.trouvees.len() > 1 {
+                            arrivee = format!("{arrivee} · {}", rang + 1);
+                        }
+                        ui.horizontal(|ui| {
+                            montrer(ui, &depart, &r.extrait);
+                            montrer(ui, &arrivee, texture);
+                        });
+                        if ui.small_button(t.cible_reprendre).clicked() {
+                            reprise = Some((n, *zone));
+                        }
                     }
                 }
-                if cible != ancien {
-                    if self.local {
-                        s.corriger(&k, id).cible = Some(cible)
-                    } else {
-                        contenu.cible = Some(cible);
-                        contenu.confirme = false;
-                    }
+                if let Some((n, zone)) = reprise {
+                    self.recherches.remove(n);
+                    cible = zone;
+                }
+                if cible != ancien || reprise.is_some() {
+                    s.cibler(&k, id, cible, self.local);
+                    return;
                 }
                 ui.checkbox(&mut self.liens, t.lien);
             } else {
@@ -514,18 +668,29 @@ impl Atelier {
                         ui.weak(t.mise_en_scene);
                     }
                     if b.decor == Decor::Navigateur {
-                        ui.add(egui::TextEdit::singleline(&mut b.adresse).hint_text(t.adresse));
+                        ui.add(
+                            egui::TextEdit::singleline(&mut b.adresse)
+                                .id_salt("adresse-du-bloc")
+                                .hint_text(t.adresse),
+                        );
                     }
                     ui.checkbox(&mut b.remplir, t.rogner);
                 }
             }
             if ui
-                .add(egui::TextEdit::singleline(&mut contenu.alternatif).hint_text(t.alternative))
+                .add(
+                    egui::TextEdit::singleline(&mut contenu.alternatif)
+                        .id_salt("texte-alternatif")
+                        .hint_text(t.alternative),
+                )
                 .changed()
             {
                 contenu.confirme = false;
             }
             ui.checkbox(&mut contenu.confirme, t.confirmer);
+            if matches!(b.nature, Nature::Detail(_)) && !contenu.confirme {
+                ui.weak(t.detail_a_verifier);
+            }
             if contenu != avant {
                 b.associer(contenu);
             }
@@ -595,38 +760,93 @@ impl Atelier {
             self.demander(f);
         }
     }
+    /// Le plus grand texte qui tient, dans la disposition choisie ou, à défaut, dans une autre.
+    /// Rien ne change avant l'accord, et l'accord ne touche que ce visuel.
     fn suggerer(&mut self, ui: &egui::Ui, k: Cle, id: Id) {
-        let mut s = self.projet.actuel.clone();
-        let mut bas = s.charte.minimum;
-        let mut haut = s.charte.titre.max(s.charte.legende).max(96);
-        let mut possible = None;
-        while bas <= haut {
-            let corps = (bas + haut) / 2;
-            s.corriger(&k, id).corps = Some(corps);
-            if let Ok(r) = s.rendre(&k, &self.images)
-                && !r.alertes.iter().any(|&(i, e)| {
-                    i == id
-                        && matches!(
-                            e,
-                            Incident::Debordement | Incident::Illisible | Incident::Police
-                        )
-                })
-            {
-                possible = Some((corps, r.image));
-                bas = corps + 1;
-            } else {
-                haut = corps - 1;
+        let s = &self.projet.actuel;
+        let places = |s: &Composition| -> Vec<_> {
+            let v = s.places(&k).unwrap_or_default();
+            v.into_iter().map(|(b, z)| (b.id, z)).collect()
+        };
+        let depart = places(s);
+        let deja = s.rendre(&k, &self.images).map(|r| r.alertes);
+        let deja = deja.unwrap_or_default();
+        let mut proposition = self
+            .plus_grand_corps(s, &k, id, &deja)
+            .map(|(c, i)| (None, vec![], c, i));
+        let mut deplacable = false;
+        for v in DISPOSITIONS.into_iter().rev() {
+            if proposition.is_some() || v == Disposition::Libre {
+                continue;
             }
+            let mut autre = s.clone();
+            autre.formats[self.format].disposition = Some(v);
+            let mut changees = places(&autre);
+            changees.retain(|p| !depart.contains(p));
+            if !changees.iter().any(|(i, _)| *i == id) {
+                continue;
+            }
+            deplacable = true;
+            let mut autre = s.clone();
+            autre.placer(&k, &changees, true);
+            proposition = self
+                .plus_grand_corps(&autre, &k, id, &deja)
+                .map(|(c, i)| (Some(v), changees, c, i));
         }
-        if let Some((corps, image)) = possible {
+        if let Some((disposition, places, corps, image)) = proposition {
+            self.avis = None;
             self.essai = Some(Proposition {
                 cle: k,
                 id,
                 corps,
+                disposition,
+                places,
                 tuiles: partage::charger(ui.ctx(), &image),
             });
         } else {
-            self.erreur(Incident::Debordement)
+            let t = &tr().studio;
+            self.avis = Some(if deplacable {
+                t.aucune_disposition
+            } else {
+                t.place_fixe
+            });
         }
+    }
+    /// Le plus grand corps où le texte `id` tient sans autre défaut que ceux de `deja`.
+    fn plus_grand_corps(
+        &self,
+        s: &Composition,
+        k: &Cle,
+        id: Id,
+        deja: &[(Id, Incident)],
+    ) -> Option<(u32, ImageRvba)> {
+        let mut s = s.clone();
+        let mut essayer = |corps| {
+            s.corriger(k, id).corps = Some(corps);
+            let r = s.rendre(k, &self.images).ok()?;
+            let tient = r.alertes.iter().all(|a| {
+                let taille = matches!(
+                    a.1,
+                    Incident::Debordement | Incident::Illisible | Incident::Police
+                );
+                deja.contains(a) && !(a.0 == id && taille)
+            });
+            tient.then_some((corps, r.image))
+        };
+        let c = &self.projet.actuel.charte;
+        let mut bas = c.minimum;
+        let mut haut = c.titre.max(c.legende).max(96);
+        let mut possible = essayer(bas);
+        possible.as_ref()?;
+        while bas < haut {
+            let corps = (bas + haut).div_ceil(2);
+            if let Some(v) = essayer(corps) {
+                possible = Some(v);
+                bas = corps;
+            } else {
+                haut = corps - 1;
+            }
+        }
+        possible
     }
 }

@@ -16,5 +16,9 @@ dirs = "6"
 serde_json.workspace = true
 serde.workspace = true
 
+# `fsync`, pour un volume qui refuse `F_FULLFSYNC` (issue #81) — déjà dans l'arbre.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["png"] }

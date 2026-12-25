@@ -11,7 +11,7 @@ use crate::{
     dialogues::Dialogue,
     langue::tr,
     modele::Outil,
-    selection::DerniereZone,
+    selection::{DerniereZone, Reprise},
 };
 use ccraft_coeur::{
     ImageRvba,
@@ -234,11 +234,11 @@ impl Atelier {
     pub fn collecte(&self) -> bool {
         self.reprise.is_none()
     }
-    pub fn demande_de_prise(&mut self) -> Option<Option<DerniereZone>> {
+    pub fn demande_de_prise(&mut self) -> Option<Reprise> {
         if let Some(a) = &mut self.reprise {
             return a.demande_de_prise();
         }
-        std::mem::take(&mut self.demande).then_some(None)
+        std::mem::take(&mut self.demande).then(Reprise::default)
     }
     pub fn recevoir(&mut self, r: Option<Result<Prise, String>>, c: &Partage, ctx: &egui::Context) {
         let Some(r) = r else { return };

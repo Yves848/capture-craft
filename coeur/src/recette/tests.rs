@@ -127,6 +127,79 @@ fn echelle_double_et_controle_strict_incompatible() {
         assert_eq!(r.bilan.etat, e)
     }
 }
+/// Le bouton et ses repères, avec une oblique adoucie comme un texte, rendus à
+/// une densité donnée. Le même composant n'a donc pas les mêmes pixels à 1× et à 2×.
+fn rendu(densite: u32, fond: f64) -> ImageRvba {
+    let n = 4;
+    let couvre =
+        |x: f64, y: f64, [a, b, w, h]: [f64; 4]| (a..a + w).contains(&x) && (b..b + h).contains(&y);
+    let couleur = |x: f64, y: f64| {
+        if couvre(x, y, [10., 12., 23., 11.]) {
+            45.
+        } else if couvre(x, y, [166., 32., 14., 9.]) {
+            151.
+        } else if couvre(x, y, [50., 80., 96., 36.]) {
+            let oblique = (x - 60. - (y - 86.) * 0.7).abs() < 1.3 && (86. ..110.).contains(&y);
+            if oblique { 240. } else { fond }
+        } else {
+            255.
+        }
+    };
+    let mut data = vec![];
+    for y in 0..180 * densite {
+        for x in 0..200 * densite {
+            let mut v = 0.;
+            for j in 0..n {
+                for i in 0..n {
+                    let p = |k: u32, s: u32| {
+                        (f64::from(k) + (f64::from(s) + 0.5) / f64::from(n)) / f64::from(densite)
+                    };
+                    v += couleur(p(x, i), p(y, j));
+                }
+            }
+            let v = (v / f64::from(n * n)).round() as u8;
+            data.extend([v, v, v, 255])
+        }
+    }
+    ImageRvba::new(200 * densite, 180 * densite, data).unwrap()
+}
+/// Rien n'a bougé ni changé de couleur : seul le rendu diffère. Une règle qui
+/// compare des pixels n'a pas de verdict à donner là-dessus (ADR 0079).
+#[test]
+fn deux_densites_ne_font_pas_un_ecart_d_un_composant_inchange() {
+    let aplat = RectPx {
+        x: 90,
+        y: 84,
+        largeur: 40,
+        hauteur: 24,
+    };
+    let verdict = |regle, cadre, fond| {
+        let mut p = Plan {
+            echelles: [1., 2.],
+            ..plan(regle)
+        };
+        p.zones[0].cadre = cadre;
+        let m = verifier(&rendu(1, 33.), &rendu(2, fond), &p)
+            .unwrap()
+            .bilan
+            .mesures[0]
+            .clone();
+        (m.etat, m.motif)
+    };
+    let refus = (Etat::NonVerifie, Some(Motif::Echelle));
+    assert_eq!(
+        verdict(Regle::Geometrie, BOUTON, 33.),
+        (Etat::Conforme, None)
+    );
+    assert_eq!(verdict(Regle::Stricte, BOUTON, 33.), refus);
+    assert_eq!(verdict(Regle::Mobile, BOUTON, 33.), refus);
+    // L'oblique adoucie dépasse la tolérance sans que la couleur ait changé.
+    assert_eq!(verdict(Regle::Couleur, BOUTON, 33.), refus);
+    // Un aplat garde sa couleur d'une densité à l'autre : son verdict tient.
+    assert_eq!(verdict(Regle::Couleur, aplat, 33.), (Etat::Conforme, None));
+    assert_eq!(verdict(Regle::Couleur, aplat, 90.), (Etat::Ecart, None));
+    assert_eq!(verdict(Regle::Couleur, BOUTON, 90.), (Etat::Ecart, None));
+}
 #[test]
 fn pas_de_verdict_sur_un_cadre_coupe_ou_masque() {
     let a = scene(0, 0, 180);

@@ -448,9 +448,17 @@ impl Appli {
                     self.contenu_bibliotheque(ui);
                 } else if horizontal && p == Panneau::Objets && ui.available_width() >= 640. {
                     ui.columns(2, |colonnes| {
-                        Frame::new()
-                            .inner_margin(Margin::symmetric(10, 5))
-                            .show(&mut colonnes[0], |ui| self.liste_objets(ui, true));
+                        Frame::new().inner_margin(Margin::symmetric(10, 5)).show(
+                            &mut colonnes[0],
+                            |ui| {
+                                // Ce qui déborde défile : ajouté à la hauteur du panneau, il
+                                // l'agrandirait à chaque passe.
+                                let hauteur = ui.available_height();
+                                egui::ScrollArea::vertical()
+                                    .id_salt("liste-bas")
+                                    .show(ui, |ui| self.liste_objets(ui, Some(hauteur)));
+                            },
+                        );
                         egui::ScrollArea::vertical()
                             .id_salt("details-bas")
                             .show(&mut colonnes[1], |ui| self.details_objets(ui));
@@ -465,7 +473,7 @@ impl Appli {
                                 .show(ui, |ui| {
                                     ui.set_width(ui.available_width());
                                     if p == Panneau::Objets {
-                                        self.liste_objets(ui, false);
+                                        self.liste_objets(ui, None);
                                     } else {
                                         self.proprietes(ui);
                                     }
@@ -506,6 +514,109 @@ impl Appli {
         }
         if modifie {
             self.ecrire_plan(&ctx);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::appli::tests::{annoter, sans_configuration};
+
+    /// Les hauteurs du panneau Objets ancré en bas, passe après passe : `passes` passes de
+    /// l'éditeur entier dans une fenêtre de 1 280 × 800 points. Et, à la dernière, les textes
+    /// peints en entier.
+    fn hauteurs(a: &mut Appli, ctx: &egui::Context, passes: usize) -> (Vec<f32>, Vec<String>) {
+        let mut textes = Vec::new();
+        let hauteurs = (0..passes)
+            .map(|_| {
+                let entree = egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1280., 800.))),
+                    ..Default::default()
+                };
+                let mut sortie = ctx.run_ui(entree, |ui| {
+                    a.afficher(ui);
+                });
+                sortie.textures_delta.clear();
+                textes = sortie
+                    .shapes
+                    .iter()
+                    .filter_map(|s| match &s.shape {
+                        egui::Shape::Text(t) => s
+                            .clip_rect
+                            .expand(1.)
+                            .contains_rect(t.visual_bounding_rect())
+                            .then(|| t.galley.text().to_owned()),
+                        _ => None,
+                    })
+                    .collect();
+                a.plan().place(Panneau::Objets).hauteur
+            })
+            .collect();
+        (hauteurs, textes)
+    }
+
+    /// Un éditeur, une capture de `objets` flèches, le panneau Objets seul, ancré en bas.
+    fn objets_en_bas(ctx: &egui::Context, objets: usize) -> Appli {
+        apparence::installer(ctx);
+        let mut a = Appli::new(
+            ctx,
+            None,
+            Err("sans bibliothèque".into()),
+            sans_configuration(),
+        );
+        let image = ImageRvba::new(400, 300, [120, 150, 180, 255].repeat(400 * 300)).unwrap();
+        a.charger(Source::Image(image));
+        for _ in 0..objets {
+            annoter(&mut a);
+        }
+        // La première passe reconnaît l'écran, et prend les ancrages qu'il avait.
+        hauteurs(&mut a, ctx, 1);
+        let plan = a.poste.memoire.ecran.modifier();
+        for p in Panneau::TOUS {
+            plan.panneaux[p as usize].ouvert = p == Panneau::Objets;
+        }
+        plan.panneaux[Panneau::Objets as usize].bord = Bordure::Bas;
+        a.ecrire_plan(ctx);
+        a
+    }
+
+    /// Les lignes « Objets cachés » et « Objets verrouillés » tiennent dans le panneau : sans
+    /// leur place, elles le poussaient jusqu'à sa plus grande taille, et « Réduire » n'avait
+    /// plus d'effet.
+    #[test]
+    fn un_objet_cache_ou_verrouille_ne_pousse_pas_le_panneau_du_bas() {
+        for objets in [1, 12] {
+            let ctx = egui::Context::default();
+            let mut a = objets_en_bas(&ctx, objets);
+            let depart = *hauteurs(&mut a, &ctx, 4).0.last().unwrap();
+            assert_eq!(a.plan().place(Panneau::Objets).bord, Bordure::Bas);
+            for propriete in [Propriete::Cache(true), Propriete::Verrouille(true)] {
+                let edition = &mut a.capture.as_mut().unwrap().edition;
+                assert!(edition.modifier_objet(0, propriete));
+                let (suivies, _) = hauteurs(&mut a, &ctx, 6);
+                assert!(
+                    suivies.iter().all(|h| (h - depart).abs() < 1.),
+                    "{objets} objets : {depart} puis {suivies:?}"
+                );
+            }
+            // Sous une longue liste comme sous une courte, les deux comptes se lisent.
+            let (_, textes) = hauteurs(&mut a, &ctx, 1);
+            for compte in [tr().espaces.caches, tr().espaces.verrouilles] {
+                let compte = format!("{compte} · 1");
+                let vus = textes.iter().filter(|t| **t == compte).count();
+                assert_eq!(vus, 1, "{objets} : {compte} ? {textes:?}");
+            }
+            // « Réduire », jusqu'au plus petit panneau, et il y reste.
+            let place = &mut a.poste.memoire.ecran.modifier().panneaux[Panneau::Objets as usize];
+            place.dimensionner(136.);
+            a.poste.revision += 1;
+            a.ecrire_plan(&ctx);
+            let (reduites, _) = hauteurs(&mut a, &ctx, 6);
+            assert!(
+                reduites.iter().all(|h| *h == 136.),
+                "{objets} : {reduites:?}"
+            );
         }
     }
 }

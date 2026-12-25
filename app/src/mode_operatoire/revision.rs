@@ -37,6 +37,7 @@ pub(super) fn relire(ui: &mut egui::Ui, e: &mut Etape, inventaire: &Inventaire) 
         s.info.rouvrir();
     }
     let etat = e.etat();
+    let a_redessiner = e.a_redessiner().is_some();
     ui.horizontal_wrapped(|ui| {
         let (indice, couleur) = match etat {
             Etat::Inchangee => (0, j.reussite),
@@ -66,6 +67,9 @@ pub(super) fn relire(ui: &mut egui::Ui, e: &mut Etape, inventaire: &Inventaire) 
             } else {
                 let masque = s.info.masque_a_controler();
                 let valide = matches!(etat, Etat::Validee | Etat::Inchangee);
+                if a_redessiner {
+                    ui.label(t.numero_perime);
+                }
                 let label = if masque {
                     t.masques
                 } else if valide {
@@ -75,7 +79,7 @@ pub(super) fn relire(ui: &mut egui::Ui, e: &mut Etape, inventaire: &Inventaire) 
                 };
                 if ui
                     .add_enabled(
-                        !s.info.conflit,
+                        !s.info.conflit && !a_redessiner,
                         egui::Button::new(label).min_size(Vec2::new(192., 24.)),
                     )
                     .clicked()
@@ -107,6 +111,48 @@ pub(super) fn relire(ui: &mut egui::Ui, e: &mut Etape, inventaire: &Inventaire) 
         }
     });
     geste
+}
+
+/// Les fichiers de l'image que montre l'étape `e` : les siens, ceux d'une autre, ou ceux d'une
+/// langue. `dossier` est celui que nomme la lecture du guide.
+fn fichiers_de<'a>(etapes: &'a [Etape], e: &'a Etape, dossier: Option<&str>) -> &'a Fiche {
+    let Some(dossier) = dossier else {
+        return &e.fiche;
+    };
+    match dossier.split_once('/') {
+        Some((_, code)) => e.ecrans.get(code).map(|p| &p.fiche),
+        None => etapes.iter().find(|e| e.id == dossier).map(|e| &e.fiche),
+    }
+    .unwrap_or(&e.fiche)
+}
+
+/// Les images entières, lues hors du fil de l'interface. À demander une fois par passe.
+pub(super) fn entieres<'a>(place: &'a mut Option<Apercus>, ctx: &egui::Context) -> &'a mut Apercus {
+    let entieres = place.get_or_insert_with(|| Apercus::entiers(ctx));
+    entieres.nouvelle_image();
+    entieres
+}
+
+/// L'image d'une étape jusqu'à ses bords, jamais plus grande que ses pixels ni que `hauteur`.
+pub(super) fn entiere(ui: &mut egui::Ui, entieres: &mut Apercus, f: &Fiche, hauteur: f32) {
+    let Some(signature) = f.signature else {
+        ui.label(tr().classement.indisponible);
+        return;
+    };
+    match entieres.apercu(&f.visible, signature) {
+        Apercu::Pret(tex) | Apercu::Attente(Some(tex)) => {
+            let image = egui::Image::new(tex)
+                .fit_to_original_size(1. / ui.ctx().pixels_per_point())
+                .max_size(Vec2::new(ui.available_width(), hauteur));
+            ui.add(image);
+        }
+        Apercu::Attente(None) => {
+            ui.spinner();
+        }
+        Apercu::Echec(e) => {
+            ui.colored_label(apparence::jetons().erreur, e);
+        }
+    }
 }
 
 impl Dialogue {
@@ -281,51 +327,39 @@ impl Dialogue {
         }
     }
 
-    pub(super) fn previsualiser(&self, ui: &mut egui::Ui, apercus: &mut Apercus) {
-        egui::ScrollArea::vertical()
-            .id_salt("guide-apercu")
-            .max_height((ui.ctx().content_rect().height() - 410.).clamp(120., 480.))
-            .show(ui, |ui| {
-                ui.heading(self.titre_ou_defaut());
-                let lecture = self
-                    .proposition()
-                    .and_then(|g| g.lecture(self.atelier.langue.as_deref()));
-                if self.atelier.langue.is_some() && lecture.is_none() {
-                    ui.label(tr().lecture_guide.manque_traduction);
-                    return;
+    /// Le guide tel qu'il se lira, dans la langue choisie : chaque image entière.
+    pub(super) fn previsualiser(&mut self, ui: &mut egui::Ui, hauteur: Option<f32>) {
+        let langue = self.atelier.langue.as_deref();
+        let lecture = self.proposition().and_then(|g| g.lecture(langue));
+        let titre = self.titre_ou_defaut();
+        let entieres = entieres(&mut self.atelier.entieres, ui.ctx());
+        super::defiler(ui, hauteur, |ui| {
+            ui.heading(titre);
+            if langue.is_some() && lecture.is_none() {
+                ui.label(tr().lecture_guide.manque_traduction);
+                return;
+            }
+            for (i, e) in self.etapes.iter().enumerate() {
+                ui.separator();
+                let mot = lecture
+                    .as_ref()
+                    .map_or(tr().mode_operatoire.etape, |l| l.terme.as_str());
+                ui.strong(format!("{} {}", mot, i + 1));
+                ui.label(lecture.as_ref().map_or(&e.legende, |l| &l.lignes[i]));
+                let image = lecture.as_ref().map(|l| l.images[i].dossier.as_str());
+                entiere(
+                    ui,
+                    entieres,
+                    fichiers_de(&self.etapes, e, image),
+                    f32::INFINITY,
+                );
+                if langue.is_none_or(|l| l == "original")
+                    && let Some(ajout) = e.suivi.as_ref().and_then(|s| s.info.ajout.as_ref())
+                {
+                    ui.label(ajout);
                 }
-                for (i, e) in self.etapes.iter().enumerate() {
-                    ui.separator();
-                    let mot = lecture
-                        .as_ref()
-                        .map_or(tr().mode_operatoire.etape, |l| l.terme.as_str());
-                    ui.strong(format!("{} {}", mot, i + 1));
-                    ui.label(lecture.as_ref().map_or(&e.legende, |l| &l.lignes[i]));
-                    let e = lecture.as_ref().map_or(e, |l| &self.etapes[l.images[i]]);
-                    if let Some(s) = e.fiche.signature {
-                        match apercus.apercu(&e.fiche.visible, s) {
-                            Apercu::Pret(tex) | Apercu::Attente(Some(tex)) => {
-                                ui.add(
-                                    egui::Image::new(tex)
-                                        .max_size(Vec2::new(ui.available_width(), 280.)),
-                                );
-                            }
-                            _ => {
-                                ui.spinner();
-                            }
-                        }
-                    }
-                    if self
-                        .atelier
-                        .langue
-                        .as_deref()
-                        .is_none_or(|l| l == "original")
-                        && let Some(ajout) = e.suivi.as_ref().and_then(|s| s.info.ajout.as_ref())
-                    {
-                        ui.label(ajout);
-                    }
-                }
-            });
+            }
+        });
     }
 
     pub(super) fn examiner(&mut self, rang: usize, c: &Partage) {

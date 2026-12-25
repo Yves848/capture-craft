@@ -1,16 +1,22 @@
 use super::*;
-use crate::{apparence, composants::bouton_principal, icones::Icone, selection::texture};
+use crate::{
+    apparence,
+    composants::{annonce, bouton_principal},
+    icones::Icone,
+    selection::texture,
+};
 use std::collections::BTreeMap;
 
 #[derive(Default)]
 pub(super) struct Affichage {
     pub aller: bool,
-    zoom: f32,
+    pub zoom: f32,
     texture: Option<(usize, egui::TextureHandle)>,
     miniatures: BTreeMap<usize, egui::TextureHandle>,
     origine: Option<Pos2>,
     ecarts: bool,
-    mesure: Option<(usize, usize, Ecart)>,
+    /// Les deux états comparés, l'écart, et un cadre par endroit qui change.
+    mesure: Option<(usize, usize, Ecart, Vec<RectPx>)>,
 }
 fn bouton(ui: &mut egui::Ui, t: &str, permis: bool) -> bool {
     ui.add_enabled(permis, egui::Button::new(t)).clicked()
@@ -54,9 +60,7 @@ impl Atelier {
                 retour = ui.button(format!("‹  {}", tr().exemple.titre)).clicked();
                 ui.heading(tr().demo.titre);
             });
-            if !self.message.is_empty() {
-                ui.label(&self.message);
-            }
+            annonce(ui, &self.message);
             if !retour {
                 self.afficher_demo(ui, c)
             }
@@ -64,9 +68,8 @@ impl Atelier {
         }
         let presente = self.film.nombre() > 0;
         ui.horizontal_wrapped(|ui| {
-            retour = ui
-                .button(if presente { t.abandon } else { t.retour })
-                .clicked();
+            let nom = if presente { t.abandon } else { t.retour };
+            retour = bouton(ui, nom, !self.retenue.posee);
             ui.separator();
             ui.heading(t.titre);
             if presente {
@@ -91,13 +94,12 @@ impl Atelier {
                 ui.ctx().request_repaint()
             }
         });
-        if retour {
+        if retour && self.peut_finir() {
             return false;
         }
         ui.separator();
-        if !self.message.is_empty() {
-            ui.label(&self.message);
-        } else if presente {
+        annonce(ui, &self.message);
+        if self.message.is_empty() && presente {
             ui.add_space(ui.spacing().interact_size.y);
         }
         if self.onglet == Onglet::Demo && presente {
@@ -203,11 +205,7 @@ impl Atelier {
                 if ui.button(t.actualiser).clicked() {
                     self.fenetres = Self::lister();
                     self.cible = None;
-                    self.message = if self.fenetres.is_empty() {
-                        t.perdu.into()
-                    } else {
-                        String::new()
-                    }
+                    self.message = Self::constat(&self.fenetres, ciblee::refus());
                 }
                 if ui.button(tr().demo.exemple).clicked()
                     && let Err(e) = self.exemple_demo()
@@ -395,10 +393,13 @@ impl Atelier {
         ui.separator();
         ui.horizontal_wrapped(|ui| {
             if ui.button(t.copier).clicked() {
-                self.message = self
-                    .copier(ui.ctx(), c)
-                    .err()
-                    .unwrap_or_else(|| t.copie.into())
+                self.message = match self.copier(ui.ctx(), c) {
+                    Ok(()) => {
+                        self.noter_la_sortie(Sortie::Png);
+                        t.copie.into()
+                    }
+                    Err(e) => e,
+                }
             }
             if ui.button(t.png).clicked() {
                 self.demander(Sortie::Png)
@@ -419,7 +420,7 @@ impl Atelier {
         if self.courant + 1 == self.film.vues().len() {
             ui.weak(t.ouvert);
         }
-        if let Some((_, _, e)) = self.vue.mesure
+        if let Some((_, _, e, _)) = &self.vue.mesure
             && self.vue.ecarts
         {
             ui.label(format!("{}  {} / {}", t.pixels, e.pixels, e.total));
@@ -448,6 +449,7 @@ impl Atelier {
         if r.critere == Critere::Texte {
             ui.add(
                 egui::TextEdit::singleline(&mut r.texte)
+                    .id_salt("texte-attendu")
                     .char_limit(128)
                     .hint_text(t.lecture),
             );
@@ -667,12 +669,12 @@ impl Atelier {
         if self.vue.ecarts
             && let Some(a) = comparaison
         {
-            if self.vue.mesure.is_none_or(|(p, q, _)| (p, q) != (a, i)) {
+            if (self.vue.mesure.as_ref()).is_none_or(|(p, q, ..)| (*p, *q) != (a, i)) {
                 self.vue.mesure = self
                     .regle
-                    .ecart(&self.film.vues()[a].image, &image)
+                    .localiser(&self.film.vues()[a].image, &image)
                     .ok()
-                    .map(|e| (a, i, e));
+                    .map(|(e, zones)| (a, i, e, zones));
             }
         } else {
             self.vue.mesure = None
@@ -711,7 +713,8 @@ impl Atelier {
                     .show(ui, |ui| {
                         let (r, rep) = ui
                             .allocate_exact_size(fenetre.max(taille * k), Sense::click_and_drag());
-                        let image_rect = Rect::from_center_size(r.center(), taille * k);
+                        let ppp = ui.ctx().pixels_per_point();
+                        let image_rect = crate::composants::au_milieu(r, taille * k, ppp);
                         let paint = ui.painter();
                         paint.image(
                             tex,
@@ -730,9 +733,7 @@ impl Atelier {
                                 tracer(rapport(z, image_rect.min, k), Color32::GOLD)
                             }
                         }
-                        if let Some((_, _, m)) = self.vue.mesure
-                            && let Some(z) = m.boite
-                        {
+                        for &z in self.vue.mesure.iter().flat_map(|(.., zones)| zones) {
                             tracer(rapport(z, image_rect.min, k), j.erreur)
                         }
                         if rep.drag_started() {
@@ -762,7 +763,7 @@ impl Atelier {
                 temps(etat.fin()),
                 etat.nombre()
             ));
-            if let Some((_, _, e)) = self.vue.mesure {
+            if let Some((_, _, e, _)) = &self.vue.mesure {
                 ui.colored_label(j.erreur, format!("{}  {}", t.pixels, e.pixels));
             }
         });

@@ -6,9 +6,17 @@ formats et les langues. **Éléments** gère les calques, les contenus localisé
 et les détails. **Charte** rassemble fonds, palette, typographie et espacements.
 
 - Une capture est liée au document et à son origine vérifiée, ou à un PNG
-  autonome. Le Studio ne prend pas de PNG identifié comme original. Les
-  masques précèdent toute mise en page. Un fichier manquant ou modifié
-  suspend les visuels concernés. Un document non enregistré reste en mémoire.
+  autonome. Un PNG que l’éditeur a annoté se lie par son document, jamais par
+  l’image d’origine. Les masques précèdent toute mise en page. Un fichier
+  manquant ou modifié suspend les visuels concernés, et le Studio nomme
+  l’élément, ou le fond, et son fichier. Annoter un PNG déjà lié le modifie :
+  **Remplacer la source** par ce même PNG prend alors son document.
+- Une capture collée, ou annotée sans être enregistrée, n’existe qu’en mémoire.
+  La composition ne peut pas la lier. **Enregistrer la capture**, au bas du
+  Studio, l’enregistre comme l’éditeur le ferait, puis la lie.
+- Une composition modifiée retient la fermeture de sa fenêtre et
+  l’ouverture d’une autre capture. L’enregistrer, ou abandonner les
+  modifications, reprend ce qui attendait.
 - Le décor n’identifie pas la plateforme de provenance. Le navigateur
   commence sans adresse. Une adresse contenant des paramètres, un chemin
   privé reconnaissable ou un secret suspend la sortie.
@@ -19,23 +27,82 @@ et les détails. **Charte** rassemble fonds, palette, typographie et espacements
 - Maj étend la sélection. Les flèches déplacent les éléments, Alt et les
   flèches les redimensionnent. Maj multiplie le pas par dix. Déplacer un
   élément au pointeur le fait passer au placement libre. Alt suspend
-  l’aimantation. Un groupe peut se verrouiller, s’aligner et se répartir.
+  l’aimantation. Un groupe peut se verrouiller, s’aligner à gauche ou en
+  haut, et se répartir en largeur ou en hauteur.
+- **Verrouiller** retient la place montrée dans chaque variante. Changer de
+  disposition, ajouter un calque, un format ou une langue ne déplace plus
+  l’élément. Avec **Cette variante uniquement**, le verrou ne vaut que pour
+  le visuel courant.
+- **Toutes les pages** place un titre, un logo ou une capture sur chaque page.
+  La page passe en disposition libre et ses éléments gardent leur place, pour
+  que rien ne vienne sous l’élément commun.
 - Le détail possède une cible en pixels de sa source et un emplacement
-  dans le visuel. Après remplacement, corriger ou confirmer la cible dans
-  chaque langue. Le moteur suggère des positions par voisinage lorsque
-  l’ancienne version protégée est encore fiable. Un masque sur la cible
-  bloque l’agrandissement.
+  dans le visuel. **Tracer la cible** la dessine sur la capture. Elle s’y
+  déplace et s’y taille ensuite, et un trait la relie à son agrandissement.
+  Un masque sur la cible bloque l’agrandissement. Son cadre reste vide tant
+  que **Vérifié dans cette langue** n’est pas coché.
+- Une langue où la cible manque la reçoit d’un tracé, sans que rien d’autre
+  bouge. Le Studio cherche aussi dans la capture de cette langue la cible d’une
+  autre, et montre les deux extraits. Rien n’est placé ni vérifié sans un geste.
+- Après remplacement d’une capture, le Studio cherche la cible dans chaque
+  page et chaque langue où elle sert. Il montre l’ancien extrait et le
+  nouveau côte à côte. **Placer la cible ici** l’accepte. Plusieurs zones
+  ressemblantes portent un numéro, le même sur la capture et dans le panneau.
+  Sans zone assez ressemblante, ou sans ancienne version protégée fiable,
+  tracer la cible.
 - Vérifier les contenus par langue. Seul un contenu explicitement commun
   peut servir dans plusieurs langues. Les retours à la ligne restent
   manuels. La proposition de taille respecte le minimum de la charte.
+  Quand aucune taille ne tient, le Studio propose une autre disposition.
   L’accepter modifie le seul visuel courant. Le refus ne change rien.
+- **Vérifier le lot** range les visuels par format, puis par langue et par
+  page. Un défaut propre au portrait se voit ainsi d’un bloc.
+- **Charte** liste les compositions du même projet, quand leurs captures sont
+  rangées dans la bibliothèque, et signale celles qui ont une autre charte.
+  **Reprendre cette charte** copie ses réglages, ses logos et son fond dans la
+  composition ouverte. L’autre composition ne change jamais. Une charte garde
+  cinq couleurs : importer une palette plus longue le dit.
+- Les noms de la composition, des formats, du projet, du modèle et de la charte
+  s’écrivent en lettres sans accent, chiffres, tirets et soulignés, et
+  commencent par une lettre. Le champ dit la règle quand il refuse une frappe.
 - **Enregistrer sous…** garde le travail privé. Ranger les ressources
   graphiques avec le projet copie ses logos et fonds PNG dans un nouveau
-  dossier. Les captures restent liées. **Créer un modèle sans contenu**
-  retire textes, images, adresses, cibles, approbations et historique.
+  dossier. Les captures restent liées. **Exporter un modèle sans contenu…**
+  écrit dans un fichier la mise en page et la charte, sans textes, images,
+  adresses, cibles, approbations ni historique.
   Seule la police Inter intégrée est disponible. Une substitution demande
   de relire la composition. Le profil Confidentiel interdit l’écriture et
   l’export dans le Studio.
+
+## Modèles du projet
+
+**Charte** liste les modèles rangés pour le projet de la composition, par
+catégorie, chacun avec sa vignette, son nom et sa révision. La vignette
+montre la charte et les emplacements. Elle ne reprend rien de l’exemple.
+
+- **Ranger comme modèle** garde la mise en page et la charte de la composition
+  ouverte, sous un nom et une catégorie facultative. La composition ne change
+  pas. Un nom ne sert qu’une fois par projet, sans tenir compte de la casse ni
+  de la catégorie. Un nom déjà pris se refuse, et rien n’est remplacé.
+- **Nouvelle composition** part du modèle, vide, dans le même projet. Elle en
+  retient le nom et la révision. Ajouter ensuite les captures et les textes.
+- **Modifier** ouvre le modèle. **Enregistrer le modèle** écrit la révision
+  suivante. Les textes et les images d’essai n’y entrent pas. Une composition
+  déjà faite garde sa charte, sa révision et ses validations.
+- **Dupliquer** crée une copie à part, à la révision 1. **Nom et catégorie**
+  renomme ou classe sans changer le contenu.
+- Un modèle changé dans une autre fenêtre se signale. Rien n’est écrit
+  par-dessus. Le rouvrir, ou ranger sa version sous un autre nom.
+- Un fichier abîmé ou écrit par une version plus récente reste dans la liste,
+  tel quel. Les autres modèles restent utilisables.
+- Le profil Confidentiel consulte et utilise les modèles. Il n’en écrit aucun.
+
+Les modèles sont des fichiers `capture-craft/studio` dans le dossier privé de
+la bibliothèque, `.classement/modeles/<projet>/`. Le nom du fichier est celui
+du modèle, et son sous-dossier sa catégorie. Pour retirer un modèle, effacer
+son fichier. Un projet dont le nom porte une espace ou un accent prend dans le
+Studio un nom sans eux, suivi d’une courte empreinte. Voir
+l’[ADR 0082](adr/0082-les-modeles-d-un-projet-se-rangent-a-cote-du-registre-au-f.md).
 
 ## Formats privés
 

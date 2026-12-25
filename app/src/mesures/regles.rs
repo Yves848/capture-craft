@@ -1,4 +1,5 @@
 use super::*;
+use crate::langue::{Langue, courante};
 use std::{fs, io::Write, path::Path};
 fn ecrire(f: &Path, octets: &[u8]) -> Option<()> {
     let mut op = fs::OpenOptions::new();
@@ -11,7 +12,7 @@ fn ecrire(f: &Path, octets: &[u8]) -> Option<()> {
     let mut flux = op.open(f).ok()?;
     if flux
         .write_all(octets)
-        .and_then(|_| flux.sync_all())
+        .and_then(|_| crate::disque::forcer(&flux))
         .is_err()
     {
         drop(flux);
@@ -25,6 +26,7 @@ fn champ(ui: &mut egui::Ui, nom: &str, s: &mut String) -> bool {
         ui.label(nom);
         ui.add(
             egui::TextEdit::singleline(s)
+                .id_salt(("mesures", nom))
                 .desired_width(135.)
                 .char_limit(56),
         )
@@ -37,12 +39,21 @@ fn critere(ui: &mut egui::Ui, p: Propriete, v: &mut f64, tol: &mut f64) {
     if let Propriete::Contraste { usage, aaa } = p {
         *v = usage.seuil(aaa).unwrap_or_default();
         *tol = 0.;
-        ui.strong(format!("{} ≥ {}", if aaa { "AAA" } else { "AA" }, v));
+        ui.strong(format!(
+            "{} ≥ {}",
+            if aaa { "AAA" } else { "AA" },
+            a_la_virgule(v)
+        ));
     } else {
         if p != Propriete::Couleur {
             ui.horizontal_wrapped(|ui| {
                 ui.label(t.exigence);
-                ui.add(egui::DragValue::new(v).speed(0.1).range(0.0..=1e8));
+                ui.add(
+                    egui::DragValue::new(v)
+                        .speed(0.1)
+                        .range(0.0..=1e8)
+                        .decimales(),
+                );
             });
         }
         ui.horizontal_wrapped(|ui| {
@@ -51,7 +62,8 @@ fn critere(ui: &mut egui::Ui, p: Propriete, v: &mut f64, tol: &mut f64) {
                 egui::DragValue::new(tol)
                     .speed(0.1)
                     .range(0.0..=1e8)
-                    .prefix("± "),
+                    .prefix("± ")
+                    .decimales(),
             );
         });
     }
@@ -74,7 +86,7 @@ fn motif(m: Motif) -> &'static str {
         Motif::Absent => t.absent,
         Motif::Indetermine => t.indetermine,
         Motif::HorsChamp | Motif::Masque => t.partiel,
-        Motif::Contexte => t.systeme,
+        Motif::Contexte => t.contexte_absent,
         Motif::Source => t.source,
         Motif::Conforme => t.exact,
         Motif::DansTolerance => t.tolere,
@@ -133,7 +145,7 @@ impl Inspecteur {
         };
         self.dialogue = Some(Dialogue::nouveau(d, f));
     }
-    fn traiter(&mut self, choix: Fichier, f: &Path, c: &Partage) -> Option<()> {
+    pub(super) fn traiter(&mut self, choix: Fichier, f: &Path, c: &Partage) -> Option<()> {
         match choix {
             Fichier::Ouvrir => {
                 let p = Projet::lire(&fs::read_to_string(f).ok()?)?;
@@ -159,14 +171,19 @@ impl Inspecteur {
                     photo: Observation::nouvelle(&ouvert.document, &ouvert.origine).ok()?,
                     doc: ouvert.document,
                     contexte: Contexte::default(),
+                    lue: None,
                 };
                 let ancienne = std::mem::replace(&mut self.vue, autre);
                 self.depart.get_or_insert(ancienne);
                 self.reinitialiser();
             }
             Fichier::Rapport if !self.prive => {
-                let (_, r) = self.historique.get(self.revue?)?;
+                let r = &self.historique.get(self.revue?)?.revue;
                 let dossier = f.join(format!("revue-{}-{}", r.revision, r.source));
+                if dossier.exists() {
+                    self.message = Some(tr().mesures.revue_deja_la);
+                    return Some(());
+                }
                 let mut fichiers =
                     vec![("revue.json".to_owned(), serde_json::to_vec_pretty(r).ok()?)];
                 let generation = c.generation();
@@ -174,8 +191,9 @@ impl Inspecteur {
                 if tampon.change_l_image() || tampon.alerte() {
                     return None;
                 }
-                for (i, r) in r.resultats.iter().enumerate() {
-                    let image = r.schema(self.historique[self.revue?].1.contexte.systeme)?;
+                for (i, controle) in r.resultats.iter().enumerate() {
+                    let systeme = r.contexte.systeme;
+                    let image = controle.schema(systeme, courante() == Langue::Anglais)?;
                     partage::verifier_sortie(c, None, &image).ok()?;
                     fichiers.push((
                         format!("{:03}.png", i + 1),
@@ -229,7 +247,7 @@ impl Inspecteur {
             .find(|s| !self.projet.regles.iter().any(|r| &r.id == s))
             .unwrap()
     }
-    fn nouvelle_regle(&self) -> Regle {
+    pub(super) fn nouvelle_regle(&self) -> Regle {
         let c = &self.selection;
         let propriete = match c.axe {
             Axe::Horizontal | Axe::Zone => Propriete::Largeur,
@@ -393,7 +411,7 @@ impl Inspecteur {
         {
             ui.strong(verdict(s.verdict));
             if let Some(m) = s.mesure {
-                ui.label(format!("{m:.3}"));
+                ui.label(a_la_virgule(format_args!("{m:.3}")));
             } else {
                 ui.weak(motif(s.motif));
             }
@@ -420,6 +438,7 @@ impl Inspecteur {
         }
         if champ(ui, t.projet, &mut self.projet.projet) {
             self.modifie = true;
+            self.sortir = false;
             self.revue = None;
             self.historique.clear();
         }
@@ -483,7 +502,17 @@ impl Inspecteur {
                 self.vue.contexte.clone(),
             ) {
                 self.revue = Some(self.historique.len());
-                self.historique.push((Arc::new(self.projet.clone()), r));
+                let fichier = std::path::Path::new(&self.vue.doc.origine.fichier);
+                self.historique.push(Passee {
+                    revue: r,
+                    capture: self.vue.capture(),
+                    nom: fichier
+                        .file_stem()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned(),
+                    heure: chrono::Local::now().format("%H:%M").to_string(),
+                });
             } else {
                 self.message = Some(t.invalide);
             }
@@ -493,24 +522,26 @@ impl Inspecteur {
         }
         ui.separator();
         ui.strong(t.conserver);
-        ui.horizontal_wrapped(|ui| {
-            for (i, (_, r)) in self.historique.iter().enumerate() {
-                ui.selectable_value(
-                    &mut self.revue,
-                    Some(i),
-                    format!("{} · v{}", i + 1, r.revision),
-                );
-            }
-        });
+        for (i, p) in self.historique.iter().enumerate() {
+            let mut mots = vec![(i + 1).to_string(), p.nom.clone()];
+            mots.extend(p.revue.contexte.systeme.map(|s| nom_du_systeme(s).into()));
+            mots.extend([p.heure.clone(), format!("v{}", p.revue.revision)]);
+            ui.selectable_value(&mut self.revue, Some(i), mots.join(" · "));
+        }
         if let Some(i) = self.revue {
-            let r = &self.historique[i].1;
+            let p = &self.historique[i];
+            let r = &p.revue;
+            let ouverte = p.capture == self.vue.capture();
+            if !ouverte {
+                ui.label((t.revue_ailleurs)(&p.nom));
+            }
             for x in &r.resultats {
                 ui.strong(format!("{} · {}", x.id, verdict(x.verdict)));
                 if let Some(v) = x.mesure {
-                    ui.label(format!(
+                    ui.label(a_la_virgule(format_args!(
                         "{v:.3}   /   {:.3} ± {:.3}",
                         x.attendu, x.tolerance
-                    ));
+                    )));
                 } else {
                     ui.weak(motif(x.motif));
                 }
@@ -519,7 +550,10 @@ impl Inspecteur {
                 }
                 if let Some([a, b]) = x.points
                     && ui
-                        .small_button(format!("{} {a:?}  {} {b:?}", "A", "B"))
+                        .add_enabled(
+                            ouverte,
+                            egui::Button::new(format!("{} {a:?}  {} {b:?}", "A", "B")).small(),
+                        )
                         .clicked()
                 {
                     self.selection.a = a;

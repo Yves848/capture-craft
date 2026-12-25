@@ -3,7 +3,25 @@ use serde_json::json;
 use std::fmt::Write;
 
 fn echapper(s: &str) -> String {
-    crate::mode_operatoire::echapper(&s.split_whitespace().collect::<Vec<_>>().join(" "), true)
+    taire(&crate::mode_operatoire::echapper(
+        &s.split_whitespace().collect::<Vec<_>>().join(" "),
+        true,
+    ))
+}
+/// Un avis vient d'un tiers : collé dans une issue, « @all » y préviendrait tout le projet.
+/// Une espace sans largeur coupe la mention, une barre oblique ne suffirait pas : GitLab et
+/// GitHub cherchent les mentions une fois le Markdown lu. Une adresse électronique reste entière.
+fn taire(s: &str) -> String {
+    let mut sortie = String::with_capacity(s.len());
+    let mut avant = ' ';
+    for c in s.chars() {
+        sortie.push(c);
+        if c == '@' && !(avant.is_ascii_alphanumeric() || avant == '_') {
+            sortie.push_str("&#8203;");
+        }
+        avant = c;
+    }
+    sortie
 }
 pub type Fichiers = Vec<(String, Vec<u8>)>;
 impl Dossier {

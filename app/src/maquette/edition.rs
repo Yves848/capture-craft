@@ -21,6 +21,13 @@ fn cadre(ui: &mut egui::Ui, z: &mut RectPx) {
         }
     });
 }
+/// Les textes reconnus dans une sélection, et leur place.
+fn textes_lus(candidats: &[Candidat], z: RectPx) -> impl Iterator<Item = (RectPx, &str)> {
+    candidats
+        .iter()
+        .filter(move |c| illustration::contient(z, c.zone))
+        .filter_map(|c| Some((c.zone, c.texte.as_deref()?)))
+}
 fn propriete(ui: &mut egui::Ui, o: &mut Operation, candidats: &[Candidat]) {
     let t = &tr().maquette;
     ui.strong(t.origine);
@@ -35,10 +42,6 @@ fn propriete(ui: &mut egui::Ui, o: &mut Operation, candidats: &[Candidat]) {
         cadre(ui, &mut o.destination);
         if o.destination != avant || ancien != o.source {
             o.superposer = false
-        }
-        let n = i64::from(o.destination.x) - i64::from(o.source.x) - i64::from(o.source.largeur);
-        if n >= 0 {
-            ui.label(format!("{} · {n} px", t.distance));
         }
     }
     if o.action != Action::Dupliquer {
@@ -59,16 +62,14 @@ fn propriete(ui: &mut egui::Ui, o: &mut Operation, candidats: &[Candidat]) {
         });
     }
     if o.action == Action::Libelle {
-        if let Some(s) = candidats
-            .iter()
-            .find(|c| c.texte.is_some() && illustration::contient(o.source, c.zone))
-            .and_then(|c| c.texte.as_ref())
+        if let Some((_, s)) = textes_lus(candidats, o.source).next()
             && ui.button(t.entrer).clicked()
         {
-            o.texte = s.clone()
+            o.texte = s.into()
         }
         ui.add(
             egui::TextEdit::multiline(&mut o.texte)
+                .id_salt("libelle-de-la-retouche")
                 .desired_width(f32::INFINITY)
                 .desired_rows(2)
                 .hint_text(t.libelle),
@@ -128,15 +129,78 @@ fn propriete(ui: &mut egui::Ui, o: &mut Operation, candidats: &[Candidat]) {
         });
     }
 }
+/// Aligne la retouche choisie sur un composant repéré, ou les autres sur la première.
+pub(super) fn aligner_la_rangee(
+    operations: &mut [Operation],
+    choisie: Option<usize>,
+    repere: Option<RectPx>,
+    vertical: bool,
+    part: u32,
+) {
+    let sur = match repere {
+        Some(r) => r,
+        None => match operations.iter().find(|o| mobile(o)) {
+            Some(o) => o.destination,
+            None => return,
+        },
+    };
+    let seule = choisie.filter(|&i| repere.is_some() && operations.get(i).is_some_and(mobile));
+    for (i, o) in operations.iter_mut().enumerate() {
+        if mobile(o) && seule.is_none_or(|s| s == i) {
+            let place = aligner(o.destination, sur, vertical, part);
+            if place != o.destination {
+                o.destination = place;
+                o.superposer = false
+            }
+        }
+    }
+}
+/// Une retouche active qui a une destination à elle.
+fn mobile(o: &Operation) -> bool {
+    o.active
+        && matches!(
+            o.action,
+            Action::Deplacer | Action::Dupliquer | Action::Libelle
+        )
+}
+/// Le nom d'un composant repéré, dans une liste : son texte, ou sa place.
+fn designer(c: &Candidat) -> String {
+    let z = c.zone;
+    match &c.texte {
+        Some(s) => (tr().maquette.repere)(&s.chars().take(24).collect::<String>(), z.x, z.y),
+        None => format!("{}, {} · {} × {}", z.x, z.y, z.largeur, z.hauteur),
+    }
+}
 impl Atelier {
+    /// Prend un composant repéré avec l'outil en main. D'un bouton, le libellé laisse l'icône ;
+    /// une zone tracée à la main reste celle qu'on a tracée.
+    pub(super) fn prendre(&mut self, i: usize) {
+        let Candidat {
+            mut zone,
+            ref texte,
+        } = self.candidats[i];
+        let texte = texte.clone();
+        if self.outil == Action::Libelle && texte.is_none() {
+            let mut lus = textes_lus(&self.candidats, zone).map(|l| l.0);
+            zone = match (lus.next(), lus.next()) {
+                (lu, None) => self.scene.sans_icone(zone, lu),
+                _ => zone,
+            }
+        }
+        self.ajouter(zone, texte)
+    }
     pub(super) fn ajouter(&mut self, z: RectPx, texte: Option<String>) {
         if !self.scene.libre(z) {
             self.message = Some(tr().maquette.conflit.into());
             return;
         }
         let mut o = if self.outil == Action::Libelle {
+            // Un texte reconnu dans la sélection affine la mesure.
+            let lu = texte
+                .as_deref()
+                .or_else(|| textes_lus(&self.candidats, z).next().map(|l| l.1));
             self.scene
-                .estimer(z)
+                .estimer(z, lu)
                 .unwrap_or_else(|_| Operation::nouvelle(self.outil, z))
         } else {
             Operation::nouvelle(self.outil, z)
@@ -149,7 +213,7 @@ impl Atelier {
             o.encre = Couleur::opaque(39, 112, 225)
         }
         if self.outil == Action::Dupliquer {
-            o.destination.x = o.destination.x.saturating_add(z.largeur + 8)
+            self.poser_a_cote(self.etat(), &mut o)
         }
         let mut e = self.etat().clone();
         if e.operations.len() >= 512 {
@@ -163,7 +227,7 @@ impl Atelier {
         let t = &tr().maquette;
         let (image, nom) = if autre {
             let v = &self.projet.variantes[self.reference];
-            (self.scene.rendre(v.etat(), false)?, v.nom.clone())
+            (self.scene.rendre(v.etat(), false)?, designation(v))
         } else {
             (self.scene.observee()?, t.observer.into())
         };
@@ -171,12 +235,13 @@ impl Atelier {
             Source::nouvelle(image, nom, Some(self.scene.document().clone())),
             Source::nouvelle(
                 self.scene.rendre(self.etat(), false)?,
-                t.proposer.into(),
+                designation(self.variante()),
                 Some(self.scene.document().clone()),
             ),
             c,
         );
         comparaison.proteger();
+        comparaison.constater();
         self.comparaison = Some(comparaison);
         Ok(())
     }
@@ -188,11 +253,12 @@ impl Atelier {
             if ui
                 .add(
                     egui::TextEdit::singleline(&mut self.projet.variantes[self.active].nom)
+                        .id_salt("nom-de-la-variante")
                         .desired_width(92.),
                 )
                 .changed()
             {
-                self.modifie = true
+                self.toucher()
             }
             if ui.button(t.comparer).clicked() {
                 let r = self.comparer(c, false);
@@ -221,11 +287,7 @@ impl Atelier {
                 supprimer = ui.button(t.supprimer).clicked();
             });
             if supprimer {
-                self.projet.variantes.remove(self.active);
-                self.active = 0;
-                self.reference = 0;
-                self.modifie = true;
-                self.invalider();
+                self.retirer_la_variante();
                 return;
             }
         }
@@ -239,6 +301,11 @@ impl Atelier {
                 }
             });
         } else if ui.button(t.detecter).clicked() {
+            // Les contours se choisissent dans la proposition.
+            if self.vue != Vue::Proposee {
+                self.vue = Vue::Proposee;
+                self.invalider()
+            }
             self.detecter(ui, c)
         }
         ui.label(RichText::new(t.choisir).color(apparence::jetons().texte_second));
@@ -261,7 +328,12 @@ impl Atelier {
                     if ui.small_button("×").on_hover_text(t.supprimer).clicked() {
                         retirer = Some(i)
                     }
-                })
+                });
+                let signalee = self.fautives.iter().find(|f| f.0 == i).map(|f| f.1);
+                let protegee = (o.active && !self.scene.permet(o)).then_some(Refus::Protection);
+                if let Some(r) = signalee.or(protegee) {
+                    ui.colored_label(apparence::jetons().erreur, motif(r));
+                }
             });
         }
         if let Some(i) = retirer {
@@ -273,38 +345,90 @@ impl Atelier {
         {
             ui.separator();
             ui.push_id((self.active, i), |ui| propriete(ui, o, &self.candidats));
-            if self.refus == Some(Refus::Collision) || o.superposer {
+            if mobile(o) {
+                // Ce qui l'entoure dans la proposition : les composants restés en place, et la
+                // destination des autres retouches.
+                let (source, place) = (o.source, o.destination);
+                let garde_la_source = o.action == Action::Dupliquer;
+                let autres = e
+                    .operations
+                    .iter()
+                    .enumerate()
+                    .filter(|(j, o)| *j != i && o.active)
+                    .map(|(_, o)| o.destination);
+                let voisins = self
+                    .candidats
+                    .iter()
+                    .map(|c| c.zone)
+                    .filter(|z| garde_la_source || !illustration::touche(source, *z))
+                    .chain(garde_la_source.then_some(source))
+                    .chain(autres);
+                let [cote, hauteur] = ecarts(place, voisins);
+                ui.label((t.voisins)(cote, hauteur));
+            }
+            let o = &mut e.operations[i];
+            let chevauche = |f: &(usize, Refus)| {
+                f.0 == i && matches!(f.1, Refus::Collision | Refus::Recouvrement)
+            };
+            if self.fautives.iter().any(chevauche) || o.superposer {
                 ui.checkbox(&mut o.superposer, t.accepter);
             }
         }
-        let mut rangee: Vec<_> = e
-            .operations
-            .iter_mut()
-            .filter(|o| {
-                o.active
-                    && matches!(
-                        o.action,
-                        Action::Deplacer | Action::Dupliquer | Action::Libelle
-                    )
-            })
-            .collect();
-        if rangee.len() > 1 {
+        let mobiles = e.operations.iter().filter(|o| mobile(o)).count();
+        if mobiles > 1 || mobiles == 1 && !self.candidats.is_empty() {
             ui.collapsing(t.aligner, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    for (i, label) in [t.gauche, t.centre, t.droite].iter().enumerate() {
-                        if ui.button(*label).clicked() {
-                            let a = rangee[0].destination;
-                            for op in rangee.iter_mut().skip(1) {
-                                let r = &mut op.destination;
-                                r.x = (i64::from(a.x)
-                                    + (i64::from(a.largeur) - i64::from(r.largeur)) * i as i64 / 2)
-                                    .max(0) as u32;
-                                op.superposer = false;
+                // Les composants repérés les plus proches, sans celui qu'on déplace.
+                let choisie = self.selection.and_then(|i| e.operations.get(i));
+                let mut proches: Vec<&Candidat> = self
+                    .candidats
+                    .iter()
+                    .filter(|c| choisie.is_none_or(|o| !illustration::touche(o.source, c.zone)))
+                    .collect();
+                if let Some(o) = choisie {
+                    let milieu = |z: RectPx| (2 * z.x + z.largeur, 2 * z.y + z.hauteur);
+                    let (x, y) = milieu(o.destination);
+                    proches.sort_by_key(|c| {
+                        let (u, v) = milieu(c.zone);
+                        u.abs_diff(x) + v.abs_diff(y)
+                    });
+                }
+                ui.label(t.sur);
+                egui::ComboBox::from_id_salt("repere-alignement")
+                    .width(ui.available_width().min(220.))
+                    .selected_text(match self.repere {
+                        None => t.premiere.to_owned(),
+                        Some(r) => self
+                            .candidats
+                            .iter()
+                            .find(|c| c.zone == r)
+                            .map_or(String::new(), designer),
+                    })
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut self.repere, None, t.premiere);
+                        for c in proches.iter().take(16) {
+                            ui.selectable_value(&mut self.repere, Some(c.zone), designer(c));
+                        }
+                    });
+                for (vertical, noms) in [
+                    (false, [t.gauche, t.centre, t.droite]),
+                    (true, [t.haut, t.milieu, t.bas]),
+                ] {
+                    ui.horizontal_wrapped(|ui| {
+                        for (part, nom) in noms.into_iter().enumerate() {
+                            if ui.button(nom).clicked() {
+                                aligner_la_rangee(
+                                    &mut e.operations,
+                                    self.selection,
+                                    self.repere,
+                                    vertical,
+                                    part as u32,
+                                );
                             }
                         }
-                    }
-                });
-                if ui.button(t.repartir).clicked() {
+                    });
+                }
+                let mut rangee: Vec<_> = e.operations.iter_mut().filter(|o| mobile(o)).collect();
+                if rangee.len() > 1 && ui.button(t.repartir).clicked() {
                     rangee.sort_by_key(|op| op.destination.x);
                     let a = rangee[0].destination;
                     let fin = rangee.last().unwrap().destination;
@@ -329,9 +453,16 @@ impl Atelier {
         ui.separator();
         ui.collapsing(t.ticket, |ui| {
             ui.label(t.notes);
-            ui.add(egui::TextEdit::singleline(&mut e.titre).desired_width(f32::INFINITY));
+            let propose = e.titre_propose(en());
+            ui.add(
+                egui::TextEdit::singleline(&mut e.titre)
+                    .id_salt("titre-du-ticket")
+                    .hint_text(propose)
+                    .desired_width(f32::INFINITY),
+            );
             ui.add(
                 egui::TextEdit::multiline(&mut e.description)
+                    .id_salt("description-du-ticket")
                     .desired_rows(3)
                     .desired_width(f32::INFINITY),
             );
@@ -339,7 +470,23 @@ impl Atelier {
                 self.scene.document().cadre.is_none(),
                 egui::Checkbox::new(&mut e.reperes, t.reperes),
             );
-            ui.label(e.resume());
+            ui.label(t.liste);
+            let proposee = e.resume(en());
+            let mut liste = e.descriptif.clone().unwrap_or_else(|| proposee.clone());
+            if ui
+                .add(
+                    egui::TextEdit::multiline(&mut liste)
+                        .id_salt("liste-du-ticket")
+                        .desired_rows(3)
+                        .desired_width(f32::INFINITY),
+                )
+                .changed()
+            {
+                e.descriptif = (liste != proposee).then_some(liste)
+            }
+            if e.descriptif.is_some() && ui.button(t.liste_proposee).clicked() {
+                e.descriptif = None
+            }
         });
         if self.nouvelle.is_some() {
             let mut auto = self.regles.calage == Calage::Automatique;
@@ -350,7 +497,15 @@ impl Atelier {
                     Calage::Aucun
                 };
             }
-            ui.add(egui::Slider::new(&mut self.regles.seuil_pourcent, 0.0..=10.0).suffix(" %"));
+            ui.horizontal(|ui| {
+                let nom = ui.label(tr().comparaison.seuil).id;
+                ui.add(
+                    egui::Slider::new(&mut self.regles.seuil_pourcent, 0.0..=10.0)
+                        .suffix(" %")
+                        .decimales(),
+                )
+                .labelled_by(nom);
+            });
         }
         self.modifier(e);
     }

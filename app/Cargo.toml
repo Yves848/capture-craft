@@ -25,6 +25,8 @@ eframe = "0.37"
 global-hotkey = "0.10"
 # L'heure locale, qui date et nomme les captures (ADR 0011).
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# Les avertissements de wgpu et de winit, gardés pour le journal des incidents (ADR 0080).
+log = "0.4"
 # Le dossier Images de l'utilisateur, sur les trois systèmes.
 dirs = "6"
 # La corbeille du système, où le gestionnaire de bibliothèque jette une capture (ADR 0014).
@@ -125,5 +127,10 @@ windows = { version = "0.62", features = [
   "Win32_System_Threading",
   "Win32_UI_HiDpi",
   "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
 ] }
+
+# Une vraie fenêtre de winit, pour éprouver ce que Windows en montre (issue #84).
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+winit = { version = "0.30", default-features = false }

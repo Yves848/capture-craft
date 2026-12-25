@@ -692,8 +692,17 @@ fn l_aide_rend_le_format_que_lit_cette_version() {
     for (sujet, fichier) in [
         ("document", "format-document.md"),
         ("configuration", "format-configuration.md"),
-        ("extraction", "extraction.md"),
         ("bibliotheque", "bibliotheque.md"),
+        ("comparer", "comparaison.md"),
+        ("diffusion", "diffusion.md"),
+        ("extraire", "extraction.md"),
+        ("extraction", "extraction.md"),
+        ("guide", "guides.md"),
+        ("inspecter", "mesures.md"),
+        ("maquette", "maquettes.md"),
+        ("raccourcir", "raccourcir.md"),
+        ("relecture", "relecture.md"),
+        ("studio", "studio.md"),
     ] {
         let sortie = ccraft(&["aide", sujet]);
         assert!(sortie.status.success(), "{sujet}");
@@ -711,6 +720,9 @@ fn l_aide_rend_le_format_que_lit_cette_version() {
     let aide = String::from_utf8(ccraft(&["aide"]).stdout).unwrap();
     assert!(aide.contains("ccraft reperer"));
     assert!(aide.contains("ccraft aide [document | configuration]"));
+    let refus = ccraft(&["aide", "inconnu"]);
+    assert_eq!(refus.status.code(), Some(2));
+    assert!(String::from_utf8(refus.stderr).unwrap().contains("maquette"));
 }
 
 /// Ce que `reperer` écrit, lu de sa sortie en JSON : l'agrandissement, le pas de la grille

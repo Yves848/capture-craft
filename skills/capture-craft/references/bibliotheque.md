@@ -1,6 +1,6 @@
 # Retrouver et classer des captures
 
-Utilise la commande §ccraft bibliotheque§. Elle fonctionne localement, sans écran. Garde le registre, le cache et tous les originaux privés. Ne modifie jamais directement les fichiers de la bibliothèque.
+Utilise la commande `ccraft bibliotheque`. Elle fonctionne localement, sans écran. Garde le registre, le cache et tous les originaux privés. Ne modifie jamais directement les fichiers de la bibliothèque.
 
 ## Où elle est
 
@@ -41,7 +41,7 @@ ccraft bibliotheque classer RACINE --id ID --regles
 ccraft bibliotheque classer RACINE --id ID --modification action.json --appliquer PLAN
 ```
 
-Les deux premières commandes simulent. Ne lance la troisième que pour le classement explicitement demandé, après vérification de la sélection, des actions et du bilan. Reprends le `plan` de la simulation correspondante. Ne contourne jamais un blocage avec un déplacement manuel. Les fichiers restent groupés. Le nettoyage exige la confirmation de la personne dans la fenêtre de bibliothèque.
+Les deux premières commandes simulent. Ne lance la troisième que pour le classement explicitement demandé, après vérification de la sélection, des actions et du bilan. Reprends le `plan` de la simulation correspondante. Ne contourne jamais un blocage avec un déplacement manuel. Avec `--regles`, `conflit` donne le rang et le nom des règles qui se contredisent : cite-les, la personne les corrige dans la fenêtre de bibliothèque. Les fichiers restent groupés. Le nettoyage exige la confirmation de la personne dans la fenêtre de bibliothèque.
 
 ## Retrouver un rendu partageable
 

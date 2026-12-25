@@ -1275,3 +1275,306 @@ pub fn bandeau(ctx: &egui::Context, zone: Rect, message: &mut Option<Message>, n
         *message = None;
     }
 }
+
+/// Le message d'un atelier, au-dessus de ses champs. Vide, il compte encore pour un objet :
+/// egui numérote ce qui suit, et un champ en cours de saisie dont le numéro change perd la
+/// main. C'est ce qui arrivait quand la première lettre tapée effaçait le message.
+pub fn annonce(ui: &mut Ui, message: &str) {
+    if message.is_empty() {
+        ui.skip_ahead_auto_ids(1);
+    } else {
+        ui.label(message);
+    }
+}
+
+/// egui centre une fenêtre sur la taille qu'elle avait à la passe d'avant, et ne redessine rien
+/// quand cette taille change. Sans cet appel, elle attend le premier geste pour se replacer, et le
+/// clic tombe à côté.
+pub fn recentrer(ctx: &egui::Context, fenetre: &egui::Response) {
+    let taille = fenetre.rect.size();
+    let id = fenetre.id.with("taille");
+    let avant = ctx.data_mut(|d| {
+        let avant = d.get_temp::<Vec2>(id);
+        d.insert_temp(id, taille);
+        avant
+    });
+    if avant != Some(taille) {
+        ctx.request_repaint();
+    }
+}
+
+/// Ce qui efface un travail se demande : la question, puis les deux réponses. L'appelant laisse
+/// à sa place, grisé, le bouton qui l'a posée : le second clic d'un double-clic y tombe, et ne
+/// répond à rien. Rend vrai quand la réponse est oui.
+pub fn question(ui: &mut Ui, posee: &mut bool, question: &str, oui: &str, non: &str) -> bool {
+    let mut accord = false;
+    ui.horizontal_wrapped(|ui| {
+        ui.colored_label(apparence::jetons().erreur, question);
+        accord = ui.button(oui).clicked();
+        if accord || ui.button(non).clicked() {
+            *posee = false;
+        }
+    });
+    accord
+}
+
+/// Une place dont l'identité ne dépend pas de ce qui la précède. Un nombre n'a pas d'identité à
+/// lui dans egui : sous un message qui apparaît, il perdrait le clavier au milieu de la frappe,
+/// ou la souris au milieu d'un glisser.
+pub fn fixe<R>(ui: &mut Ui, nom: &str, contenu: impl FnOnce(&mut Ui) -> R) -> R {
+    let id = ui.scope_id().with(nom);
+    ui.scope_builder(egui::UiBuilder::new().scope_id(id), contenu)
+        .inner
+}
+
+/// Où poser une image au milieu de `cadre`, son coin sur un pixel de l'écran : au milieu exact,
+/// une image de dimensions impaires tombe entre deux pixels, et paraît floue à 100 %.
+pub fn au_milieu(cadre: egui::Rect, taille: egui::Vec2, pixels_par_point: f32) -> egui::Rect {
+    use egui::emath::GuiRounding as _;
+    let coin = cadre.center() - taille / 2.0;
+    egui::Rect::from_min_size(coin.round_to_pixels(pixels_par_point), taille)
+}
+
+/// Une fenêtre simulée, pour les tests qui cliquent et tapent.
+#[cfg(test)]
+pub mod banc {
+    use eframe::egui::{
+        self, Color32, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, Shape, Ui, Vec2,
+        vec2,
+    };
+
+    pub struct Texte {
+        pub texte: String,
+        pub place: Rect,
+        pub couleur: Color32,
+    }
+
+    pub struct Fenetre {
+        ctx: egui::Context,
+        /// Les textes de la dernière passe, et leur place.
+        pub textes: Vec<Texte>,
+        /// Les images de la dernière passe, tuile par tuile.
+        pub images: Vec<Rect>,
+        /// Celle d'un écran courant ; un essai la réduit pour voir ce qui déborde.
+        pub taille: Vec2,
+        temps: f64,
+        /// La dernière passe en demande une autre aussitôt.
+        suite: bool,
+    }
+
+    impl Fenetre {
+        pub fn nouvelle() -> Self {
+            let ctx = egui::Context::default();
+            crate::apparence::installer(&ctx);
+            Self {
+                ctx,
+                textes: Vec::new(),
+                images: Vec::new(),
+                taille: vec2(1280.0, 900.0),
+                temps: 0.0,
+                suite: false,
+            }
+        }
+
+        pub fn contexte(&self) -> egui::Context {
+            self.ctx.clone()
+        }
+
+        pub fn passe<R>(&mut self, events: Vec<Event>, mut contenu: impl FnMut(&mut Ui) -> R) {
+            fn relever(forme: Shape, vers: &mut Vec<Texte>, images: &mut Vec<Rect>) {
+                match forme {
+                    Shape::Vec(formes) => {
+                        formes.into_iter().for_each(|f| relever(f, vers, images));
+                    }
+                    Shape::Mesh(m) => images.push(m.calc_bounds()),
+                    Shape::Text(t) => {
+                        let section = t.galley.job.sections.first();
+                        let couleur = section.map_or(t.fallback_color, |s| s.format.color);
+                        let couleur = t.override_text_color.unwrap_or(couleur);
+                        vers.push(Texte {
+                            texte: t.galley.text().to_owned(),
+                            place: t.visual_bounding_rect(),
+                            couleur: if couleur == Color32::PLACEHOLDER {
+                                t.fallback_color
+                            } else {
+                                couleur
+                            },
+                        });
+                    }
+                    _ => {}
+                }
+            }
+            // Un appui de plus de 0,8 s n'est plus un clic.
+            self.temps += 0.1;
+            let entree = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.taille)),
+                time: Some(self.temps),
+                events,
+                ..Default::default()
+            };
+            let mut sortie = self.ctx.run_ui(entree, |ui| {
+                contenu(ui);
+            });
+            sortie.textures_delta.clear();
+            self.suite = (sortie.viewport_output.values()).any(|v| v.repaint_delay.is_zero());
+            self.textes.clear();
+            self.images.clear();
+            for forme in sortie.shapes {
+                relever(forme.shape, &mut self.textes, &mut self.images);
+            }
+        }
+
+        /// Les passes que la fenêtre demande d'elle-même, puis plus rien : ce que voit
+        /// l'utilisateur avant de bouger la souris.
+        pub fn reposer<R>(&mut self, mut contenu: impl FnMut(&mut Ui) -> R) {
+            for _ in 0..200 {
+                self.passe(vec![], &mut contenu);
+                if !self.suite {
+                    return;
+                }
+            }
+            panic!("la fenêtre se redessine sans fin");
+        }
+
+        /// Une image de cette taille est à l'écran, son coin sur un pixel : à 100 %, elle est
+        /// nette.
+        pub fn montre_nette(&self, taille: Vec2) -> bool {
+            let image = self
+                .images
+                .iter()
+                .find(|r| (r.size() - taille).length() < 0.01);
+            let coin = image.expect("l'image n'est pas à l'écran").min;
+            (coin - coin.round()).length() < 0.01
+        }
+
+        pub fn affiche(&self, texte: &str) -> bool {
+            self.textes.iter().any(|t| t.texte == texte)
+        }
+
+        /// Le texte affiché à la dernière passe.
+        pub fn texte(&self, texte: &str) -> &Texte {
+            let trouve = self.textes.iter().find(|t| t.texte == texte);
+            trouve.unwrap_or_else(|| {
+                let tous: Vec<_> = self.textes.iter().map(|t| &t.texte).collect();
+                panic!("« {texte} » n'est pas dans {tous:?}")
+            })
+        }
+
+        /// Un clic au milieu de `texte`, tel qu'il est affiché.
+        pub fn cliquer<R>(&mut self, texte: &str, contenu: impl FnMut(&mut Ui) -> R) {
+            self.cliquer_le(0, texte, contenu);
+        }
+
+        /// Le même, sur le `rang`-ième des textes identiques : les boutons d'une liste.
+        pub fn cliquer_le<R>(
+            &mut self,
+            rang: usize,
+            texte: &str,
+            mut contenu: impl FnMut(&mut Ui) -> R,
+        ) {
+            self.passe(vec![], &mut contenu);
+            let mut memes = self.textes.iter().filter(|t| t.texte == texte);
+            let pos = match memes.nth(rang) {
+                Some(t) => t.place.center(),
+                None => self.texte(texte).place.center(),
+            };
+            self.cliquer_a(pos, contenu);
+        }
+
+        /// Un clic à cette place, quoi qu'il s'y trouve.
+        pub fn cliquer_a<R>(&mut self, pos: Pos2, mut contenu: impl FnMut(&mut Ui) -> R) {
+            self.passe(vec![Event::PointerMoved(pos)], &mut contenu);
+            for pressed in [true, false] {
+                let bouton = Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                };
+                self.passe(vec![bouton], &mut contenu);
+            }
+            self.passe(vec![], &mut contenu);
+        }
+
+        pub fn touche<R>(&mut self, key: Key, mut contenu: impl FnMut(&mut Ui) -> R) {
+            for pressed in [true, false] {
+                let touche = Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers: Modifiers::NONE,
+                };
+                self.passe(vec![touche], &mut contenu);
+            }
+        }
+
+        /// Une lettre par passe, comme au clavier.
+        pub fn taper<R>(&mut self, texte: &str, mut contenu: impl FnMut(&mut Ui) -> R) {
+            for lettre in texte.chars() {
+                self.passe(vec![Event::Text(lettre.into())], &mut contenu);
+            }
+            self.passe(vec![], &mut contenu);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    /// 112.2 : sans identité à lui, un champ de texte prend un numéro d'ordre. Un message qui
+    /// apparaît ou s'efface au-dessus le décale : le clavier est perdu, et les lettres suivantes
+    /// avec. Chaque champ de l'application se nomme donc.
+    #[test]
+    fn chaque_champ_de_texte_garde_le_clavier_quand_un_message_bouge() {
+        fn relever(dossier: &Path, sans_nom: &mut Vec<String>) {
+            for e in std::fs::read_dir(dossier).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    relever(&p, sans_nom);
+                    continue;
+                }
+                if p.extension().is_none_or(|x| x != "rs") {
+                    continue;
+                }
+                let source = std::fs::read_to_string(&p).unwrap();
+                for (motif, nomme) in [
+                    (["TextEdit::", "singleline("].concat(), true),
+                    (["TextEdit::", "multiline("].concat(), true),
+                    (["text_edit_", "singleline("].concat(), false),
+                    (["text_edit_", "multiline("].concat(), false),
+                ] {
+                    for (i, _) in source.match_indices(&motif) {
+                        // L'argument, puis ce qui le suit aussitôt.
+                        let mut ouvertes = 1;
+                        let suite = &source[i + motif.len()..];
+                        let fin = suite.find(|c| {
+                            ouvertes += match c {
+                                '(' => 1,
+                                ')' => -1,
+                                _ => 0,
+                            };
+                            ouvertes == 0
+                        });
+                        let apres = suite[fin.unwrap() + 1..].trim_start();
+                        if !nomme || !(apres.starts_with(".id(") || apres.starts_with(".id_salt("))
+                        {
+                            let ligne = source[..i].lines().count();
+                            sans_nom.push(format!("{}:{ligne}", p.display()));
+                        }
+                    }
+                }
+            }
+        }
+        let mut sans_nom = Vec::new();
+        relever(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut sans_nom,
+        );
+        assert!(
+            sans_nom.is_empty(),
+            "champs sans identité, à nommer par `.id_salt(…)` : {sans_nom:#?}"
+        );
+    }
+}

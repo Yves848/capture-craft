@@ -57,6 +57,9 @@ Choisis le plus petit dossier qui contient les documents et leurs images.
 **Rechercher les usages** examine les fichiers UTF-8 `.md` et `.markdown` et
 les images PNG dans ce dossier et ses sous-dossiers. Les liens locaux relatifs
 peuvent contenir des espaces encodés et remonter dans le dossier autorisé.
+Une image placée dans une note de bas de page compte comme les autres. Un lien
+dont la casse ou les accents s’écrivent autrement que le nom du fichier est suivi
+quand le système l’ouvre, sous macOS et Windows.
 Les URL, les répertoires cachés, les liens symboliques, le HTML et les exemples
 de code restent hors de l’analyse. Les usages de la bibliothèque sont des indices
 affichés à part. Ils n’autorisent aucune exploration supplémentaire.
@@ -80,7 +83,13 @@ dans la correction. **Utiliser la suggestion** ne touche que l’occurrence
 affichée. Le texte alternatif et le paragraphe simple immédiatement avant une
 image isolée sont modifiables. Vérifie manuellement les autres paragraphes, les
 titres et les listes. Corrige ou conserve les libellés, puis coche **Créer une
-révision pour cet usage**. Une nouvelle saisie remet ce choix à zéro.
+révision pour cet usage**. Une nouvelle saisie remet ce choix à zéro. Une image
+sans texte alternatif demande d’en écrire un.
+
+Seuls les mots que tu changes sont réécrits. Une entité comme `&nbsp;`, un signe
+échappé, une adresse ou la mise en forme du texte alternatif restent tels quels.
+Le champ de la légende montre le Markdown du document. Ce que tu y ajoutes
+s’affiche comme tu l’as saisi, sans devenir une mise en forme.
 
 Contrôle les extraits et déplie les révisions pour les relire. Le lot produit
 un nouveau document par article sélectionné et une image partagée par dossier
@@ -98,9 +107,10 @@ configuration, dans `diffusion`. Il conserve les noms relatifs et empreintes
 des fichiers, sans les captures ni le texte des articles. Les favoris contiennent
 les chemins locaux. Ne communique ni le journal ni les favoris.
 
-Le retrait se confirme séparément. Toute sortie absente ou modifiée, ou toute
-autre référence Markdown reconnue dans le dossier vers une image créée,
-bloque le retrait. Une utilisation hors du dossier, dans du HTML ou dans un
+Le retrait se confirme séparément. Toute sortie absente ou modifiée, ou tout
+autre document Markdown du dossier qui appelle un fichier créé, par une image, un
+simple lien ou une note de bas de page, bloque le retrait. Un lot retiré disparaît
+aussi des liens connus de la bibliothèque. Une utilisation hors du dossier, dans du HTML ou dans un
 ticket distant reste invisible. Vérifie ces usages toi-même. Les fichiers
 retirés sont conservés à côté sous des noms cachés `.ccraft-…retire`. Le retrait
 ne vaut donc pas effacement de données sensibles. Le dossier doit accepter les
@@ -113,7 +123,7 @@ autres logiciels. Sauvegarde le projet avant une opération importante.
 ccraft diffusion deposer SOURCE DOCUMENT.md --texte DESCRIPTION [--nom NOM] [--style STYLE]
 ccraft diffusion ticket SOURCE DOSSIER --texte DESCRIPTION --cible gitlab|github|jira [--complement] [--anglais] [--nom NOM] [--style STYLE]
 ccraft diffusion examiner AVANT APRES DOSSIER [--ocr fra]
-ccraft diffusion actualiser AVANT APRES DOSSIER --choix 1,2 [--rattacher 2] [--ancien TEXTE --nouveau TEXTE] [--nom NOM] [--style STYLE]
+ccraft diffusion actualiser AVANT APRES DOSSIER --choix 1,2 [--rattacher 2] [--texte DESCRIPTION] [--ancien TEXTE --nouveau TEXTE] [--nom NOM] [--style STYLE]
 ccraft diffusion historique DOSSIER
 ccraft diffusion annuler DOSSIER LOT
 ```
@@ -130,6 +140,8 @@ ccraft diffusion annuler DOSSIER LOT
 - `--ancien` et `--nouveau` remplacent littéralement toutes les occurrences du
   libellé dans les champs des seuls usages cochés. Scinde les lots pour des
   remplacements différents. Rattache explicitement chaque référence incertaine.
+- `--texte` donne un texte alternatif aux usages cochés qui n’en ont pas, et à eux
+  seuls. Sans lui, le refus `Texte` donne leurs numéros dans le champ `usages`.
 - Pour déposer, préparer un ticket, actualiser ou annuler, simule d’abord.
   Après accord sur l’aperçu, reprends la même commande avec
   `--confirmer VISA`, où VISA est le champ `confirmation` de la simulation.

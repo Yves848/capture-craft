@@ -18,6 +18,10 @@ pub(super) struct Correction {
 }
 
 impl Correction {
+    /// Des annotations que l'étape n'a pas encore.
+    pub(super) fn modifiee(&self) -> bool {
+        self.edition.est_modifie()
+    }
     fn afficher(&mut self, ui: &mut egui::Ui) -> Result<Option<bool>, String> {
         let mut reponse = None;
         let ed = &mut self.edition;
@@ -66,7 +70,8 @@ impl Correction {
                 ed.renumeroter_selection(n);
                 self.tuiles.clear();
             }
-            if ui.button(tr().commun.annuler).clicked() {
+            // « Annuler » est déjà pris, à deux boutons de là : il défait le dernier objet.
+            if ui.button(tr().maquette.abandonner).clicked() {
                 reponse = Some(false)
             }
             if ui
@@ -150,9 +155,20 @@ impl Correction {
         Ok(reponse)
     }
 }
+#[cfg(test)]
+impl Correction {
+    pub(super) fn encadrer(&mut self) {
+        let r = Reglages::default();
+        let ed = &mut self.edition;
+        ed.appuyer_avec(Outil::Rectangle, Point::new(5., 5.), 1., &r, false);
+        ed.glisser(Point::new(40., 40.));
+        ed.relacher(&r);
+        assert!(ed.est_modifie());
+    }
+}
 impl Dialogue {
     pub(super) fn corriger(&mut self, rang: usize) {
-        match self.etapes[rang].prise() {
+        match self.etapes[rang].prise_nommee(rang) {
             Err(e) => self.echec = Some(e),
             Ok(prise) => {
                 self.atelier.correction = Some(Correction {
@@ -173,13 +189,12 @@ impl Dialogue {
         if self.atelier.prive {
             return false;
         }
-        let choix = egui::Modal::new(Id::unique("annotations-du-guide"))
-            .show(ctx, |ui| {
-                ui.set_width(ctx.content_rect().width() * 0.9);
-                corr.afficher(ui)
-            })
-            .inner;
-        match choix {
+        let fenetre = egui::Modal::new(Id::unique("annotations-du-guide")).show(ctx, |ui| {
+            ui.set_width(ctx.content_rect().width() * 0.9);
+            corr.afficher(ui)
+        });
+        composants::recentrer(ctx, &fenetre.response);
+        match fenetre.inner {
             Ok(Some(true)) => {
                 let e = &mut self.etapes[corr.rang];
                 corr.prise.document = corr.edition.document().clone();
@@ -192,5 +207,26 @@ impl Dialogue {
             Err(e) => self.echec = Some(e),
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Deux « Annuler » côte à côte, dont l'un fermait tout, se confondaient.
+    #[test]
+    fn un_seul_bouton_dit_annuler() {
+        use super::super::numeros::tests::etape;
+        let mut d = Dialogue::new(vec![etape(1, &[1])]);
+        d.corriger(0);
+        let c = Partage::depuis(Err("vierge".into()));
+        let mut f = crate::composants::banc::Fenetre::nouvelle();
+        for _ in 0..3 {
+            f.passe(vec![], |ui| d.suivre_correction(ui.ctx(), &c));
+        }
+        let dits = |t: &str| f.textes.iter().filter(|x| x.texte == t).count();
+        assert_eq!(dits(tr().editeur.annuler), 1);
+        assert_eq!(dits(tr().maquette.abandonner), 1);
     }
 }

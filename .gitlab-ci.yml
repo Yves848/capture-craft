@@ -105,6 +105,8 @@ version-testable:
     # jetable comprise. Les artefacts gardent les exécutables tels que construits.
     - sh scripts/paquets.sh "capture-craft-$CI_COMMIT_SHORT_SHA" preparation /tmp/publication
     - sh scripts/publier-version.sh --essai preparation /tmp/publication
+    # Les mêmes archives, refaites comme les lit le lanceur d'ArtCraft (ADR 0081) ; sans DMG ici.
+    - python3 -B scripts/lanceur/paquets.py --essai /tmp/publication /tmp/lanceur
   artifacts:
     name: capture-craft-$CI_COMMIT_SHORT_SHA
     paths:

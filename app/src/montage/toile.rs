@@ -2,6 +2,7 @@ use super::*;
 use crate::{
     apparence,
     appli::partage,
+    composants,
     modele::{Edition, Motif, Reglages},
 };
 use ccraft_coeur::{Point, RectPx, SortieDeLImage};
@@ -93,7 +94,8 @@ impl Atelier {
                 Sense::click_and_drag()
             },
         );
-        let origine = fond.center() - taille * k / 2.;
+        let ppp = ui.ctx().pixels_per_point();
+        let origine = composants::au_milieu(fond, taille * k, ppp).min;
         let peintre = ui.painter().with_clip_rect(fond.intersect(ui.clip_rect()));
         for (portion, texture) in &a.tuiles {
             peintre.image(

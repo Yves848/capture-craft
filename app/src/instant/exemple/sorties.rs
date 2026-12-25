@@ -63,7 +63,7 @@ impl Serie {
                     images.push(ccraft_coeur::encoder_png(&image).map_err(|e| e.to_string())?)
                 }
                 verifier(c, generation)?;
-                crate::recette::dossier_neuf(&p.join("exemples"), |d| {
+                crate::recette::dossier_neuf(&p.join("exemples"), t.destination, |d| {
                     for (i, png) in images.iter().enumerate() {
                         crate::disque::ecrire(&d.join(nom(i)), png)?
                     }

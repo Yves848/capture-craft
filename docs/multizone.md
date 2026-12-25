@@ -88,4 +88,4 @@ miniature. Avec un profil qui exige un contrôle, la validation ouvre le
 montage dans l’éditeur en mémoire et l’export direct de PNG séparés est bloqué.
 
 Pour essayer la fonction sur macOS, Windows et Linux avec Hyprland, suis le
-[parcours d’essai](../essai/A-ESSAYER.md).
+[parcours d’essai](../essai/NOTES-PAR-VERSION.md).

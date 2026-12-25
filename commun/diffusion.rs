@@ -176,6 +176,9 @@ fn md(p: &Path) -> bool {
     extension(p, "md") || extension(p, "markdown")
 }
 fn resoudre(doc: &Path, url: &str) -> Option<PathBuf> {
+    fichier_local(doc, url).filter(|p| extension(p, "png"))
+}
+fn fichier_local(doc: &Path, url: &str) -> Option<PathBuf> {
     // Les URL, liens réseau, fragments, chemins absolus ou hors racine ne sont jamais ouverts.
     if url.is_empty() || url.contains(['?', '#', ':', '\\']) || url.starts_with('/') {
         return None;
@@ -204,7 +207,55 @@ fn resoudre(doc: &Path, url: &str) -> Option<PathBuf> {
             _ => return None,
         }
     }
-    (relatif(&local) && extension(&local, "png")).then_some(local)
+    relatif(&local).then_some(local)
+}
+/// Le nom sous lequel le dossier connaît le fichier qu'un lien ouvre. macOS et Windows
+/// ouvrent `billet.png` par `Billet.png`, macOS confond aussi les deux écritures d'un
+/// accent : comparer les noms perdrait l'usage. `reel` interroge le disque, et seulement
+/// quand le nom écrit n'est pas dans la liste.
+fn nom_reel(
+    lien: &Path,
+    connu: impl Fn(&Path) -> bool,
+    reel: impl FnOnce(&Path) -> Option<PathBuf>,
+) -> Option<PathBuf> {
+    if connu(lien) {
+        return Some(lien.to_owned());
+    }
+    reel(lien).filter(|p| connu(p))
+}
+/// Le nom que le disque donne à un fichier, maillon par maillon, sans suivre de lien
+/// symbolique.
+fn sur_disque(base: &Path, rel: &Path) -> Option<PathBuf> {
+    let mut reel = PathBuf::new();
+    for c in rel.components() {
+        let parent = base.join(&reel);
+        let meta = fs::symlink_metadata(parent.join(c)).ok()?;
+        if meta.is_symlink() {
+            return None;
+        }
+        reel.push(nom_du_disque(&parent, Path::new(&c), &meta)?);
+    }
+    Some(reel)
+}
+/// Aucun système ne promet de rendre le nom enregistré quand on ouvre un fichier par un autre :
+/// chercher dans le dossier l'entrée qui est ce fichier.
+fn nom_du_disque(parent: &Path, nom: &Path, meta: &fs::Metadata) -> Option<std::ffi::OsString> {
+    let entrees: Vec<_> = fs::read_dir(parent).ok()?.flatten().collect();
+    entrees
+        .iter()
+        .find(|e| e.file_name() == nom)
+        .or_else(|| entrees.iter().find(|e| meme_fichier(e, nom, meta)))
+        .map(|e| e.file_name())
+}
+#[cfg(unix)]
+fn meme_fichier(e: &fs::DirEntry, _: &Path, meta: &fs::Metadata) -> bool {
+    use std::os::unix::fs::{DirEntryExt, MetadataExt};
+    e.ino() == meta.ino()
+}
+/// Le fichier existe et aucune entrée ne porte ce nom exact : seule la casse les sépare.
+#[cfg(not(unix))]
+fn meme_fichier(e: &fs::DirEntry, nom: &Path, _: &fs::Metadata) -> bool {
+    e.file_name().to_string_lossy().to_uppercase() == nom.to_string_lossy().to_uppercase()
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -319,6 +370,7 @@ pub fn chercher(
         }
     }
     let mut pixels = 0u64;
+    let presents: BTreeSet<_> = liste.iter().cloned().collect();
     for p in liste {
         let b = lire(&chemin(&base, &p)?, if md(&p) { 4 * MIO } else { 64 * MIO })?;
         taille += b.len();
@@ -383,10 +435,16 @@ pub fn chercher(
             || nom.starts_with("ticket-")
             || nom.starts_with("complement-");
         for r in references(s)? {
-            let Some(img) = resoudre(p, &r.url) else {
+            let Some(lien) = resoudre(p, &r.url) else {
                 ignores += 1;
                 continue;
             };
+            let img = nom_reel(&lien, |f| presents.contains(f), |f| sur_disque(&base, f));
+            // Une image du dossier sans rapport avec les deux captures n'est pas un usage.
+            if img.as_ref().is_some_and(|f| !images.contains_key(f)) {
+                continue;
+            }
+            let img = img.unwrap_or(lien);
             let mut retrouvee = None;
             let mut etat = if let Some(etat) = images.get(&img) {
                 *etat
@@ -411,6 +469,8 @@ pub fn chercher(
                     Etat::Absente
                 }
             } else {
+                // Un fichier que l'analyse n'a pas pu rattacher à sa liste se compte.
+                ignores += 1;
                 continue;
             };
             if fige {
@@ -760,7 +820,8 @@ pub fn appliquer(plan: &Plan, prive: &Path, visa: &str) -> Bilan<String> {
     Ok(id)
 }
 /// Le retrait laisse une copie récupérable à côté des fichiers, sans écrasement.
-/// Il ne peut supprimer une image désormais reprise dans un autre document local.
+/// Il ne peut supprimer un fichier désormais repris dans un autre document local, par une
+/// image ou par un simple lien.
 pub fn annuler(base: &Path, prive: &Path, id: &str, accord: Option<&str>) -> Bilan<String> {
     let base = racine(base)?;
     let d = dossier_journal(&base, prive)?;
@@ -779,8 +840,12 @@ pub fn annuler(base: &Path, prive: &Path, id: &str, accord: Option<&str>) -> Bil
         .filter(|p| md(p) && !j.crees.contains_key(p))
     {
         let b = lire(&chemin(&base, &p)?, 4 * MIO)?;
-        for r in references(std::str::from_utf8(&b).map_err(|_| Refus::Source)?)? {
-            if resoudre(&p, &r.url).is_some_and(|f| j.crees.contains_key(&f)) {
+        for url in cibles(std::str::from_utf8(&b).map_err(|_| Refus::Source)?)? {
+            let url = url.split(['#', '?']).next().unwrap_or_default();
+            if fichier_local(&p, url)
+                .and_then(|f| nom_reel(&f, |f| j.crees.contains_key(f), |f| sur_disque(&base, f)))
+                .is_some()
+            {
                 return Err(Refus::Conflit);
             }
         }
@@ -820,4 +885,32 @@ pub fn annuler(base: &Path, prive: &Path, id: &str, accord: Option<&str>) -> Bil
         r?;
     }
     Ok(visa)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Sous macOS et Windows, un lien `Billet.png` ouvre `billet.png` ; sous macOS, « é »
+    /// s'écrit de deux façons. Le disque est simulé : le calcul se juge sur tout système.
+    #[test]
+    fn un_lien_retrouve_le_nom_que_le_disque_donne_au_fichier() {
+        let liste = [Path::new("billet.png"), Path::new("img/caf\u{e9}.png")];
+        let connu = |f: &Path| liste.contains(&f);
+        let disque = |f: &Path| {
+            let nom = f.to_str()?.to_lowercase().replace("e\u{301}", "\u{e9}");
+            Some(PathBuf::from(nom))
+        };
+        for (lien, attendu) in [
+            ("billet.png", Some("billet.png")),
+            ("Billet.PNG", Some("billet.png")),
+            ("img/cafe\u{301}.png", Some("img/caf\u{e9}.png")),
+            // Présent sur le disque, inconnu de la liste : l'appelant le compte.
+            ("alias/billet.png", None),
+        ] {
+            let nom = nom_reel(Path::new(lien), connu, disque);
+            assert_eq!(nom.as_deref(), attendu.map(Path::new), "{lien}");
+        }
+        // Un nom connu n'interroge pas le disque.
+        assert!(nom_reel(liste[0], connu, |_| panic!()).is_some());
+    }
 }

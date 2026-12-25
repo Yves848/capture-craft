@@ -1,3 +1,4 @@
+#![cfg(test)]
 use super::*;
 use ccraft_coeur::{Annotation, Point, RectPx};
 use std::fs;
@@ -29,7 +30,7 @@ fn dossier(nom: &str) -> std::path::PathBuf {
 fn ajout_groupe_et_annulation_de_la_selection() {
     let mut a = projet();
     a.demande = true;
-    assert_eq!(a.demande_de_prise(), Some(None));
+    assert_eq!(a.demande_de_prise(), Some(Default::default()));
     assert_eq!(a.demande_de_prise(), None);
     a.recevoir(None, &configuration(), &egui::Context::default());
     a.ajouter(Err("incomplet".into()));
@@ -201,4 +202,19 @@ fn reprendre_garde_la_prise_tant_que_la_comparaison_n_est_pas_acceptee() {
     assert!(a.collecte());
     assert!(Arc::ptr_eq(&avant, &a.projet.pieces[1].prise));
     assert!(a.projet.pieces[1].versions.is_empty());
+}
+
+/// 96.5 : à 100 %, le montage se posait sur un demi-pixel une fenêtre sur deux.
+#[test]
+fn a_100_pour_cent_le_montage_est_net_quelle_que_soit_la_fenetre() {
+    let (mut a, c) = (projet(), configuration());
+    a.zoom = true;
+    let mut f = crate::composants::banc::Fenetre::nouvelle();
+    for plus in [0., 1.] {
+        f.taille = egui::vec2(1280. + plus, 900. + plus);
+        f.reposer(|ui| a.toile(ui, &c));
+        let plan = &a.apercu.as_ref().unwrap().plan;
+        let taille = egui::vec2(plan.largeur as f32, plan.hauteur as f32);
+        assert!(f.montre_nette(taille), "fenêtre + {plus}");
+    }
 }

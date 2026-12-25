@@ -1,6 +1,6 @@
 use super::*;
 use crate::disque;
-use ccraft_coeur::encoder_png;
+use ccraft_coeur::{diffusion::ligne_jira, encoder_png};
 use serde::{Deserialize, Serialize};
 use std::fmt::Write as _;
 use std::fs;
@@ -15,9 +15,12 @@ fn maintenant() -> String {
         .to_string()
 }
 
-/// Un nouveau répertoire privé, jamais de fichier remplacé dans un ancien rapport.
+/// Un nouveau répertoire privé, jamais de fichier remplacé dans un ancien rapport. Quand le
+/// système refuse, `refus` le dit dans la langue de l'interface ; la raison que `remplir`
+/// donne lui-même passe telle quelle.
 pub(crate) fn dossier_neuf(
     d: &Path,
+    refus: &str,
     remplir: impl FnOnce(&Path) -> std::io::Result<()>,
 ) -> Result<(), String> {
     let mut constructeur = fs::DirBuilder::new();
@@ -28,10 +31,14 @@ pub(crate) fn dossier_neuf(
     }
     #[cfg(not(unix))]
     let _ = &mut constructeur;
-    constructeur.create(d).map_err(erreur)?;
+    let dire = |e: std::io::Error| {
+        e.get_ref()
+            .map_or_else(|| refus.into(), ToString::to_string)
+    };
+    constructeur.create(d).map_err(dire)?;
     if let Err(e) = remplir(d) {
         let _ = fs::remove_dir_all(d);
-        return Err(erreur(e));
+        return Err(dire(e));
     }
     Ok(())
 }
@@ -114,10 +121,10 @@ fn mesures(m: &Mesure, d: [i32; 2], echelle: f64) -> Vec<String> {
                 y + d[1] as i64
             ));
             lignes.push(format!(
-                "{} · {x:+}, {y:+} px · {:.2}, {:.2} (1×)",
+                "{} · {x:+}, {y:+} px · {} / {} (1×)",
                 t.mesure[2],
-                x as f64 / echelle,
-                y as f64 / echelle
+                (tr().commun.centiemes)((x as f64 / echelle) as f32),
+                (tr().commun.centiemes)((y as f64 / echelle) as f32)
             ));
             lignes.push(format!(
                 "{} · {:+} × {:+} px",
@@ -136,45 +143,63 @@ fn mesures(m: &Mesure, d: [i32; 2], echelle: f64) -> Vec<String> {
     }
     lignes
 }
-fn ticket(r: &Revue, p: &Plan, date: &str) -> String {
+/// Jira lit « # » comme une liste et « [0, 24] » comme un lien : son brouillon
+/// prend la notation de Jira, comme celui d'une pièce jointe.
+fn ticket(r: &Revue, p: &Plan, date: &str, destination: Destination) -> String {
     let t = &tr().recette;
     let b = &r.bilan;
-    let mut s = format!("## {} — {}\n\n", t.controle, verdict(b.etat));
+    let jira = destination == Destination::Jira;
+    let [titre, regle] = if jira { ["h2.", "h3."] } else { ["##", "###"] };
+    let texte = |s: String| if jira { ligne_jira(&s) } else { s };
+    let mut s = format!(
+        "{titre} {}\n\n",
+        texte(format!("{} — {}", t.controle, verdict(b.etat)))
+    );
     for (nom, v) in [
         (t.contexte[0], std::env::consts::OS.to_owned()),
-        (t.contexte[1], date.to_owned()),
+        (t.contexte[1], lisible(date)),
         (
             t.contexte[3],
-            format!("{}× → {}×", p.echelles[0], p.echelles[1]),
+            a_la_virgule(format_args!("{}× → {}×", p.echelles[0], p.echelles[1])),
         ),
         (t.translation, format!("{:?} px", b.translation)),
         (t.mesure[6], cadre(b.comparable)),
     ] {
-        let _ = writeln!(s, "- {nom} · {v}");
+        let _ = writeln!(s, "- {}", texte(format!("{nom} · {v}")));
     }
     if let Some(ab) = b.reperes {
         for (nom, p) in ["A", "B"].into_iter().zip(ab) {
-            let _ = writeln!(s, "- {nom} {p:?}");
+            let _ = writeln!(s, "- {}", texte(format!("{nom} {p:?}")));
         }
     }
     for (n, m) in b.mesures.iter().enumerate() {
-        let _ = writeln!(
-            s,
-            "\n### {} {} · {} · {} (±{})",
+        let ligne = format!(
+            "{} {} · {} · {} (±{})",
             t.contexte[2],
             n + 1,
             t.types[m.zone.regle as usize],
             verdict(m.etat),
             m.zone.tolerance
         );
+        let _ = writeln!(s, "\n{regle} {}", texte(ligne));
         for ligne in mesures(m, b.translation, p.echelles[0]) {
-            let _ = writeln!(s, "- {ligne}");
+            let _ = writeln!(s, "- {}", texte(ligne));
         }
     }
     if b.mesures.is_empty() {
-        s.push_str(t.rien)
+        s.push_str(&texte(t.rien.into()))
     }
     s
+}
+/// La date gardée avec un contrôle, à la seconde et à l'heure d'ici.
+fn lisible(date: &str) -> String {
+    chrono::DateTime::parse_from_rfc3339(date).map_or_else(
+        |_| date.to_owned(),
+        |d| {
+            let d = d.with_timezone(&chrono::Local);
+            format!("{} {}", d.format("%F"), d.format("%T"))
+        },
+    )
 }
 impl Atelier {
     fn autoriser(&self, c: &Partage) -> Result<&Revue, String> {
@@ -208,17 +233,22 @@ impl Atelier {
             observation: empreinte_sha256(&b),
         };
         let json = serde_json::to_vec_pretty(&meta).map_err(erreur)?;
-        let texte = ticket(r, &self.plan, &self.date);
+        let texte = ticket(r, &self.plan, &self.date, self.destination);
+        let brouillon = if self.destination == Destination::Jira {
+            "ticket.txt"
+        } else {
+            "ticket.md"
+        };
         let d = dossier.join(format!("recette-{}", maintenant()));
         if self.generation != c.generation() {
             return Err(tr().recette.perime.into());
         }
-        dossier_neuf(&d, |dir| {
+        dossier_neuf(&d, tr().instant.destination, |dir| {
             for (nom, octets) in [
                 ("reference.png", a.as_slice()),
                 ("observation.png", &b),
                 ("ecarts.png", &preuve),
-                ("ticket.md", texte.as_bytes()),
+                (brouillon, texte.as_bytes()),
                 ("controle.json", &json),
             ] {
                 disque::ecrire(&dir.join(nom), octets)?;
@@ -290,11 +320,20 @@ impl Atelier {
             ui.separator();
             ui.label(t.alerte);
             ui.horizontal_wrapped(|ui| {
+                ui.label(tr().diffusion.cible);
+                for d in [Destination::GitLab, Destination::GitHub, Destination::Jira] {
+                    ui.selectable_value(&mut self.destination, d, d.nom());
+                }
+            });
+            ui.horizontal_wrapped(|ui| {
                 if ui.button(t.ticket).clicked() {
                     self.message = self
                         .autoriser(c)
                         .and_then(|r| {
-                            plateforme::copier_texte(&ctx, &ticket(r, &self.plan, &self.date))
+                            plateforme::copier_texte(
+                                &ctx,
+                                &ticket(r, &self.plan, &self.date, self.destination),
+                            )
                         })
                         .map_or_else(|e| e, |_| t.copie.into());
                 }
@@ -322,12 +361,13 @@ impl Atelier {
         ui.strong(t.historique);
         for (n, (chemin, a)) in self.suivi.anciens.iter().enumerate() {
             ui.push_id(n, |ui| {
-                ui.label(format!("{} · {}", a.date, verdict(a.bilan.etat)));
+                ui.label(format!("{} · {}", lisible(&a.date), verdict(a.bilan.etat)));
                 if ui
                     .selectable_label(self.suivi.base == Some(n), t.reprendre)
                     .clicked()
                 {
                     self.plan = a.plan.clone();
+                    self.choisie = None;
                     self.suivi.base = Some(n);
                     self.points = a.bilan.reperes.map_or([None; 2], |ab| ab.map(Some));
                 }
@@ -367,6 +407,57 @@ mod tests {
         a.observer(source("livraison.png", &c));
         (dir, c, a)
     }
+    /// « Bords incertains. Ajuste la zone » : l'ajustement reste celui de la règle choisie.
+    #[test]
+    fn une_regle_choisie_se_corrige_au_clavier_et_en_retracant() {
+        let (d, _, mut a) = essai();
+        let t = &tr().recette;
+        let choisir = format!("1 · {}", t.types[Regle::Geometrie as usize]);
+        let mut f = crate::composants::banc::Fenetre::nouvelle();
+        f.cliquer(&choisir, |ui| a.zones(ui));
+        a.selection.hauteur = 61;
+        f.passe(vec![], |ui| a.zones(ui));
+        assert!(f.affiche(t.actualiser) && !f.affiche(t.ajouter));
+        f.cliquer(t.actualiser, |ui| a.zones(ui));
+        assert_eq!((a.plan.zones.len(), a.plan.zones[0].cadre.hauteur), (1, 61));
+        // Retracée sur le même composant, c'est toujours elle ; ailleurs, une autre règle.
+        a.selection = RectPx {
+            x: 38,
+            y: 222,
+            ..a.selection
+        };
+        f.passe(vec![], |ui| a.zones(ui));
+        assert!(f.affiche(t.actualiser));
+        let ailleurs = RectPx {
+            x: 440,
+            y: 140,
+            largeur: 100,
+            hauteur: 36,
+        };
+        a.selection = ailleurs;
+        f.cliquer(t.ajouter, |ui| a.zones(ui));
+        assert_eq!(a.plan.zones.len(), 2);
+        // La règle ajoutée est la règle choisie, même quand on en retire une autre.
+        a.selection.largeur = 90;
+        f.cliquer(t.actualiser, |ui| a.zones(ui));
+        assert_eq!(a.plan.zones[1].cadre.largeur, 90);
+        f.cliquer(t.retirer, |ui| a.zones(ui));
+        assert_eq!(a.plan.zones.len(), 1);
+        assert_eq!(a.plan.zones[0].cadre.largeur, 90);
+        a.selection.largeur = 80;
+        f.passe(vec![], |ui| a.zones(ui));
+        assert!(f.affiche(t.actualiser));
+        f.cliquer(t.retirer, |ui| a.zones(ui));
+        assert!(a.plan.zones.is_empty() && f.affiche(t.ajouter));
+        fs::remove_dir_all(d).unwrap();
+    }
+    #[test]
+    fn l_historique_dit_l_heure_sans_fuseau_ni_nanosecondes() {
+        let ici = chrono::Local::now();
+        let attendu = format!("{} {}", ici.format("%F"), ici.format("%T"));
+        assert_eq!(lisible(&ici.to_rfc3339()), attendu);
+        assert_eq!(lisible("illisible"), "illisible");
+    }
     fn calculer(a: &mut Atelier) {
         let b = &a.b.as_ref().unwrap().image;
         a.revue = Some(verifier(&a.a.image, b, &a.plan).unwrap());
@@ -384,6 +475,8 @@ mod tests {
         let avant = fs::read(p.join("reference.png")).unwrap();
         let t = fs::read_to_string(p.join("ticket.md")).unwrap();
         assert!(t.contains("+36 px") && t.contains("+12 px"));
+        assert!(t.contains(" · 0,00 / 12,00 (1×)"), "{t}");
+        assert!(t.contains(&format!(" · {}\n", lisible(&a.date))), "{t}");
         a.observer(source("correction.png", &c));
         assert!(a.exporter(&c, &d).is_err());
         calculer(&mut a);
@@ -398,6 +491,43 @@ mod tests {
                 .len(),
             1
         );
+        fs::remove_dir_all(d).unwrap();
+    }
+    /// Jira lit « ## » comme une liste numérotée et « [0, 24] » comme un lien.
+    #[test]
+    fn le_ticket_s_ecrit_dans_la_notation_de_sa_destination() {
+        let (d, c, mut a) = essai();
+        calculer(&mut a);
+        let texte = |cible| ticket(a.revue.as_ref().unwrap(), &a.plan, "2026", cible);
+        let titres = |t: &str, n2: &str, n3: &str| {
+            let n = |debut: &str| t.lines().filter(|l| l.starts_with(debut)).count();
+            (n(n2), n(n3), n("- ") > 8)
+        };
+        for cible in [Destination::GitLab, Destination::GitHub] {
+            let t = texte(cible);
+            assert_eq!(titres(&t, "## ", "### "), (1, 1, true), "{t}");
+            assert!(t.contains("[0, 24] px"), "{t}");
+        }
+        let t = texte(Destination::Jira);
+        assert_eq!(titres(&t, "h2. ", "h3. "), (1, 1, true), "{t}");
+        assert!(!t.contains('#'), "{t}");
+        assert!(t.contains(r"\[0, 24] px"), "{t}");
+        assert_eq!(t.matches('[').count(), t.matches(r"\[").count(), "{t}");
+        // Le fichier du dossier suit la même destination.
+        for (cible, nom, absent) in [
+            (Destination::Jira, "ticket.txt", "ticket.md"),
+            (Destination::GitHub, "ticket.md", "ticket.txt"),
+        ] {
+            a.destination = cible;
+            let dossier = a.exporter(&c, &d).unwrap();
+            let ecrit = fs::read_to_string(dossier.join(nom)).unwrap();
+            assert_eq!(
+                ecrit.starts_with("h2. "),
+                cible == Destination::Jira,
+                "{ecrit}"
+            );
+            assert!(!dossier.join(absent).exists());
+        }
         fs::remove_dir_all(d).unwrap();
     }
     #[test]
@@ -470,16 +600,18 @@ mod tests {
     #[test]
     fn echec_sans_rapport_partiel_ni_remplacement() {
         let dir = std::env::temp_dir().join(format!("recette-{}", maintenant()));
-        assert!(
-            dossier_neuf(&dir, |p| {
-                fs::write(p.join("a"), b"a")?;
-                Err(std::io::Error::other("x"))
-            })
-            .is_err()
-        );
+        let raison = dossier_neuf(&dir, "refus", |p| {
+            fs::write(p.join("a"), b"a")?;
+            Err(std::io::Error::other("x"))
+        });
+        assert_eq!(raison, Err("x".into()));
         assert!(!dir.exists());
-        dossier_neuf(&dir, |p| fs::write(p.join("a"), b"a")).unwrap();
-        assert!(dossier_neuf(&dir, |_| Ok(())).is_err());
+        let refus = dossier_neuf(&dir, "refus", |p| fs::write(p.join("absent/a"), b"a"));
+        assert_eq!(refus, Err("refus".into()));
+        assert!(!dir.exists());
+        dossier_neuf(&dir, "refus", |p| fs::write(p.join("a"), b"a")).unwrap();
+        let refus = dossier_neuf(&dir, "refus", |_| Ok(()));
+        assert_eq!(refus, Err("refus".into()));
         assert_eq!(fs::read(dir.join("a")).unwrap(), b"a");
         fs::remove_dir_all(dir).unwrap()
     }

@@ -3,7 +3,7 @@
 
 use crate::{
     Alignement, Annotation, Couleur, Document, Graisse, ImageRvba, OrigineChargee, Point, Rect,
-    RectPx, Trace,
+    RectPx, Trace, echelle::echelle,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -23,6 +23,23 @@ pub enum Regle {
 pub struct Zone {
     pub regle: Regle,
     pub cadre: RectPx,
+}
+
+impl Zone {
+    /// La même zone sur l'image réduite de moitié, sans rien perdre de ses bords.
+    fn reduite(&self) -> Self {
+        let (droite, bas) = bornes(self.cadre);
+        let (x, y) = (self.cadre.x / 2, self.cadre.y / 2);
+        Self {
+            regle: self.regle,
+            cadre: RectPx {
+                x,
+                y,
+                largeur: droite.div_ceil(2) - x,
+                hauteur: bas.div_ceil(2) - y,
+            },
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -84,6 +101,18 @@ pub struct Bilan {
     pub regions: Vec<Ecart>,
 }
 
+impl Bilan {
+    /// Les pixels de la candidate pour un de la référence : 1, 2 ou 0,5. Le rapport des
+    /// tailles s'en écarte quand la zone a été retracée à la main.
+    pub fn facteur(&self) -> f32 {
+        match self.transformation.reechelonnee {
+            false => 1.,
+            true if self.apres[0] > self.avant[0] => 2.,
+            true => 0.5,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Refus {
@@ -96,6 +125,10 @@ pub enum Refus {
     ZoneStricteIncomparable,
     TropDeRegions,
     TropGrand,
+    /// À la même échelle, les deux images ne montrent pas la même zone.
+    Cadrage,
+    /// Le passage d'une densité à l'autre n'est pas du simple au double.
+    Densite,
 }
 
 impl std::fmt::Display for Refus {
@@ -114,6 +147,12 @@ impl std::fmt::Display for Refus {
             }
             Self::TropDeRegions => "trop de régions distinctes, vérifier le cadrage",
             Self::TropGrand => "image trop grande pour cette opération",
+            Self::Cadrage => {
+                "à la même échelle, les deux images n’ont pas le même cadrage, reprendre la même zone"
+            }
+            Self::Densite => {
+                "seules des densités du simple au double se comparent, reprendre à la même échelle"
+            }
         })
     }
 }
@@ -170,13 +209,16 @@ fn couleur(image: &ImageRvba, x: u32, y: u32) -> [u8; 4] {
     if p[3] == 0 { [0; 4] } else { p }
 }
 
-pub(crate) fn ramener(b: &ImageRvba, [l, h]: [u32; 2]) -> Result<ImageRvba, Refus> {
+/// L'image doublée, ou réduite de moitié par une moyenne prémultipliée par l'alpha, posée au
+/// coin d'une image de cette taille. Ce qui dépasse tombe, ce qui manque reste transparent.
+pub(crate) fn ramener(b: &ImageRvba, [l, h]: [u32; 2], doubler: bool) -> Result<ImageRvba, Refus> {
     let mut pixels = Vec::with_capacity(l as usize * h as usize * 4);
-    // Seuls les rapports entiers 1:2 et 2:1 confirmés par les densités
-    // sont acceptés. En réduction, moyenne prémultipliée par l'alpha.
+    let [lb, hb] = a_l_echelle(dimensions(b), doubler);
     for y in 0..h {
         for x in 0..l {
-            if b.largeur() < l {
+            if x >= lb || y >= hb {
+                pixels.extend_from_slice(&[0; 4]);
+            } else if doubler {
                 pixels.extend_from_slice(&couleur(b, x / 2, y / 2));
             } else {
                 let mut sommes = [0u32; 4];
@@ -199,6 +241,102 @@ pub(crate) fn ramener(b: &ImageRvba, [l, h]: [u32; 2]) -> Result<ImageRvba, Refu
     }
     ImageRvba::new(l, h, pixels).map_err(|_| Refus::Dimensions)
 }
+
+/// Une rangée impaire n'a pas de moitié : elle reste sans correspondance.
+fn a_l_echelle([l, h]: [u32; 2], doubler: bool) -> [u32; 2] {
+    if doubler {
+        [l.saturating_mul(2), h.saturating_mul(2)]
+    } else {
+        [l / 2, h / 2]
+    }
+}
+
+/// Le décalage de `b` par rapport à `a`, prises à deux densités ou retracées à la main. Le
+/// système ne lisse pas le texte pareil d'une densité à l'autre : les contours se rapprochent
+/// donc sans devoir être égaux. Un décalage n'est rendu que s'il est net.
+pub fn caler(a: &ImageRvba, b: &ImageRvba, zones: &[Zone]) -> Result<(i32, i32), Refus> {
+    let ([l, h], [lb, hb]) = (dimensions(a), dimensions(b));
+    let ignore = |x, y| {
+        let point = RectPx {
+            x,
+            y,
+            largeur: 1,
+            hauteur: 1,
+        };
+        zones
+            .iter()
+            .any(|z| z.regle == Regle::Ignoree && intersectent(z.cadre, point))
+    };
+    let opaque = |p: [u8; 4]| {
+        // La transparence compte comme une teinte : une ombre ne vaut pas un fond noir.
+        [p[0], p[1], p[2]].map(|c| (u32::from(c) * u32::from(p[3]) / 255) as i32)
+    };
+    let ecart =
+        |p: [i32; 3], q: [i32; 3]| (0..3).map(|i| (p[i] - q[i]).unsigned_abs()).sum::<u32>();
+    let mut points = Vec::new();
+    for y in 1..h {
+        for x in 1..l {
+            let p = opaque(couleur(a, x, y));
+            let voisins = [couleur(a, x - 1, y), couleur(a, x, y - 1)].map(opaque);
+            if voisins.iter().any(|q| ecart(p, *q) > CONTOUR) && !ignore(x, y) {
+                points.push((x as i32, y as i32, p));
+            }
+        }
+    }
+    if points.len() < 32 {
+        return Err(Refus::CalageIncertain);
+    }
+    let points: Vec<_> = points
+        .iter()
+        .step_by(points.len().div_ceil(4096))
+        .copied()
+        .collect();
+    // L'écart moyen des contours, entre 0 et `PLAFOND`. Un point tombé hors de `b` ne compte
+    // pas, mais un décalage qui en perd un quart n'explique plus l'image.
+    let score = |dx: i32, dy: i32| {
+        let (mut somme, mut vus) = (0u64, 0u64);
+        for &(x, y, p) in &points {
+            let (u, v) = (x + dx, y + dy);
+            if u >= 0 && v >= 0 && u < lb as i32 && v < hb as i32 {
+                somme += u64::from(ecart(p, opaque(couleur(b, u as u32, v as u32))).min(PLAFOND));
+                vus += 1;
+            }
+        }
+        (vus as usize * 4 >= points.len() * 3).then(|| somme as f64 / vus as f64)
+    };
+    let r = 32.min(l.min(h) / 5) as i32;
+    let mut notes = Vec::with_capacity(((2 * r + 1) * (2 * r + 1)) as usize);
+    for dy in -r..=r {
+        for dx in -r..=r {
+            if let Some(n) = score(dx, dy) {
+                notes.push((n, dx.abs() + dy.abs(), dx, dy));
+            }
+        }
+    }
+    notes.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    let Some(&(mieux, _, dx, dy)) = notes.first() else {
+        return Err(Refus::CalageIncertain);
+    };
+    let second = notes
+        .iter()
+        .find(|n| (n.2 - dx).abs().max((n.3 - dy).abs()) > 1)
+        .map_or(f64::from(PLAFOND), |n| n.0);
+    if mieux > ACCORD || second < mieux * NETTETE + 1. {
+        return Err(Refus::CalageIncertain);
+    }
+    Ok((dx, dy))
+}
+
+/// Un bord, en somme des écarts des trois composantes.
+const CONTOUR: u32 = 60;
+/// Au-delà, deux pixels sont simplement différents.
+const PLAFOND: u32 = 300;
+/// L'écart moyen toléré aux contours. Mesuré sur quatre écrans pris à 1× et à 2×, retracés de
+/// quatre façons : de 58 à 76 pour le même écran, 119 au moins pour un autre.
+const ACCORD: f64 = 100.;
+/// De combien le deuxième décalage doit être plus mauvais : 1,56 fois au moins pour le même
+/// écran, 1,24 au plus pour un autre.
+const NETTETE: f64 = 1.35;
 
 /// Un déplacement global doit expliquer des détails répartis sur l'image.
 /// L'égalité à l'origine reste le choix par défaut quand seul un objet bouge.
@@ -295,27 +433,53 @@ pub fn comparer(a: &ImageRvba, b: &ImageRvba, regles: &Regles) -> Result<Bilan, 
         return Err(Refus::TropGrand);
     }
     let reechelonnee = avant != apres;
+    let candidate = b;
     let ramenee;
+    let mut doubler = false;
+    let mut certaine = false;
     let b = if reechelonnee {
-        let [lb, hb] = apres;
-        let rapport = lb as f64 / l as f64;
-        if regles.calage != Calage::Automatique
-            || (rapport != 2. && rapport != 0.5)
-            || hb as f64 / h as f64 != rapport
-            || !a
-                .densite()
-                .zip(b.densite())
-                .is_some_and(|(da, db)| (db.ppp() / da.ppp() - rapport).abs() < 0.01)
-        {
+        if regles.calage != Calage::Automatique {
             return Err(Refus::Dimensions);
         }
-        ramenee = ramener(b, avant)?;
+        let e = echelle(a.into(), b.into());
+        if e.k != 1. && e.k != 2. && e.k != 0.5 {
+            return Err(Refus::Densite);
+        }
+        if e.k == 1. || !e.meme_cadrage {
+            return Err(Refus::Cadrage);
+        }
+        doubler = e.k == 0.5;
+        // Une densité et des tailles exactes suffisent. Sans elles, les images doivent
+        // elles-mêmes montrer qu'elles se correspondent.
+        certaine = (a.densite().is_some() || b.densite().is_some())
+            && if doubler {
+                a_l_echelle(apres, true) == avant
+            } else {
+                a_l_echelle(avant, true) == apres
+            };
+        ramenee = ramener(b, a_l_echelle(apres, doubler), doubler)?;
         &ramenee
     } else {
         b
     };
     let (dx, dy) = match regles.calage {
         Calage::Aucun => (0, 0),
+        Calage::Automatique if reechelonnee => {
+            // Ramenée à 2×, une image à 1× répète chaque pixel : décalée d'un pixel, elle se
+            // ressemble autant qu'à sa place. Le déplacement se cherche donc à la plus petite
+            // des deux tailles, dans un sens comme dans l'autre.
+            let trouve = if doubler {
+                let reduite = ramener(a, a_l_echelle(avant, false), false)?;
+                let zones: Vec<_> = regles.zones.iter().map(Zone::reduite).collect();
+                caler(&reduite, candidate, &zones).map(|(dx, dy)| (dx * 2, dy * 2))
+            } else {
+                caler(a, b, &regles.zones)
+            };
+            match trouve {
+                Err(_) if certaine => (0, 0),
+                trouve => trouve?,
+            }
+        }
         Calage::Automatique => translation(a, b, &regles.zones)?,
         Calage::Manuel { dx, dy } => (dx, dy),
     };
@@ -324,11 +488,19 @@ pub fn comparer(a: &ImageRvba, b: &ImageRvba, regles: &Regles) -> Result<Bilan, 
         dy,
         reechelonnee,
     };
+    // Ce que les deux images montrent toutes les deux, dans le repère de la référence.
+    let [lb, hb] = dimensions(b);
+    let commune = |cote: u32, autre: u32, d: i32| {
+        let debut = d.saturating_neg().max(0) as u32;
+        let fin = (i64::from(autre) - i64::from(d)).clamp(0, i64::from(cote)) as u32;
+        (debut, fin.saturating_sub(debut))
+    };
+    let ((x, largeur), (y, hauteur)) = (commune(l, lb, dx), commune(h, hb, dy));
     let intersection = RectPx {
-        x: dx.saturating_neg().max(0) as u32,
-        y: dy.saturating_neg().max(0) as u32,
-        largeur: l.saturating_sub(dx.unsigned_abs()),
-        hauteur: h.saturating_sub(dy.unsigned_abs()),
+        x,
+        y,
+        largeur,
+        hauteur,
     };
     let commun = u64::from(intersection.largeur) * u64::from(intersection.hauteur);
     if commun == 0 {
@@ -559,13 +731,90 @@ pub(crate) fn contour(x: i32, y: i32, r: RectPx, couleur: Couleur, epaisseur: f3
     }
 }
 
+/// Les phrases de la planche. Les lettres `S`, `N` et `I` sont celles qu'elle pose sur les zones.
+#[derive(Debug, PartialEq)]
+struct Mots {
+    verdict: String,
+    avant: String,
+    apres: String,
+    legende: String,
+    calage: String,
+}
+impl Mots {
+    fn de(bilan: &Bilan, en: bool) -> Self {
+        let ([l, h], [lb, hb]) = (bilan.avant, bilan.apres);
+        let t = bilan.transformation;
+        if en {
+            let verdict = match bilan.verdict {
+                Verdict::Identique => "Identical",
+                Verdict::AccepteAvecEcarts => "Accepted with differences",
+                Verdict::Regression => "Regression",
+            };
+            let echelle = if t.reechelonnee {
+                "    ·    rescaled"
+            } else {
+                ""
+            };
+            let regions = match bilan.regions.len() {
+                1 => "1 region".into(),
+                n => format!("{n} regions"),
+            };
+            return Self {
+                verdict: format!(
+                    "{verdict}    ·    {} / {} pixels    ·    {:.4}%    ·    threshold {}%",
+                    bilan.differents, bilan.compares, bilan.pourcentage, bilan.seuil_pourcent
+                ),
+                avant: format!("BEFORE    {l} × {h}"),
+                apres: format!("AFTER    {lb} × {hb}{echelle}"),
+                legende: format!(
+                    "{regions}    ·    S strict    ·    N standard    ·    I ignored    ·    {} ignored pixels",
+                    bilan.ignores
+                ),
+                calage: format!(
+                    "Offset ({}, {})    ·    {} unmatched pixels",
+                    t.dx, t.dy, bilan.sans_correspondance
+                ),
+            };
+        }
+        let verdict = match bilan.verdict {
+            Verdict::Identique => "Identique",
+            Verdict::AccepteAvecEcarts => "Accepté avec écarts",
+            Verdict::Regression => "Régression",
+        };
+        let echelle = if t.reechelonnee {
+            "    ·    remis à l’échelle"
+        } else {
+            ""
+        };
+        Self {
+            verdict: format!(
+                "{verdict}    ·    {} / {} pixels    ·    {:.4} %    ·    seuil {} %",
+                bilan.differents, bilan.compares, bilan.pourcentage, bilan.seuil_pourcent
+            ),
+            avant: format!("AVANT    {l} × {h}"),
+            apres: format!("APRÈS    {lb} × {hb}{echelle}"),
+            legende: format!(
+                "{} régions    ·    S stricte    ·    N standard    ·    I ignorée    ·    {} pixels ignorés",
+                bilan.regions.len(),
+                bilan.ignores
+            ),
+            calage: format!(
+                "Décalage ({}, {})    ·    {} pixels sans correspondance",
+                t.dx, t.dy, bilan.sans_correspondance
+            ),
+        }
+    }
+}
+
 /// Une planche est un nouveau rendu, opaque, sans métadonnées ni pixels
-/// transparents récupérables. Aucune entrée ne fournit de calque au rapport.
+/// transparents récupérables. Aucune entrée ne fournit de calque au rapport. Elle s'écrit en
+/// anglais si `en`, sinon en français.
 pub fn rapport(
     a: &ImageRvba,
     b: &ImageRvba,
     regles: &Regles,
     bilan: &Bilan,
+    en: bool,
 ) -> Result<ImageRvba, String> {
     if dimensions(a) != bilan.avant || dimensions(b) != bilan.apres {
         return Err(Refus::Dimensions.to_string());
@@ -574,7 +823,7 @@ pub fn rapport(
     let t = bilan.transformation;
     let ramenee;
     let b = if t.reechelonnee {
-        ramenee = ramener(b, bilan.avant).map_err(|e| e.to_string())?;
+        ramenee = ramener(b, bilan.avant, bilan.facteur() < 1.).map_err(|e| e.to_string())?;
         &ramenee
     } else {
         b
@@ -610,42 +859,15 @@ pub fn rapport(
     let bleu = Couleur::opaque(93, 187, 255);
     let gris = Couleur::opaque(169, 182, 203);
     let nuit = Couleur::opaque(18, 23, 32);
-    let verdict = match bilan.verdict {
-        Verdict::Identique => "Identique",
-        Verdict::AccepteAvecEcarts => "Accepté avec écarts",
-        Verdict::Regression => "Régression",
-    };
-    d.annotations.push(texte(
-        18.,
-        12.,
-        format!(
-            "{verdict}    ·    {} / {} pixels    ·    {:.4} %    ·    seuil {} %",
-            bilan.differents, bilan.compares, bilan.pourcentage, bilan.seuil_pourcent
-        ),
-        20.,
-        blanc,
-        None,
-    ));
-    let [lb, hb] = bilan.apres;
-    d.annotations.push(texte(
-        18.,
-        49.,
-        format!("AVANT    {l} × {h}"),
-        16.,
-        gris,
-        None,
-    ));
+    let mots = Mots::de(bilan, en);
+    d.annotations
+        .push(texte(18., 12., mots.verdict, 20., blanc, None));
+    d.annotations
+        .push(texte(18., 49., mots.avant, 16., gris, None));
     d.annotations.push(texte(
         colonne as f32 + 18.,
         49.,
-        format!(
-            "APRÈS    {lb} × {hb}{}",
-            if t.reechelonnee {
-                "    ·    remis à l’échelle"
-            } else {
-                ""
-            }
-        ),
+        mots.apres,
         16.,
         gris,
         None,
@@ -702,18 +924,10 @@ pub fn rapport(
             }
         }
     }
-    d.annotations.push(texte(18.,(h+99) as f32,format!("{} régions    ·    S stricte    ·    N standard    ·    I ignorée    ·    {} pixels ignorés",bilan.regions.len(),bilan.ignores),16.,blanc,None));
-    d.annotations.push(texte(
-        18.,
-        (h + 126) as f32,
-        format!(
-            "Décalage ({}, {})    ·    {} pixels sans correspondance",
-            t.dx, t.dy, bilan.sans_correspondance
-        ),
-        14.,
-        gris,
-        None,
-    ));
+    d.annotations
+        .push(texte(18., (h + 99) as f32, mots.legende, 16., blanc, None));
+    d.annotations
+        .push(texte(18., (h + 126) as f32, mots.calage, 14., gris, None));
     chargee.aplatir(&d).map_err(|e| e.to_string())
 }
 
@@ -758,8 +972,42 @@ mod tests {
         let bilan = comparer(&a, &b, &r).unwrap();
         assert_eq!(bilan.zones_en_ecart, [0]);
         assert!(bilan.regions[0].strict);
-        let planche = rapport(&a, &b, &r, &bilan).unwrap();
+        let planche = rapport(&a, &b, &r, &bilan, false).unwrap();
         assert!(planche.octets().chunks_exact(4).all(|p| p[3] == 255));
+    }
+
+    #[test]
+    fn la_planche_s_ecrit_dans_la_langue_demandee() {
+        let a = image(20, 10, &[]);
+        let b = image(20, 10, &[(9, 3)]);
+        let mut bilan = comparer(&a, &b, &Regles::default()).unwrap();
+        bilan.transformation.reechelonnee = true;
+        let mots = Mots::de(&bilan, true);
+        assert_eq!(
+            [
+                mots.verdict,
+                mots.avant,
+                mots.apres,
+                mots.legende,
+                mots.calage
+            ],
+            [
+                "Regression    ·    1 / 200 pixels    ·    0.5000%    ·    threshold 0%",
+                "BEFORE    20 × 10",
+                "AFTER    20 × 10    ·    rescaled",
+                "1 region    ·    S strict    ·    N standard    ·    I ignored    ·    0 ignored pixels",
+                "Offset (0, 0)    ·    0 unmatched pixels",
+            ]
+        );
+        bilan.verdict = Verdict::Identique;
+        assert!(Mots::de(&bilan, true).verdict.starts_with("Identical "));
+        assert!(Mots::de(&bilan, false).verdict.starts_with("Identique "));
+        bilan.verdict = Verdict::AccepteAvecEcarts;
+        let accepte = Mots::de(&bilan, true).verdict;
+        assert!(
+            accepte.starts_with("Accepted with differences "),
+            "{accepte}"
+        );
     }
 
     #[test]
@@ -834,6 +1082,169 @@ mod tests {
             comparer(&a, &b, &r).unwrap().transformation,
             Transformation::default()
         );
+    }
+
+    /// Un écran à `k` fois sa taille : un cadre, des textes lissés comme le système le fait
+    /// à chaque densité, un bouton. `dx` et `dy` déplacent le tout.
+    fn ecran(k: u32, lignes: &[&str], bouton: f32, dx: f32, dy: f32) -> ImageRvba {
+        let (l, h) = (400 * k, 250 * k);
+        let fond = [240, 242, 246, 255u8].repeat((l * h) as usize);
+        let png = crate::encoder_png(&ImageRvba::new(l, h, fond).unwrap()).unwrap();
+        let (mut d, _) = Document::nouveau("fond.png", &png).unwrap();
+        let k = k as f32;
+        let noir = Couleur::opaque(20, 24, 32);
+        for (i, ligne) in lignes.iter().enumerate() {
+            let (x, y) = ((30. + dx) * k, (20. + 45. * i as f32 + dy) * k);
+            d.annotations
+                .push(texte(x, y, (*ligne).into(), 16. * k, noir, None));
+        }
+        d.annotations.push(Annotation::Rectangle {
+            zone: Rect {
+                x: (bouton + dx) * k,
+                y: (200. + dy) * k,
+                largeur: 90. * k,
+                hauteur: 26. * k,
+            },
+            trace: None,
+            fond: Some(Couleur::opaque(48, 98, 220)),
+            rotation: 0.,
+            ombre: false,
+        });
+        OrigineChargee::charger(&d.origine, &png)
+            .unwrap()
+            .aplatir(&d)
+            .unwrap()
+            .avec_densite(Densite::depuis_ppp(96. * k as f64))
+    }
+
+    /// 99.1 : le même écran à 1× et à 2× se compare dans les deux sens, déplacé ou non. Un
+    /// autre écran, ou un bouton déplacé, reste une régression dans les deux sens.
+    #[test]
+    fn une_paire_a_deux_densites_se_compare_dans_les_deux_sens() {
+        let commande = [
+            "Commande 4821",
+            "Casque audio",
+            "Étui rigide",
+            "Total 129,90",
+        ];
+        let autre = ["Réglages", "Clavier et souris", "Langue", "Réseau local"];
+        let r = Regles {
+            calage: Calage::Automatique,
+            seuil_pourcent: 5.,
+            ..Default::default()
+        };
+        let (une, deux) = (
+            ecran(1, &commande, 280., 0., 0.),
+            ecran(2, &commande, 280., 0., 0.),
+        );
+        for (a, b) in [(&une, &deux), (&deux, &une)] {
+            let bilan = comparer(a, b, &r).unwrap();
+            assert_eq!(bilan.verdict, Verdict::AccepteAvecEcarts);
+            assert_eq!((bilan.transformation.dx, bilan.transformation.dy), (0, 0));
+            assert!(bilan.transformation.reechelonnee);
+        }
+        // Un écran différent, et un seul bouton déplacé : jamais acceptés à un seuil serré.
+        let serre = |a: &ImageRvba, b: &ImageRvba, reference: &Bilan| {
+            let regles = Regles {
+                seuil_pourcent: reference.pourcentage + 0.2,
+                ..r.clone()
+            };
+            comparer(a, b, &regles).map(|b| b.verdict)
+        };
+        let differents = [
+            ecran(1, &autre, 280., 0., 0.),
+            ecran(1, &commande, 90., 0., 0.),
+        ];
+        let aller = comparer(&une, &deux, &r).unwrap();
+        let retour = comparer(&deux, &une, &r).unwrap();
+        for d in &differents {
+            assert_eq!(serre(d, &deux, &aller), Ok(Verdict::Regression));
+            assert_eq!(serre(&deux, d, &retour), Ok(Verdict::Regression));
+        }
+    }
+
+    /// Le déplacement se cherche à la plus petite des deux tailles et se rend dans les
+    /// pixels de la référence, exclusions comprises.
+    #[test]
+    fn le_deplacement_se_retrouve_a_travers_un_changement_de_densite() {
+        let points: Vec<_> = (0..40u32)
+            .map(|i| (4 + (i * 37) % 80, 4 + (i * 53) % 80))
+            .collect();
+        let une = image(100, 100, &points).avec_densite(Densite::depuis_ppp(96.));
+        let doubles: Vec<_> = points
+            .iter()
+            .flat_map(|(x, y)| {
+                let (x, y) = (2 * (x + 3), 2 * (y + 2));
+                [(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)]
+            })
+            .collect();
+        let deux = image(200, 200, &doubles).avec_densite(Densite::depuis_ppp(192.));
+        let mut r = Regles {
+            calage: Calage::Automatique,
+            ..Default::default()
+        };
+        for (a, b, dx, dy) in [(&une, &deux, 3, 2), (&deux, &une, -6, -4)] {
+            r.zones = vec![zone(Regle::Ignoree, 1, 1, 3, 3)];
+            let bilan = comparer(a, b, &r).unwrap();
+            let t = bilan.transformation;
+            assert_eq!((t.dx, t.dy, bilan.differents), (dx, dy, 0));
+        }
+    }
+
+    const COMMANDE: [&str; 4] = [
+        "Commande 4821",
+        "Casque audio",
+        "Étui rigide",
+        "Total 129,90",
+    ];
+    fn morceau(i: &ImageRvba, x: u32, y: u32, largeur: u32, hauteur: u32) -> ImageRvba {
+        let pixels = (y..y + hauteur)
+            .flat_map(|v| (x..x + largeur).flat_map(move |u| i.pixel(u, v)))
+            .collect();
+        ImageRvba::new(largeur, hauteur, pixels)
+            .unwrap()
+            .avec_densite(i.densite())
+    }
+    fn auto(seuil_pourcent: f64) -> Regles {
+        Regles {
+            calage: Calage::Automatique,
+            seuil_pourcent,
+            ..Default::default()
+        }
+    }
+
+    /// 99.6 : une capture à 1× ne dit pas sa densité. Celle à 2× et les tailles suffisent.
+    #[test]
+    fn une_prise_a_1x_sans_densite_se_compare_a_la_meme_a_2x() {
+        let une = ecran(1, &COMMANDE, 280., 0., 0.).avec_densite(None);
+        let deux = ecran(2, &COMMANDE, 280., 0., 0.);
+        for (a, b) in [(&une, &deux), (&deux, &une)] {
+            let bilan = comparer(a, b, &auto(6.)).unwrap();
+            assert_eq!(bilan.verdict, Verdict::AccepteAvecEcarts, "{bilan:?}");
+            assert!(bilan.transformation.reechelonnee);
+        }
+    }
+
+    /// 99.6 : la zone retracée à la main se retrouve, déplacée et de quelques pixels plus
+    /// grande ou plus petite.
+    #[test]
+    fn une_zone_retracee_a_2x_se_recale_sur_celle_a_1x() {
+        let une = morceau(&ecran(1, &COMMANDE, 280., 0., 0.), 12, 10, 370, 230).avec_densite(None);
+        let deux = ecran(2, &COMMANDE, 280., 0., 0.);
+        for (x, y, l, h, dx, dy) in [
+            (20, 16, 744, 463, 2, 2),
+            (28, 22, 736, 457, -2, -1),
+            (24, 20, 741, 460, 0, 0),
+        ] {
+            let b = comparer(&une, &morceau(&deux, x, y, l, h), &auto(8.)).unwrap();
+            let t = b.transformation;
+            assert_eq!((t.dx, t.dy, t.reechelonnee), (dx, dy, true), "{x}, {y}");
+            assert_eq!(b.verdict, Verdict::AccepteAvecEcarts, "{}", b.pourcentage);
+            // La même paire, dans l'autre sens.
+            let b = comparer(&morceau(&deux, x, y, l, h), &une, &auto(8.)).unwrap();
+            let t = b.transformation;
+            assert_eq!((t.dx, t.dy), (-2 * dx, -2 * dy), "{x}, {y}");
+        }
     }
 
     #[test]

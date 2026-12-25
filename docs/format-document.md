@@ -589,8 +589,8 @@ simplifié reste récupérable et les formes ne comptent jamais comme masques.
 - `forme` admet `barre`, `aplat`, `arrondi`, `disque`, `image` et `plus`. Le
   pictogramme `image` est géométrique. `role` admet `manuel`, `texte`, `entete`,
   `bouton`, `icone`, `image` et `tableau`. Un objet `conserve` laisse son détail
-  visible. Un objet `a_revoir` interdit la validation. Ces deux indicateurs sont
-  faux par défaut.
+  visible. Sur papier autonome, où il n’y a plus de détail, sa forme le représente.
+  Un objet `a_revoir` interdit la validation. Ces deux indicateurs sont faux par défaut.
 - `style` accepte une `palette` de cinq couleurs opaques, un `detail` de 1 à 3,
   les indicateurs `textes`, `boutons`, `images`, `tableaux`, `garder_entetes`,
   `garder_cibles` et les formes `forme_texte`, `forme_image`, `forme_bouton`.

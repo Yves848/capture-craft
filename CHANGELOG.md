@@ -5,6 +5,16 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Ajouté
+
+- **Studio** : l’onglet Charte range les modèles de chaque projet, avec vignette, nom et
+  catégorie. Ils se renomment, se dupliquent, se modifient et donnent une nouvelle
+  composition. Modifier un modèle ne change pas les visuels déjà validés
+  ([manuel](docs/studio.md#modèles-du-projet), #147).
+- **Guides** : une langue peut montrer sa propre capture, sans étape de plus. Une version plus
+  ancienne de l’application refuse un guide qui s’en sert
+  ([manuel](docs/guides.md#décliner-une-étape-dans-plusieurs-langues), #119).
+
 ### Corrigé
 
 - **Pièce jointe pour Jira** : la description s’affiche telle que saisie. Avant,

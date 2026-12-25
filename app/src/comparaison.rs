@@ -1,6 +1,8 @@
 //! Une vue partagée par la bibliothèque et l'éditeur. La vue ne reçoit
 //! que les images aplaties. Le zoom et le volet ne lancent aucun calcul.
 mod essais;
+#[cfg(test)]
+pub(crate) use essais::captures_a_retenir;
 
 use crate::{
     apparence,
@@ -9,22 +11,27 @@ use crate::{
     configuration::Partage,
     dialogues::{self, Dialogue, Place},
     fichiers,
-    langue::tr,
+    formulaire::Decimales,
+    langue::{Langue, courante, tr},
 };
 use ccraft_coeur::{
     Document, ImageRvba, RectPx, SortieDeLImage,
     comparaison::{self, Bilan, Calage, Refus, Regle, Regles, Verdict, Zone},
+    echelle::echelle,
 };
 use eframe::egui::{
     self, Color32, Frame, Key, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2,
+    emath::GuiRounding as _,
 };
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
 
 pub struct Source {
     pub image: Arc<ImageRvba>,
     tuiles: Vec<(Rect, egui::TextureHandle)>,
     pub nom: String,
+    /// Le fichier d'où elle vient, si elle en a un.
+    pub(crate) chemin: Option<PathBuf>,
     pub(crate) prise: Option<crate::selection::DerniereZone>,
     // La vérification avant export doit aussi reconnaître les masques
     // pixelisés et les annotations coupées dans chaque document.
@@ -55,7 +62,9 @@ impl Source {
             image: Arc::new(image),
             tuiles: Vec::new(),
             nom,
-            prise: None,
+            chemin: None,
+            prise: (document.as_ref())
+                .and_then(|d| crate::selection::DerniereZone::connue(&d.origine)),
             document,
         }
     }
@@ -70,11 +79,22 @@ impl Source {
         } else {
             ouvert.origine.image().clone()
         };
-        Ok(Self::nouvelle(
-            image,
-            ouvert.nom().to_owned(),
-            Some(document),
-        ))
+        let mut source = Self::nouvelle(image, ouvert.nom().to_owned(), Some(document));
+        source.chemin = Some(chemin.to_owned());
+        Ok(source)
+    }
+
+    /// L'image aplatie d'une autre capture, pour en faire une neuve. Son document ne la suit
+    /// pas : ce qu'il retient se contrôle ici, plus rien ne le dirait ensuite.
+    pub fn pour_une_neuve(
+        chemin: &Path,
+        configuration: &Partage,
+    ) -> Result<Arc<ImageRvba>, String> {
+        let source = Self::fichier(chemin, configuration)?;
+        if let Some(d) = &source.document {
+            partage::verifier_une_reprise(configuration, d)?;
+        }
+        Ok(source.image)
     }
 
     fn detail(&self) -> String {
@@ -109,7 +129,35 @@ fn erreur(e: Refus) -> &'static str {
         Refus::ZoneStricteIncomparable => 6,
         Refus::TropDeRegions => 7,
         Refus::TropGrand => 8,
+        Refus::Cadrage => 9,
+        Refus::Densite => 10,
     }]
+}
+
+/// Pourquoi les deux images ne se comparent pas, et ce qui reste possible. L'alignement
+/// automatique ne se conseille que s'il peut réussir.
+fn raison(e: Refus, [a, b]: [&ImageRvba; 2]) -> String {
+    let t = &tr().comparaison;
+    let taille = comparaison::dimensions;
+    if taille(a) == taille(b) {
+        return erreur(e).into();
+    }
+    let passage = echelle(a.into(), b.into());
+    let entiere = [1., 2., 0.5].contains(&passage.k);
+    match e {
+        Refus::Dimensions if entiere && passage.k != 1. && passage.meme_cadrage => {
+            t.incompatible.into()
+        }
+        Refus::Dimensions | Refus::Densite if !entiere => erreur(Refus::Densite).into(),
+        Refus::Dimensions | Refus::Cadrage => {
+            let ramene = |v: u32| (v as f32 / passage.k).round() as u32;
+            let [l, h] = taille(a);
+            let [lb, hb] = taille(b).map(ramene);
+            (t.cadrage)([l, h], [lb, hb])
+        }
+        Refus::CalageIncertain => t.sans_ressemblance.into(),
+        _ => erreur(e).into(),
+    }
 }
 
 struct Calcul {
@@ -120,6 +168,8 @@ struct Calcul {
 pub struct Comparaison {
     essais: essais::Essais,
     prive: bool,
+    /// Deux propositions diffèrent ; aucune n'est la référence de l'autre.
+    constat: bool,
     sources: [Source; 2],
     vue: Vue,
     volet: f32,
@@ -148,6 +198,7 @@ impl Comparaison {
         Self {
             essais: Default::default(),
             prive: configuration.profils().confidentiel(),
+            constat: false,
             sources: [a, b],
             vue: Vue::Cote,
             volet: 0.5,
@@ -178,9 +229,18 @@ impl Comparaison {
         self.regles = r;
         self.recalculer();
     }
+    #[cfg(test)]
+    pub fn noms(&self) -> [&str; 2] {
+        self.sources.each_ref().map(|s| s.nom.as_str())
+    }
     pub fn proteger(&mut self) {
         self.prive = true;
         self.essais.memoriser = false;
+    }
+
+    /// Nomme les deux images et dit ce qui diffère, sans parler de régression.
+    pub(crate) fn constater(&mut self) {
+        self.constat = true;
     }
 
     pub fn signaler(&mut self, e: String) {
@@ -294,6 +354,7 @@ impl Comparaison {
             &self.sources[1].image,
             &self.regles,
             bilan,
+            courante() == Langue::Anglais,
         )?;
         let png = ccraft_coeur::encoder_png(&image).map_err(|e| e.to_string())?;
         if configuration.generation() != self.configuration {
@@ -304,7 +365,7 @@ impl Comparaison {
             .create_new(true)
             .open(chemin)
             .map_err(|e| e.to_string())?;
-        if let Err(e) = f.write_all(&png).and_then(|_| f.sync_all()) {
+        if let Err(e) = f.write_all(&png).and_then(|_| crate::disque::forcer(&f)) {
             drop(f);
             let _ = std::fs::remove_file(chemin);
             return Err(e.to_string());
@@ -423,7 +484,8 @@ impl Comparaison {
                             .speed(0.01)
                             .range(0.0..=100.0)
                             .fixed_decimals(4)
-                            .suffix(" %"),
+                            .suffix(" %")
+                            .decimales(),
                     );
                     let mut rang = match self.regles.calage {
                         Calage::Aucun => 0,
@@ -473,7 +535,7 @@ impl Comparaison {
                         } else {
                             (t.opacite, &mut self.opacite)
                         };
-                        ui.add(egui::Slider::new(taux, 0.0..=1.0).text(nom));
+                        ui.add(egui::Slider::new(taux, 0.0..=1.0).text(nom).decimales());
                     }
                     if self.regles != avant {
                         self.recalculer();
@@ -532,6 +594,7 @@ impl Comparaison {
                         let (nom, c) = match b.verdict {
                             Verdict::Identique => (t.verdicts[0], j.reussite),
                             Verdict::AccepteAvecEcarts => (t.verdicts[1], j.lien),
+                            Verdict::Regression if self.constat => (t.differences, j.lien),
                             Verdict::Regression => (t.verdicts[2], j.erreur),
                         };
                         ui.colored_label(c, nom);
@@ -561,11 +624,7 @@ impl Comparaison {
                     }
                     Some(Err(e)) => {
                         ui.colored_label(j.erreur, t.verdicts[3]);
-                        ui.label(if *e == Refus::Dimensions {
-                            t.incompatible
-                        } else {
-                            erreur(*e)
-                        });
+                        ui.label(raison(*e, self.sources.each_ref().map(|s| &*s.image)));
                     }
                     None if self.essais.invalide => {
                         ui.colored_label(j.erreur, t.verdicts[3]);
@@ -590,6 +649,13 @@ impl Comparaison {
         ui.columns(2, |colonnes| {
             for (i, col) in colonnes.iter_mut().enumerate() {
                 col.horizontal(|ui| {
+                    if self.constat {
+                        ui.add(egui::Label::new(
+                            RichText::new(&self.sources[i].nom).strong(),
+                        ));
+                        ui.label(self.sources[i].detail());
+                        return;
+                    }
                     ui.strong(if i == 0 { t.avant } else { t.apres });
                     ui.label(self.sources[i].detail());
                     ui.add(
@@ -615,6 +681,7 @@ impl Comparaison {
             .resultat()
             .map(|b| b.transformation)
             .unwrap_or_default();
+        let facteur = self.resultat().map_or(1., Bilan::facteur);
         let taille = if transformation.reechelonnee {
             tailles[0]
         } else {
@@ -658,11 +725,7 @@ impl Comparaison {
                 }
             }
             let peintre = ui.painter().with_clip_rect(clip);
-            let echelle = if i == 1 && transformation.reechelonnee {
-                tailles[0].x / tailles[1].x
-            } else {
-                1.
-            };
+            let echelle = if i == 1 { 1. / facteur } else { 1. };
             let offset = if i == 1 {
                 Vec2::new(transformation.dx as f32, transformation.dy as f32)
             } else {
@@ -676,7 +739,10 @@ impl Comparaison {
             } else {
                 self.centre
             };
-            let origine = v.center() - (centre + offset) * zoom;
+            // Sur un pixel de l'écran, et les deux images du même pas : elles restent calées.
+            let ppp = ui.ctx().pixels_per_point();
+            let coin = (v.center() - centre * zoom).round_to_pixels(ppp);
+            let origine = coin - offset * zoom;
             let source = &mut self.sources[i];
             if source.tuiles.is_empty() {
                 source.tuiles = partage::charger(ui.ctx(), &source.image);
@@ -863,4 +929,69 @@ fn contour(p: &egui::Painter, r: Rect, c: Color32, s: String, choisi: bool) {
     let fond = Rect::from_min_size(at, g.size() + Vec2::new(8., 4.));
     p.rect_filled(fond, 3, c);
     p.galley(at + Vec2::new(4., 2.), g, Color32::BLACK);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 99.6 : « essaie l'alignement automatique » ne se dit ni quand il vient d'échouer, ni
+    /// quand il échouerait. Le refus donne sa vraie raison.
+    #[test]
+    fn un_refus_ne_conseille_l_alignement_que_s_il_peut_aboutir() {
+        let image = |l: u32, h: u32, ppp: Option<f64>| {
+            ImageRvba::new(l, h, [240, 242, 246, 255].repeat((l * h) as usize))
+                .unwrap()
+                .avec_densite(ppp.and_then(ccraft_coeur::Densite::depuis_ppp))
+        };
+        let une = image(690, 410, None);
+        let t = &tr().comparaison;
+        for (b, sans, avec) in [
+            (
+                image(1376, 822, Some(192.)),
+                t.incompatible.to_string(),
+                t.sans_ressemblance.to_string(),
+            ),
+            (
+                image(700, 300, None),
+                (t.cadrage)([690, 410], [700, 300]),
+                (t.cadrage)([690, 410], [700, 300]),
+            ),
+            (
+                image(1035, 615, Some(144.)),
+                erreur(Refus::Densite).into(),
+                erreur(Refus::Densite).into(),
+            ),
+        ] {
+            for (calage, attendu) in [(Calage::Aucun, sans), (Calage::Automatique, avec)] {
+                let regles = Regles {
+                    calage,
+                    ..Default::default()
+                };
+                let e = comparaison::comparer(&une, &b, &regles).unwrap_err();
+                assert_eq!(raison(e, [&une, &b]), attendu, "{calage:?} {e:?}");
+            }
+        }
+    }
+
+    /// 96.5 : à 100 %, chaque pixel d'une image tombe sur un pixel de l'écran.
+    #[test]
+    fn a_100_pour_cent_la_comparaison_est_nette_quelle_que_soit_la_fenetre() {
+        let source = |teinte| {
+            let image = ImageRvba::new(91, 61, [teinte, 9, 9, 255].repeat(91 * 61)).unwrap();
+            Source::nouvelle(image, "a.png".into(), None)
+        };
+        let c = Partage::depuis(Err(String::new()));
+        let mut a = Comparaison::nouvelle(source(10), source(90), &c);
+        let mut f = crate::composants::banc::Fenetre::nouvelle();
+        f.passe(vec![], |ui| a.afficher(ui, &c));
+        a.zoom = Some(1.);
+        for plus in [0., 1.] {
+            f.taille = Vec2::new(1280. + plus, 900. + plus);
+            for _ in 0..4 {
+                f.passe(vec![], |ui| a.afficher(ui, &c));
+            }
+            assert!(f.montre_nette(Vec2::new(91., 61.)), "fenêtre + {plus}");
+        }
+    }
 }
