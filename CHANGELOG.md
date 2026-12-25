@@ -24,7 +24,194 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   lien valide. Des espaces en tête ne la transforment plus en bloc de code (#270).
 - Le classement de la bibliothèque n’est plus refusé par moments quand
   Capture-Craft lance un autre programme, comme la lecture du texte, pendant
-  une écriture (#270).
+  une écriture (#270). Sous Windows, il se retente quand un antivirus relit le
+  fichier à cet instant.
+- **Partage protégé** : les règles du profil valent aussi pour **Enregistrer
+  sous…**, **Enregistrer** et **Épingler** depuis une vignette, et pour l’épingle
+  d’un fichier ou du presse-papiers. En Confidentiel, détourer un tampon
+  n’écrit plus rien sur le disque. Une illustration à revoir ne sort plus
+  par une vignette, ni par un tampon (#94, #95).
+- **Actualiser la capture** et **Mode opératoire** refusent une capture de la bibliothèque
+  tant que son illustration reste à revoir, ou que le profil arrête son masque pixelisé
+  (#94, #95).
+- **Arrêt imprévu** : si la carte graphique se perd, Capture-Craft se relance et
+  l’accueil le dit. La cause s’écrit dans `incidents.log`, à côté de la
+  configuration, et reste sur la machine (#85).
+- Sous Windows, l’écran figé ne descend plus d’un pixel et sa dernière ligne se
+  voit (#84).
+- Sous Linux, le pointeur n’entre plus dans la capture d’un écran virtuel, et
+  la zone s’annote dès son ouverture, sans attendre un mouvement de souris (#242).
+- `ccraft` enregistre sur un volume réseau monté sur un Mac, même s’il refuse
+  l’écriture forcée jusqu’au disque (#81).
+- Le détourage d’un tampon prend le bon morceau sur l’écran figé et sur une
+  capture recadrée.
+- Ancré en bas, le panneau Objets se redimensionne même avec un objet caché ou
+  verrouillé (#165).
+- **Données d’exemple** : une personne déjà remplacée l’est aussi sous son
+  identifiant ou avec son nom en premier. Adresses, téléphones et noms belges se
+  relèvent mieux, et le remplacement garde la graisse du texte (#243, #246, #247, #249).
+- **Répercuter une correction** ne réécrit que les mots changés. Une image en note
+  de bas de page est retrouvée, et un fichier encore lié ne se retire plus.
+  `ccraft diffusion actualiser --texte` décrit une image sans texte alternatif
+  (#271, #273, #274, #275, #278).
+- **Faire relire** : une arobase dans un avis ne prévient plus personne, et les
+  flèches parcourent l’image agrandie (#257, #266).
+- **Extraire** : une valeur coupée par un masque demande une relecture au lieu de
+  sortir comme complète. Journaux et Données confondent moins les traces, chemins,
+  tickets et couleurs (#170, #172, #173, #178).
+- Un nombre négatif reste un nombre en CSV et TSV (#179).
+- **Raccourcir** ne propose que des bandes vides ou répétées au pixel près, et
+  reconnaît les alertes au pluriel, sans accent ou en `…Exception` (#196, #198).
+- **Recette graphique** : la règle Mobile exige des densités identiques. Le ticket
+  s’écrit pour GitLab, GitHub ou Jira (#185, #190). Une règle choisie se corrige sur
+  place, sans la retirer, et l’historique dit l’heure en clair (#187, #191).
+- **Saisir l’instant** : chaque endroit qui change a son cadre, une série affiche
+  « 2 / 5 », et la saisie continue quand un message s’efface. Une capture refusée ou
+  un dossier déjà pris s’expliquent dans ta langue (#207, #209, #213, #214, #215, #227).
+- **Démo courte** et **Montrer en direct** : le poids s’écrit avec une virgule, et
+  le choix actif se lit (#225, #231).
+- **Guides** : les ajouts faits dans le README restent d’une révision à l’autre, et les
+  liens vers une étape déplacée la suivent ou se signalent. Le numéro dessiné et le nom
+  d’une étape suivent l’ordre du guide. Une capture abîmée ne bloque plus le brouillon
+  (#103, #105, #106, #109, #110).
+- **Actualiser la capture** montre Avant et Après en grand et dit ce qui manque. Une
+  capture à 1× se compare à la même à 2×, dans les deux sens (#99, #103, #104).
+- **Enregistreur de procédure** : un geste dont la prise a manqué est gardé, le double
+  clic est accepté, et **Utiliser ce message** reprend le message lu (#109, #110, #111).
+- **Exporter…** s’ouvre même si le dernier dossier a disparu.
+- **Masquage assisté** : sur une grande image, une adresse, un jeton ou un IBAN à
+  cheval sur deux zones de lecture est couvert en entier (#134).
+- **Capture en défilant** : les marges blanches n’empêchent plus l’assemblage, et une
+  vue blanche ne se colle plus au mauvais endroit. Revenir en arrière ne passe plus
+  pour une modification (#129, #130, #131).
+- La carte du défilement numérote les vues, hachure les trous et dit où aller. Une
+  zone qui ne défile pas et une page sans fin s’annoncent (#130, #131, #132, #135).
+- Une capture très haute ou très large s’affiche dans l’éditeur, au lieu d’une roue sans
+  fin. La carte des prises reste lisible, et visible pendant un raccord (#133).
+- Avec un trou, **Garder la partie complète** termine sans annuler vue par vue. Après un
+  grand saut, un seul **Reprendre** suffit (#131).
+- Les limites de taille et de mémoire se disent avant d’être atteintes, avec la sortie
+  possible (#133, #135).
+- **Pages** d’une capture en défilant : elles tiennent dans la petite fenêtre, gardent la
+  lecture et les coupures, et comptent les pages écrites. Disque plein, dossier protégé et
+  dossier déjà là ont chacun leur message (#134, #135).
+- Sous Hyprland, le panneau du défilement a un fond et ne bloque plus une fenêtre en plein
+  écran, sauf s’il couvre la zone tracée (#129, #132).
+- **Contrôle d’une maquette** : une page vide ou défilée n’est plus déclarée conforme, et
+  `ccraft maquette controle` rend alors le code 3 (#127).
+- **Retoucher une copie** : un libellé s’estime sur le texte réel, l’alignement va aussi
+  en hauteur et sur un composant. Le ticket et le commentaire sont proposés dans la
+  langue de l’interface. Une maquette se rouvre après un changement de masque, à
+  valider de nouveau (#27, #124, #125, #126, #127, #128).
+- **Retoucher une copie** : `Suppr` retire le composant, et **Annuler** le rend, comme une
+  variante retirée. Un bouton emporte tout son bord, la copie se pose à côté, et une
+  retouche posée sur un élément resté en place se signale avant l’accord (#123, #124).
+- **Fond uni** repeint le bouton, ni ses coins ni son icône, et un nouveau libellé les garde
+  aussi. Une apparence déjà validée est à valider de nouveau (#124, #125).
+- Une retouche refusée ne cache plus les autres. Deux variantes se comparent par leur nom,
+  et une image qui a son document y renvoie (#123, #125, #127).
+- **Bibliothèque** : une suppression interrompue se reprend, et une capture annotée peut
+  aller à la corbeille. Le bilan dit ce qui retient chaque capture. Un lien vers un
+  document disparu se retire, une version conservée se libère (#156, #157).
+- Des règles de classement qui se contredisent sont nommées, à l’écran, à la prise et
+  dans `ccraft`. Le pied compte les captures affichées dès qu’un filtre est actif, et
+  `ccraft bibliotheque doublons` ne manque plus deux fichiers identiques (#153, #154, #159).
+- Les usages d’une capture paraissent dès qu’un guide ou une composition s’enregistre, sans
+  redémarrer. Le nettoyage dit qu’une capture est épinglée (#156, #157).
+- **Images proches** : un PNG local se nomme et se compare à un résultat, avec leur
+  ressemblance. Il n’entre pas dans la bibliothèque (#155).
+- Rien ne se perd plus sans un mot : une saisie de **Classer** attend d’être appliquée, une
+  composition modifiée ou une saisie retiennent la fermeture et **Quitter**, et une prise en
+  mémoire attend si le dialogue d’enregistrement est annulé (#136, #143, #152).
+- **Studio** : verrouiller un élément ne le déplace plus, et le verrou peut ne valoir que
+  pour une variante. **Aligner en haut** et **Répartir en hauteur** s’ajoutent. Une autre
+  disposition est proposée quand un texte ne tient pas (#145, #148).
+- La cible d’un agrandissement se trace ou se retrouve dans chaque langue. Une capture restée
+  en mémoire s’enregistre depuis le Studio, sans perdre la composition (#143, #149).
+- La cible d’un agrandissement se trace sur la capture et le trait y mène. Après un
+  remplacement, l’ancienne et la nouvelle cible se comparent (#146, #149).
+- La charte d’une autre composition du projet se reprend sur demande (#147).
+- **Mesurer** : taille, graisse, interligne et ligne de base ne changent plus avec un
+  accent ou un jambage. Centre et espacement se mesurent aussi en hauteur, et un
+  contrôle incomplet dit pourquoi (#139, #141).
+- Chaque revue de **Mesurer** nomme sa capture et ne se dessine que sur elle. Les mesures
+  s’affichent avec une virgule en français, sauf dans l’image annotée (#141).
+- Sous Sway, une capture glissée vers une autre application y arrive. Plusieurs glissers de
+  suite partent tous (#152).
+- Une comparaison, un test visuel ou une étape de guide se reprend au même endroit, sans
+  photographier la fenêtre de Capture-Craft d’où tu la demandes. Un tracé proche de la taille
+  d’origine prend cette taille (#97, #100, #103).
+- Fermer la bibliothèque ou quitter pendant l’enregistrement d’une procédure prévient avant de
+  perdre les prises, et l’abandonner se confirme (#108).
+- Sous Hyprland, **Suivre le guide**, **Saisir l’instant** et la palette du direct flottent et
+  restent devant. La sélection a le clavier dès son ouverture, et une fenêtre qui ne rend pas
+  son image est refusée au lieu de figer l’application (#108, #113).
+- **Simplifier la capture** repère boutons, icônes et images sur un écran sombre comme sur
+  un clair, à 1× et à 2×. Les colonnes d’un tableau restent séparées (#116, #123).
+- Une forme désignée par une flèche, un encadrement ou un numéro reste visible. Dans un
+  guide, la série montre l’illustration commune, tes retouches et les réglages en conflit
+  avant de rien appliquer (#117, #118).
+- Les titres d’un tableau restent lisibles. Sur papier uni, l’élément visé est dessiné par sa
+  forme, et une illustration de ce type déjà validée est à relire. Un curseur tiré ne fait
+  qu’un pas d’annulation, et le refus du SVG nomme les éléments en cause (#115, #117, #121).
+- Une étape traitée d’une série se rouvre avec ses formes et son accord. Supprimer un
+  préréglage, quitter une simplification ou abandonner une série demande confirmation (#118).
+- **Guides et versions** tient dans une petite fenêtre et montre les images entières. Un
+  double-clic n’efface plus une traduction, et **Suivre le guide** prend la langue choisie
+  (#117, #119).
+- **Actualiser la capture** signale un bouton qui a changé de nom et demande quoi faire de
+  chaque citation (#120).
+- Une étape reprise sur un écran d’une autre densité garde ses annotations à la bonne taille,
+  et l’échelle se règle. L’alignement automatique marche entre 1× et 2×, et un refus dit
+  pourquoi (#99, #103, #104).
+- **Enregistreur de procédure** : numéros et flèches ont la même taille apparente sur tous les
+  écrans et évitent les textes. Un message proposé comme résultat montre où il a été lu, et ne
+  vaut preuve que dans la zone choisie (#109, #111).
+- **Suivre le guide** reconnaît une fenêtre capturée avec son cadre et son ombre. Un refus dit
+  sa raison (#114).
+- Un champ de texte garde le clavier quand un message apparaît ou s’efface au-dessus (#112).
+- Un préréglage modifié se propose aux illustrations qui le suivaient, sans rien changer
+  seul (#118). Une version plus ancienne de l’application ne lit plus les préréglages une
+  fois l’un d’eux modifié.
+- **Versions linguistiques** nomme les textes encore lisibles dans l’image (#119).
+- **Actualiser la capture** dit quelles formes sont en place, déplacées, ambiguës ou
+  manquantes, et retrouve une commande partout dans l’écran (#120).
+- **Montrer en direct**, **Démo courte** et **Saisir l’instant** : fermer la bibliothèque ou
+  quitter arrête la diffusion et prévient avant de perdre les étapes, la démo ou la série. La
+  croix de la palette ne ferme que la palette (#228, #237).
+- **Fermer, quitter ou ouvrir une autre capture** ne jette plus un travail en cours sans le
+  demander : les vues d’une capture en défilant, un guide modifié, **Mesurer**, **Extraire**,
+  **Synthèse**, **Retoucher une copie**, **Relecture** et **Illustration**. Un guide propose
+  **Garder un brouillon**, et la fermeture attend la fin de l’enregistrement. Après
+  **Continuer**, la question se repose à la fermeture suivante.
+- **Enregistreur de procédure** : la pause et l’arrêt gardent les gestes dont l’image n’était
+  pas encore arrivée.
+- Un guide ou une composition bien enregistrés ne s’affichent plus en échec quand la
+  bibliothèque n’a pas pu noter leurs liens.
+- Sous Hyprland, Capture-Craft ouvert deux fois ne perd plus ses raccourcis : la première
+  instance les garde, la seconde le dit. `Ctrl+Maj+F8` amène la bibliothèque où tu es (#228).
+- Sous Hyprland, la palette du direct, la fenêtre du public, la barre d’une épingle et le panneau
+  du défilement s’ouvrent entiers, à côté de ce que tu captures (#129, #183).
+- **Capture en défilant** : **Ouvrir** et **Reprendre** répondent aussi pendant une vue, et la
+  reprise suit une fenêtre déplacée. Une fenêtre prise à 2× garde sa densité (#129).
+- Une épingle attachée garde l’écart que tu lui donnes à la main, et la suspension du suivi se
+  voit aussitôt (#182). Sous Hyprland, une épingle glissée puis redimensionnée reste où tu
+  l’as mise.
+- Les aperçus à 100 % sont nets quelle que soit la taille de la fenêtre (#96). L’éditeur retrouve
+  sa disposition quand un écran est débranché (#166).
+- Le bilan d’espace de la bibliothèque s’accorde : « 1 fichier » (#157).
+- La planche de comparaison et les schémas de contrôle suivent la langue de l’interface
+  (#27).
+- En français, un nombre se tape avec une virgule dans chaque champ : « 1,5 » était ignoré
+  sans un mot. L’écran l’écrit de la même façon (#225).
+- **Saisir l’instant** dit dans combien de temps vient la prochaine prise d’une série à
+  intervalles (#207).
+- Le choix courant d’une liste et le texte sélectionné dans un champ se lisent : ils
+  étaient écrits en bleu sur bleu (#119, #124).
+- `ccraft aide` donne aussi le manuel de `comparer`, `guide`, `inspecter`, `maquette` et
+  `studio` (#142).
+- **Studio** et **Mesurer** : deux projets dont le nom porte une espace ou un accent ne se
+  confondent plus (#147).
 - Sur Mac, les boutons rouge, jaune et vert ne recouvrent plus le titre ni les
   premières commandes des pages ouvertes à la place de l’éditeur ou de la
   bibliothèque : Studio de présentation, comparaison, montage, aperçu de sortie

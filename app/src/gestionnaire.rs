@@ -2146,18 +2146,16 @@ impl Gestionnaire {
         }
     }
 
-    /// Dessine la page ouverte à la place de la bibliothèque, et rend ce que rend
-    /// [`Self::afficher`]. Rien, s'il n'y en a pas.
-    fn page(&mut self, ui: &mut egui::Ui) -> Option<bool> {
+    /// Dessine la fenêtre. Rend faux quand elle doit se fermer.
+    pub fn afficher(&mut self, ui: &mut egui::Ui) -> bool {
+        self.dessiner(ui);
+        self.suivre_l_atelier();
+        !self.fermer
+    }
+
+    /// Dessine la page ouverte à la place de la bibliothèque, s'il y en a une.
+    fn page(&mut self, ui: &mut egui::Ui) -> Option<()> {
         let ctx = ui.ctx().clone();
-        if ctx.input(|i| i.viewport().close_requested()) {
-            if self.retient_la_fermeture() {
-                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            } else {
-                self.fermer = true;
-            }
-        }
-        self.suivre_le_disque(&ctx);
         if let Some(a) = &mut self.relecture {
             if self.fermer
                 || !egui::CentralPanel::default()
@@ -2167,7 +2165,7 @@ impl Gestionnaire {
                 self.relecture = None;
                 ctx.request_repaint();
             }
-            return Some(!self.fermer);
+            return Some(());
         }
         if let Some(a) = &mut self.diffusion {
             if self.fermer
@@ -2178,7 +2176,7 @@ impl Gestionnaire {
                 self.diffusion = None;
                 ctx.request_repaint();
             }
-            return Some(!self.fermer);
+            return Some(());
         }
         if let Some(a) = &mut self.instant {
             if self.fermer
@@ -2193,7 +2191,7 @@ impl Gestionnaire {
                 }
                 ctx.request_repaint();
             }
-            return Some(!self.fermer);
+            return Some(());
         }
         if let Some(p) = &mut self.direct {
             use crate::instant::direct::Suite;
@@ -2213,10 +2211,10 @@ impl Gestionnaire {
                     }
                 }
                 Suite::Demo(a) => self.instant = Some(*a),
-                Suite::Attendre => return Some(!self.fermer),
+                Suite::Attendre => return Some(()),
             }
             ctx.request_repaint();
-            return Some(!self.fermer);
+            return Some(());
         }
         if let Some(a) = &mut self.recette {
             if !egui::CentralPanel::default()
@@ -2226,7 +2224,7 @@ impl Gestionnaire {
                 self.recette = None;
                 ctx.request_repaint();
             }
-            return Some(!self.fermer);
+            return Some(());
         }
         if self.configuration.profils().confidentiel() {
             self.synthese = None;
@@ -2239,7 +2237,7 @@ impl Gestionnaire {
                 self.synthese = None;
                 ctx.request_repaint();
             }
-            return Some(!self.fermer);
+            return Some(());
         }
         if let Some(v) = &mut self.extraction {
             if !egui::CentralPanel::default()
@@ -2249,7 +2247,7 @@ impl Gestionnaire {
                 self.extraction = None;
                 ctx.request_repaint();
             }
-            return Some(!self.fermer);
+            return Some(());
         }
         if let Some(v) = &mut self.studio {
             let retenu = v.retenu();
@@ -2264,30 +2262,33 @@ impl Gestionnaire {
                 }
                 ctx.request_repaint();
             }
-            return Some(!self.fermer);
+            return Some(());
         }
         if let Some(v) = &mut self.comparaison {
             if !v.afficher(ui, &self.configuration) {
                 self.comparaison = None;
                 ctx.request_repaint();
             }
-            return Some(!self.fermer);
+            return Some(());
         }
         if self.rapide(ui) {
-            return Some(!self.fermer);
+            return Some(());
         }
         None
     }
 
-    /// Dessine la fenêtre. Rend faux quand elle doit se fermer.
-    pub fn afficher(&mut self, ui: &mut egui::Ui) -> bool {
+    fn dessiner(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         if ctx.input(|i| i.viewport().close_requested()) {
-            self.fermer = true;
+            if self.retient_la_fermeture() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            } else {
+                self.fermer = true;
+            }
         }
         self.suivre_le_disque(&ctx);
-        if let Some(ouverte) = chrome::page(ui, |ui| self.page(ui)) {
-            return ouverte;
+        if chrome::page(ui, |ui| self.page(ui)).is_some() {
+            return;
         }
         self.clavier(&ctx);
         plateforme::fondre_les_barres_de_titre();

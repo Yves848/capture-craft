@@ -6,16 +6,7 @@
 Une version à essayer sur ta machine, pas une version à distribuer : les exécutables ne sont
 pas signés pour être distribués.
 
-## Boutons de la fenêtre sur Mac · #308
-
-1. Sur Mac, ouvre `essai/capture.json`, puis **Studio de présentation** avec ⌘ K.
-   Le titre et **Ouvrir** se lisent en entier, sous les boutons rouge, jaune et vert.
-2. Glisse la bande qui porte ces boutons : la fenêtre se déplace. Un double-clic
-   dessus l’agrandit, selon ton réglage du Dock.
-3. Dans la bibliothèque, choisis deux captures et lance **Comparer**. **Fermer** se
-   lit et se clique. À la fermeture, la recherche reprend sa place à côté des boutons.
-
-## Montage évolutif · #291 à #302
+## Dix gestes
 
 Les mêmes sur le PC et sur le Mac, dans l'ordre d'une journée. Rends le résultat **par système** :
 « PC : 1 à 6 bons, 7 échoue », par exemple.
@@ -56,6 +47,9 @@ fonction, version par version, est dans `essai/NOTES-PAR-VERSION.md`.
 
 Chaque ligne dit sur quel système elle se regarde.
 
+- **Mac : les boutons de la fenêtre.** Dans l'éditeur, `⌘K`, puis **Studio de présentation**. Le
+  titre se lit en entier, sous les boutons rouge, jaune et vert ; la bande qui les porte déplace la
+  fenêtre. Même chose pour **Comparer** depuis la bibliothèque. (#308)
 - **PC : l'écran figé.** `Impr. écran` devant un tableur ou du code. Le texte reste aussi net que
   juste avant, et rien ne bouge d'un pixel. Il se décalait d'une ligne.
 - **PC et Mac : l'arrêt imprévu.** Rien à provoquer. Si l'outil s'arrête tout seul, il revient et
