@@ -404,6 +404,22 @@ mod tests {
         ));
     }
 
+    /// Une seule région se dit au singulier, dans les deux langues.
+    #[test]
+    fn une_seule_region_se_dit_au_singulier() {
+        use crate::langue::Langue;
+        for (langue, une, deux) in [
+            (Langue::Francais, "1 région ", "2 régions "),
+            (Langue::Anglais, "1 region ", "2 regions "),
+        ] {
+            let bilan = langue.textes().comparaison.bilan;
+            for (n, attendu) in [(1, une), (2, deux)] {
+                let texte = bilan(n, 1, 2, 50.);
+                assert!(texte.starts_with(attendu), "{texte}");
+            }
+        }
+    }
+
     #[test]
     fn anciennes_references_intactes_et_images_alterees_refusees() {
         let (dir, config, mut c) = composant("historique");

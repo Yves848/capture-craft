@@ -17,6 +17,8 @@ use std::fs;
 #[derive(Default)]
 pub struct Disposition {
     pub image: Option<Arc<ImageRvba>>,
+    /// La capture d'où cette image a été découpée.
+    pub origine: Option<PathBuf>,
     pub groupe: String,
     pub masquee: bool,
     pub suspendue: bool,
@@ -57,6 +59,21 @@ pub fn actives(ctx: &egui::Context) -> Vec<Partagee> {
     let b = bureau(ctx);
     let b = verrou(&b);
     b.actives.iter().chain(&b.attente).cloned().collect()
+}
+/// La capture `visible` est-elle épinglée ? Une épingle garde son image en mémoire et n'est
+/// enregistrée nulle part (ADR 0038) : elle n'utilise pas les fichiers de la capture, et ne les
+/// retient pas. La personne qui l'a sous les yeux doit pourtant savoir qu'ils partent.
+pub fn epinglee(ctx: &egui::Context, visible: &Path) -> bool {
+    actives(ctx).iter().any(|p| {
+        let e = verrou(p);
+        let fichier = e.sortie.as_ref().map(|s| s.fichier.as_path());
+        fichier == Some(visible) || e.bureau.origine.as_deref() == Some(visible)
+    })
+}
+/// Pose une épingle dans un essai, sans la fenêtre principale qui l'ouvrirait.
+#[cfg(test)]
+pub fn poser_a_l_essai(ctx: &egui::Context, e: Epingle) {
+    verrou(&bureau(ctx)).attente.push(Arc::new(Mutex::new(e)));
 }
 fn reveiller(ctx: &egui::Context) {
     ctx.send_viewport_cmd_to(

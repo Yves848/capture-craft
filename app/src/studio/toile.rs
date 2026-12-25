@@ -46,19 +46,30 @@ fn trait_fin(teinte: Color32) -> Stroke {
 fn poignee(z: Rect) -> Rect {
     Rect::from_center_size(z.max, Vec2::splat(9.))
 }
-/// La cible, à l'écran : `coin` est celui du visuel, `k` son échelle.
-fn sur_la_toile(v: &Viseur, coin: Pos2, k: f32) -> Rect {
-    let z = v.cible;
+/// Une zone de la capture, à l'écran : `coin` est celui du visuel, `k` son échelle.
+fn sur_la_toile(v: &Viseur, z: RectPx, coin: Pos2, k: f32) -> Rect {
     let point = |x: u32, y: u32| {
         let [x, y] = v.projection.vers_le_visuel([x as f32, y as f32]);
         coin + Vec2::new(x, y) * k
     };
     Rect::from_min_max(point(z.x, z.y), point(z.x + z.largeur, z.y + z.hauteur))
 }
+/// Le cadre d'une zone proposée et son numéro, celui que le panneau lui donne.
+fn numeroter(peintre: &egui::Painter, zone: Rect, rang: &mut usize) {
+    *rang += 1;
+    let teinte = Color32::from_rgb(233, 124, 23);
+    peintre.rect_stroke(zone, 0., trait_fin(teinte), StrokeKind::Outside);
+    let police = egui::FontId::proportional(13.);
+    let texte = peintre.layout_no_wrap(rang.to_string(), police, Color32::WHITE);
+    let place = Rect::from_min_size(zone.min, texte.size() + Vec2::new(8., 2.));
+    peintre.rect_filled(place, 0., teinte);
+    peintre.galley(place.min + Vec2::new(4., 1.), texte, Color32::WHITE);
+}
 /// La cible d'un agrandissement, sur la capture qu'il agrandit.
-struct Viseur {
+pub(super) struct Viseur {
     id: Id,
-    cible: RectPx,
+    /// Absente dans une langue où elle n'a pas encore été donnée : elle peut s'y tracer.
+    cible: Option<RectPx>,
     source: RectPx,
     projection: Projection,
 }
@@ -105,7 +116,7 @@ impl Visee {
     }
 }
 impl Atelier {
-    fn viseur(&self, id: Id) -> Option<Viseur> {
+    pub(super) fn viseur(&self, id: Id) -> Option<Viseur> {
         let (s, k) = (&self.projet.actuel, self.cle());
         let blocs = || s.pages[self.page].blocs.iter().chain(&s.communs);
         let b = blocs().find(|b| b.id == id && b.visible)?;
@@ -115,7 +126,7 @@ impl Atelier {
         let capture = blocs().find(|b| b.id == parent)?.contenu(&k.langue)?;
         Some(Viseur {
             id,
-            cible: s.cible(&k, b)?,
+            cible: s.cible(&k, b),
             source: self.images.get(&capture.ressource?)?.zone(),
             projection: s.projeter(&k, parent, &self.images)?,
         })
@@ -277,6 +288,9 @@ impl Atelier {
         let seul = (self.selection.len() == 1).then(|| self.selection.first().copied());
         let viseur = seul.flatten().and_then(|id| self.viseur(id));
         self.viser &= viseur.is_some();
+        let proposees = viseur.as_ref().map(|v| self.recherches_de(v.id));
+        let proposees = proposees.unwrap_or_default();
+        let mut rang = 0;
         let mut mouvement = None;
         let mut nouvelle_cible = None;
         egui::ScrollArea::both()
@@ -324,8 +338,9 @@ impl Atelier {
                         }
                         if (self.liens || viseur.is_some())
                             && let Some(v) = self.viseur(id)
+                            && let Some(cible) = v.cible
                         {
-                            let cible = sur_la_toile(&v, cadre.min, k);
+                            let cible = sur_la_toile(&v, cible, cadre.min, k);
                             if self.liens {
                                 peintre
                                     .line_segment([b.center(), cible.center()], trait_fin(teinte));
@@ -345,6 +360,11 @@ impl Atelier {
                 if self.essai.is_some() {
                     return;
                 }
+                if let Some(v) = &viseur {
+                    for (zone, _) in proposees.iter().flat_map(|&n| &self.recherches[n].trouvees) {
+                        numeroter(&peintre, sur_la_toile(v, *zone, cadre.min, k), &mut rang);
+                    }
+                }
                 let origine = ui
                     .input(|s| s.pointer.press_origin())
                     .or_else(|| rep.interact_pointer_pos());
@@ -359,7 +379,7 @@ impl Atelier {
                 if let (Some(v), Some(p)) = (&viseur, origine)
                     && self.guide
                 {
-                    let cible = sur_la_toile(v, cadre.min, k);
+                    let cible = v.cible.map(|z| sur_la_toile(v, z, cadre.min, k));
                     let point = |p: Pos2| {
                         let p = (p - cadre.min) / k;
                         v.projection.vers_la_source([p.x, p.y])
@@ -369,15 +389,18 @@ impl Atelier {
                             Some(Geste::Tracer)
                         } else if au_dessus {
                             None
-                        } else if poignee(cible).expand(4.).contains(p) {
+                        } else if cible.is_some_and(|c| poignee(c).expand(4.).contains(p)) {
                             Some(Geste::Tailler)
                         } else {
-                            cible.contains(p).then_some(Geste::Deplacer)
+                            cible
+                                .is_some_and(|c| c.contains(p))
+                                .then_some(Geste::Deplacer)
                         };
                         self.visee = geste.map(|geste| Visee {
                             geste,
                             depart: point(p),
-                            cible: v.cible,
+                            // Un tracé ne part d'aucune cible.
+                            cible: v.cible.unwrap_or(v.source),
                         });
                         self.viser = false;
                     }

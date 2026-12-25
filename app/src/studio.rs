@@ -5,6 +5,7 @@ pub(crate) mod disque;
 mod edition;
 mod essais;
 mod essais_modeles;
+mod essais_sources;
 mod fichiers;
 mod modeles;
 mod rangement;
@@ -134,6 +135,10 @@ pub struct Atelier {
     prive: bool,
     modifie: bool,
     fermer: bool,
+    /// La fermeture de la fenêtre a été demandée une fois, et attend.
+    retenue: bool,
+    /// La capture de l'éditeur doit être enregistrée avant d'être liée.
+    attendue: bool,
     page: usize,
     format: usize,
     langue: usize,
@@ -187,6 +192,8 @@ impl Atelier {
             prive: prive || c.profils().confidentiel(),
             modifie: false,
             fermer: false,
+            retenue: false,
+            attendue: false,
             page: 0,
             format: 0,
             langue: 0,
@@ -224,6 +231,9 @@ impl Atelier {
             visee: None,
         }
     }
+    /// La capture de l'éditeur, liée à son fichier `f` : son document, ou le PNG dont elle vient
+    /// quand rien ne lui a été ajouté. Sans fichier qui la porte telle qu'elle est, elle reste en
+    /// mémoire, et la composition ne s'enregistre pas.
     pub fn editeur(
         d: &Document,
         o: &OrigineChargee,
@@ -232,11 +242,21 @@ impl Atelier {
         prive: bool,
     ) -> Resultat<Self> {
         let mut a = Self::vide(c, prive);
-        let source = Source::document(d, o)?;
-        let f = f.map_or_else(PathBuf::new, |f| {
-            f.canonicalize().unwrap_or_else(|_| f.to_owned())
-        });
-        a.ajouter(f, source, Usage::Capture);
+        let mut source = Source::document(d, o)?;
+        let mut fichier = PathBuf::new();
+        let f = f.map(|f| f.canonicalize().unwrap_or_else(|_| f.to_owned()));
+        if let Some(f) = f {
+            if f.extension().is_none_or(|e| !e.eq_ignore_ascii_case("png")) {
+                fichier = f;
+            } else if *d == Document::de_l_origine(d.origine.clone())
+                && let Ok(s) = disque::charger(&f)
+                && s.empreinte == d.origine.sha256
+            {
+                // Le PNG tel qu'on le voit : la composition le vérifiera par ses octets.
+                (fichier, source) = (f, s);
+            }
+        }
+        a.ajouter(fichier, source, Usage::Capture);
         a.signatures = a.dates();
         Ok(a)
     }
@@ -286,6 +306,91 @@ impl Atelier {
             }),
         );
         self.selection = BTreeSet::from([b]);
+    }
+    pub fn modifie(&self) -> bool {
+        self.modifie
+    }
+    /// La fermeture demandée attend toujours qu'on décide de cette composition.
+    pub fn retenu(&self) -> bool {
+        self.modifie && self.retenue
+    }
+    /// La fenêtre va se fermer. Une composition modifiée la retient une fois, et dit pourquoi :
+    /// la redemander l'abandonne. Rend vrai si elle la retient.
+    pub fn retenir(&mut self) -> bool {
+        if !self.modifie || self.retenue {
+            return false;
+        }
+        self.retenue = true;
+        self.dire(tr().studio.a_la_fermeture);
+        true
+    }
+    /// Une autre capture attend que cette composition modifiée soit fermée.
+    pub fn faire_attendre(&mut self) {
+        self.dire(tr().studio.autre_capture);
+    }
+    fn dire(&mut self, avis: &'static str) {
+        self.fermer = true;
+        self.lot = None;
+        self.avis = Some(avis);
+    }
+    /// Une capture sans fichier : la composition ne peut pas la lier.
+    pub fn en_memoire(&self) -> bool {
+        let s = &self.projet.actuel;
+        s.ressources.iter().any(|r| r.chemin.as_os_str().is_empty())
+    }
+    /// L'éditeur doit enregistrer la capture, puis la lier ([`Self::lier_la_source`]).
+    pub fn attend_sa_source(&self) -> bool {
+        self.attendue
+    }
+    pub fn demander_sa_source(&mut self) {
+        self.attendue = true;
+    }
+    /// Lie la capture en mémoire au fichier où elle vient de s'enregistrer, `None` si elle ne l'a
+    /// pas été. Le fichier doit la porter telle qu'on la voit ici. Les états qu'on peut annuler
+    /// la lient aussi : le projet les garde.
+    pub fn lier_la_source(&mut self, fichier: Option<&Path>) {
+        self.attendue = false;
+        let lue = fichier.and_then(|f| {
+            let f = f.canonicalize().ok()?;
+            let s = disque::charger(&f).ok()?;
+            Some((f, s))
+        });
+        let mut liee = false;
+        if let Some((f, s)) = lue {
+            let p = &mut self.projet;
+            let etats = p.passe.iter_mut().chain(&mut p.futur);
+            for r in etats
+                .chain([&mut p.actuel])
+                .flat_map(|c| &mut c.ressources)
+                .filter(|r| r.chemin.as_os_str().is_empty())
+            {
+                let vue = self.images.get(&r.id);
+                if vue.is_some_and(|v| v.image == s.image && v.masques == s.masques) {
+                    r.chemin.clone_from(&f);
+                    r.empreinte.clone_from(&s.empreinte);
+                    liee = true;
+                }
+            }
+        }
+        if liee {
+            self.actualiser();
+        }
+        self.avis = Some(match liee {
+            true => tr().studio.source_liee,
+            false => tr().studio.source_non_enregistree,
+        });
+    }
+    #[cfg(test)]
+    pub fn changer_pour_l_essai(&mut self) {
+        self.projet.actuel.charte.marge += 1;
+        self.modifie = true;
+    }
+    /// Relit les sources liées, comme à la réouverture de la composition.
+    #[cfg(test)]
+    pub fn relire_pour_l_essai(&mut self) -> Resultat<()> {
+        self.actualiser();
+        let s = &self.projet.actuel;
+        (s.ressources.iter()).try_for_each(|r| s.assurer(r.id, &self.images).map(drop))
     }
     fn cle(&self) -> Cle {
         let s = &self.projet.actuel;
@@ -349,6 +454,28 @@ impl Atelier {
                 valide: false,
             },
         });
+    }
+    /// Ce qui ne va pas, et où : le fond ou l'élément, et son fichier quand c'est lui qui manque.
+    fn nommer(&self, id: Id, e: Incident) -> String {
+        let s = &self.projet.actuel;
+        let en_cause = |r: &Id| s.assurer(*r, &self.images).err() == Some(e);
+        let fond = match s.charte.fond {
+            Fond::Image(r) if id == 0 => Some(r).filter(en_cause),
+            _ => None,
+        };
+        let mut blocs = s.pages[self.page].blocs.iter().chain(&s.communs);
+        let bloc = blocs.find(|b| b.id == id);
+        let langue = &s.langues[self.langue];
+        let source = fond.or_else(|| bloc?.contenu(langue)?.ressource.filter(en_cause));
+        let fichier = source.and_then(|r| {
+            let r = s.ressources.iter().find(|x| x.id == r)?;
+            Some(r.chemin.file_name()?.to_string_lossy().into_owned())
+        });
+        let element = bloc.map(|b| format!("{} #{id}", nom(b.nature)));
+        let qui = fond.map(|_| tr().studio.fond.to_owned()).or(element);
+        let mots: Vec<_> = [qui, fichier].into_iter().flatten().collect();
+        let mots = mots.iter().map(String::as_str).chain([incident(e)]);
+        mots.collect::<Vec<_>>().join(" · ")
     }
     fn erreur(&mut self, e: Incident) {
         self.avis = Some(incident(e))
@@ -552,7 +679,7 @@ impl Atelier {
                 if let Some((id, e)) = v.alertes.first()
                     && !v.valide
                 {
-                    ui.label(format!("#{id}  {}", incident(*e)));
+                    ui.label(self.nommer(*id, *e));
                 }
             }
         });
@@ -573,6 +700,7 @@ impl Atelier {
                 self.debut.get_or_insert(avant);
                 self.modifie = true;
                 self.fermer = false;
+                self.retenue = false;
                 self.invalider();
                 ui.ctx().request_repaint();
             }
@@ -587,13 +715,22 @@ impl Atelier {
             self.choix = self.projet.actuel.cles().into_iter().collect();
             self.lancer(None, c, ui);
         }
-        if let Some(avis) = self.avis {
-            ui.label(avis);
-        } else if self.prive {
-            ui.weak(t.prive);
-        } else {
-            ui.weak(t.references);
-        }
+        ui.horizontal_wrapped(|ui| {
+            let en_memoire = !self.prive && self.en_memoire();
+            if let Some(avis) = self.avis {
+                ui.label(avis);
+            } else if self.prive {
+                ui.weak(t.prive);
+            } else if en_memoire {
+                ui.label(t.non_enregistre);
+            } else {
+                ui.weak(t.references);
+            }
+            let libre = !self.attendue && self.dialogue.is_none();
+            if en_memoire && bouton(ui, t.enregistrer_la_source, libre) {
+                self.demander_sa_source();
+            }
+        });
         true
     }
 }

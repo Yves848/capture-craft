@@ -10,6 +10,7 @@ use std::{
     fs,
     io::{self, Write},
     path::{Path, PathBuf},
+    sync::Mutex,
     time::UNIX_EPOCH,
 };
 pub type Resultat<T> = io::Result<T>;
@@ -139,6 +140,19 @@ pub fn lire(r: &Path) -> Resultat<Registre> {
 fn valide(id: &str) -> bool {
     id.len() == 24 && id.bytes().all(|c| c.is_ascii_hexdigit())
 }
+/// Combien de fois ce programme a écrit chaque registre. Un guide, une composition ou l'éditeur
+/// l'écrivent pendant qu'une fenêtre en montre une lecture : elle voit ainsi qu'elle a vieilli.
+static ECRITURES: Mutex<BTreeMap<PathBuf, u64>> = Mutex::new(BTreeMap::new());
+fn compteur() -> std::sync::MutexGuard<'static, BTreeMap<PathBuf, u64>> {
+    ECRITURES.lock().unwrap_or_else(|e| e.into_inner())
+}
+/// `r` est un chemin résolu : [`modifier`] compte sous celui-là, d'où qu'on l'appelle.
+pub fn ecritures(r: &Path) -> u64 {
+    compteur().get(r).copied().unwrap_or_default()
+}
+pub fn toutes_les_ecritures() -> u64 {
+    compteur().values().sum()
+}
 pub fn modifier<T>(r: &Path, operation: impl FnOnce(&mut Registre) -> Resultat<T>) -> Resultat<T> {
     let d = preparer(r)?;
     let _v = verrou(&d, "ecriture")?;
@@ -150,6 +164,8 @@ pub fn modifier<T>(r: &Path, operation: impl FnOnce(&mut Registre) -> Resultat<T
         registre: reg,
     };
     deposer(&d.join("registre.json"), &serde_json::to_vec_pretty(&f)?)?;
+    let resolu = fs::canonicalize(r).unwrap_or_else(|_| r.to_owned());
+    *compteur().entry(resolu).or_default() += 1;
     Ok(v)
 }
 pub fn cle(r: &Path, p: &Path) -> Resultat<String> {

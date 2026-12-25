@@ -1,13 +1,13 @@
 //! Les outils de classement maniés dans la fenêtre : ce qui s'y lit, ce qui s'y clique, et
 //! ce qui part vraiment à la corbeille.
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::*;
     use crate::gestionnaire::tests::{dossier, lire, ranger};
 
     /// Une corbeille qui retire vraiment les fichiers, et refuse après `reste` réussites.
     #[derive(Clone)]
-    struct Panier {
+    pub struct Panier {
         dossier: PathBuf,
         jetes: Arc<AtomicUsize>,
         reste: Arc<AtomicUsize>,
@@ -25,7 +25,7 @@ mod tests {
         }
     }
     impl Panier {
-        fn jetes(&self) -> usize {
+        pub fn jetes(&self) -> usize {
             self.jetes.load(Ordering::Relaxed)
         }
         fn refuser_apres(&self, n: usize) {
@@ -44,15 +44,15 @@ mod tests {
     }
 
     /// La fenêtre de la bibliothèque, peinte dans 1 400 × 1 600 points.
-    struct Fenetre {
-        ctx: egui::Context,
-        g: Gestionnaire,
-        racine: PathBuf,
-        panier: Panier,
-        peints: Vec<(String, egui::Rect)>,
+    pub struct Fenetre {
+        pub ctx: egui::Context,
+        pub g: Gestionnaire,
+        pub racine: PathBuf,
+        pub panier: Panier,
+        pub peints: Vec<(String, egui::Rect)>,
     }
     impl Fenetre {
-        fn sur(racine: PathBuf) -> Self {
+        pub fn sur(racine: PathBuf) -> Self {
             let ctx = egui::Context::default();
             apparence::installer(&ctx);
             let configuration = Partage::depuis(Err("pas de configuration".into()));
@@ -68,8 +68,15 @@ mod tests {
                 peints: vec![],
             }
         }
-        fn passe(&mut self, evenements: Vec<egui::Event>) {
-            let entree = egui::RawInput {
+        pub fn passe(&mut self, evenements: Vec<egui::Event>) {
+            self.passe_de(evenements, false);
+        }
+        /// Le bouton de fermeture de la fenêtre. Rend vrai si elle se ferme.
+        pub fn fermer(&mut self) -> bool {
+            self.passe_de(vec![], true)
+        }
+        fn passe_de(&mut self, evenements: Vec<egui::Event>, fermer: bool) -> bool {
+            let mut entree = egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(
                     egui::Pos2::ZERO,
                     egui::vec2(1400., 1600.),
@@ -77,8 +84,13 @@ mod tests {
                 events: evenements,
                 ..Default::default()
             };
+            if fermer {
+                let fenetre = entree.viewports.entry(entree.viewport_id).or_default();
+                fenetre.events.push(egui::ViewportEvent::Close);
+            }
+            let mut ouverte = true;
             let mut sortie = self.ctx.run_ui(entree, |ui| {
-                self.g.afficher(ui);
+                ouverte = self.g.afficher(ui);
             });
             sortie.textures_delta.clear();
             fn textes(forme: &egui::Shape, vers: &mut Vec<(String, egui::Rect)>) {
@@ -94,15 +106,16 @@ mod tests {
             for f in &sortie.shapes {
                 textes(&f.shape, &mut self.peints);
             }
+            !ouverte
         }
-        fn montre(&self, morceau: &str) -> bool {
+        pub fn montre(&self, morceau: &str) -> bool {
             self.peints.iter().any(|(t, _)| t.contains(morceau))
         }
         /// Clique le premier texte qui contient `morceau`, puis relit la bibliothèque.
-        fn cliquer(&mut self, morceau: &str) {
+        pub fn cliquer(&mut self, morceau: &str) {
             self.cliquer_ou(morceau, |places| places.next());
         }
-        fn cliquer_le_dernier(&mut self, morceau: &str) {
+        pub fn cliquer_le_dernier(&mut self, morceau: &str) {
             self.cliquer_ou(morceau, |places| places.last());
         }
         fn cliquer_ou(
@@ -129,15 +142,15 @@ mod tests {
             lire(&mut self.g);
             self.passe(vec![]);
         }
-        fn textes(&self) -> Vec<&str> {
+        pub fn textes(&self) -> Vec<&str> {
             self.peints.iter().map(|(t, _)| t.as_str()).collect()
         }
-        fn choisir(&mut self, v: &Path) {
+        pub fn choisir(&mut self, v: &Path) {
             self.g.choisies = vec![v.to_owned()];
             self.passe(vec![]);
         }
         /// Suppr sur la capture, puis la confirmation si la fenêtre la demande.
-        fn supprimer(&mut self, v: &Path) {
+        pub fn supprimer(&mut self, v: &Path) {
             self.choisir(v);
             self.g.faire(Geste::Jeter);
             lire(&mut self.g);
@@ -146,7 +159,7 @@ mod tests {
                 self.cliquer(tr().classement.corbeille);
             }
         }
-        fn finir(self) {
+        pub fn finir(self) {
             let _ = std::fs::remove_dir_all(&self.racine);
             let _ = std::fs::remove_dir_all(&self.panier.dossier);
         }
@@ -154,7 +167,7 @@ mod tests {
 
     /// Ajoute une flèche au document, comme un enregistrement de l'éditeur : la version d'avant
     /// et celle d'après entrent au registre.
-    fn annoter(r: &Path, v: &Path) {
+    pub fn annoter(r: &Path, v: &Path) {
         let f = Fichiers::de(r, v).unwrap();
         catalogue::observer(r, &f, false).unwrap();
         let mut d =
@@ -237,7 +250,7 @@ mod tests {
         f.finir();
     }
 
-    fn lier(r: &Path, v: &Path, document: PathBuf) {
+    pub fn lier(r: &Path, v: &Path, document: PathBuf) {
         let f = Fichiers::de(r, v).unwrap();
         let version = catalogue::Index::default().mettre_a_jour(&f, false).version;
         let usage = Usage {

@@ -455,7 +455,7 @@ impl Composition {
     pub fn cible(&self, k: &Cle, b: &Bloc) -> Option<RectPx> {
         self.correction(k, b.id)
             .and_then(|c| c.cible)
-            .or(b.contenu(&k.langue)?.cible)
+            .or_else(|| b.contenu(&k.langue)?.cible)
     }
     pub fn rendre(&self, k: &Cle, images: &Images) -> Result<Rendu, Incident> {
         if !self.valide() || !self.langues.contains(&k.langue) {

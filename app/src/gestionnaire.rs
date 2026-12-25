@@ -265,6 +265,9 @@ pub struct Gestionnaire {
     lecture_montree: u64,
     lecture: Option<Receiver<Inventaire>>,
     relire_ensuite: bool,
+    /// La bibliothèque, chemin résolu, et les écritures de son registre que montre la dernière
+    /// lecture lancée.
+    registre_lu: (PathBuf, u64),
     recherche: String,
     /// Les captures qui répondent à la recherche, et pour quelle recherche et quelle lecture.
     filtre: (String, u64, Vec<usize>),
@@ -354,6 +357,7 @@ impl Gestionnaire {
             lecture_montree: 0,
             lecture: None,
             relire_ensuite: false,
+            registre_lu: Default::default(),
             recherche: String::new(),
             filtre: (String::new(), 0, Vec::new()),
             vue_du_filtre: Vue::Toutes,
@@ -410,6 +414,10 @@ impl Gestionnaire {
         }
         let (envoi, recu) = mpsc::channel();
         let racine = self.bibliotheque.racine().to_path_buf();
+        // Compté avant de lire : ce qui s'écrit pendant la lecture en demande une autre.
+        let resolue = racine.canonicalize().unwrap_or_else(|_| racine.clone());
+        self.registre_lu = (resolue, 0);
+        self.registre_a_jour();
         let ctx = self.ctx.clone();
         let hote = self.hote;
         let persister = !self.configuration.profils().confidentiel();
@@ -444,6 +452,11 @@ impl Gestionnaire {
             Ok(_) => self.lecture = Some(recu),
             Err(e) => self.signaler((tr().bibliotheque.ne_se_relit_pas)(&e.to_string())),
         }
+    }
+
+    /// Le registre montré comprend toutes les écritures faites jusqu'ici.
+    fn registre_a_jour(&mut self) {
+        self.registre_lu.1 = catalogue::ecritures(&self.registre_lu.0);
     }
 
     /// Ce que la fenêtre demande à la chaîne depuis la dernière fois.
@@ -813,19 +826,8 @@ impl Gestionnaire {
             Geste::Guides => self.mode_operatoire = Some(mode_operatoire::Dialogue::new(vec![])),
             Geste::Comparer => {
                 if let [a, b] = self.choisies.as_slice() {
-                    let source = |p: &std::path::Path| {
-                        crate::comparaison::Source::fichier(p, &self.configuration)
-                    };
-                    match source(a).and_then(|a| Ok((a, source(b)?))) {
-                        Ok((a, b)) => {
-                            self.comparaison = Some(crate::comparaison::Comparaison::nouvelle(
-                                a,
-                                b,
-                                &self.configuration,
-                            ))
-                        }
-                        Err(e) => self.signaler(e),
-                    }
+                    let (a, b) = (a.clone(), b.clone());
+                    self.comparer_les_fichiers(&a, &b);
                 }
             }
             Geste::Copier => self.copier(),
@@ -949,7 +951,7 @@ impl Gestionnaire {
     }
 
     /// Ce qui retient `fiche` hors de la corbeille, et si le bilan doit se confirmer d'abord :
-    /// le registre la connaît, ou une suppression s'est arrêtée en route.
+    /// le registre la connaît, une suppression s'est arrêtée en route, ou elle est épinglée.
     fn retenue(&self, fiche: &Fiche) -> (Vec<Motif>, bool) {
         let r = self.bibliotheque.racine();
         let Ok(reg) = catalogue::lire(r) else {
@@ -968,7 +970,9 @@ impl Gestionnaire {
         if self.ouverte.as_ref() == Some(&fiche.visible) && !motifs.contains(&Motif::Ouverte) {
             motifs.insert(0, Motif::Ouverte);
         }
-        (motifs, bilan.reprise || connue)
+        // Épinglée, elle ne part pas d'un coup : le bilan le dit d'abord.
+        let epinglee = crate::epingle::atelier::epinglee(&self.ctx, &fiche.visible);
+        (motifs, bilan.reprise || connue || epinglee)
     }
 
     fn jeter(&mut self) {
@@ -1056,6 +1060,20 @@ impl Gestionnaire {
             Err(e) => self.signaler(e),
         }
         self.relire();
+    }
+
+    fn comparer_les_fichiers(&mut self, a: &Path, b: &Path) {
+        let source = |p| crate::comparaison::Source::fichier(p, &self.configuration);
+        match source(a).and_then(|a| Ok((a, source(b)?))) {
+            Ok((a, b)) => {
+                self.comparaison = Some(crate::comparaison::Comparaison::nouvelle(
+                    a,
+                    b,
+                    &self.configuration,
+                ))
+            }
+            Err(e) => self.signaler(e),
+        }
     }
 
     fn restaurer(&mut self) {
@@ -2103,11 +2121,21 @@ impl Gestionnaire {
         }
     }
 
+    /// Vrai, une seule fois, si se fermer perdrait un travail : la fenêtre dit lequel, et
+    /// comment le garder.
+    pub fn retient_la_fermeture(&mut self) -> bool {
+        self.saisie_retient_la_fermeture() || self.studio.as_mut().is_some_and(|a| a.retenir())
+    }
+
     /// Dessine la fenêtre. Rend faux quand elle doit se fermer.
     pub fn afficher(&mut self, ui: &mut egui::Ui) -> bool {
         let ctx = ui.ctx().clone();
         if ctx.input(|i| i.viewport().close_requested()) {
-            self.fermer = true;
+            if self.retient_la_fermeture() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            } else {
+                self.fermer = true;
+            }
         }
         self.suivre_le_disque(&ctx);
         if let Some(a) = &mut self.relecture {
@@ -2194,11 +2222,14 @@ impl Gestionnaire {
             return !self.fermer;
         }
         if let Some(v) = &mut self.studio {
+            let retenu = v.retenu();
             if !egui::CentralPanel::default()
                 .show(ui, |ui| v.afficher(ui, &self.configuration))
                 .inner
             {
                 self.studio = None;
+                // Abandonnée quand la fenêtre se fermait : elle se ferme.
+                self.fermer |= retenu;
                 ctx.request_repaint();
             }
             return !self.fermer;
@@ -2284,7 +2315,9 @@ impl Gestionnaire {
     /// depuis la dernière image.
     fn suivre_le_disque(&mut self, ctx: &egui::Context) {
         let a_la_main = ctx.input(|i| i.viewport().focused.unwrap_or(false));
-        if a_la_main && !self.avait_la_main {
+        // Un guide, une composition, un ticket ou l'éditeur ont pu écrire le registre depuis.
+        let perimee = catalogue::ecritures(&self.registre_lu.0) != self.registre_lu.1;
+        if a_la_main && !self.avait_la_main || perimee {
             self.relire();
         }
         self.avait_la_main = a_la_main;

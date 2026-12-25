@@ -687,13 +687,13 @@
         "Dans **Charte**, définissez le fond, les couleurs, la typographie et les espacements. Choisissez une disposition, par exemple une grille ou une comparaison. **Reprendre cette charte** copie celle d’une autre composition du projet.",
         "Dans **Éléments**, combinez titres, images et détails agrandis. Sélectionnez avec **Maj**, déplacez avec les flèches et redimensionnez avec **Alt**. **Tracer la cible** désigne sur la capture la zone à agrandir. **Verrouiller** retient la place d’un élément dans chaque variante."
       ],
-      "note": "Le projet garde des liens vers les prises. Une source absente ou modifiée suspend les visuels concernés. Un masque sur la cible empêche l’agrandissement."
+      "note": "Le projet garde des liens vers les prises. Si l’une n’est qu’en mémoire, **Enregistrer la capture** la lie. Une source absente ou modifiée suspend les visuels concernés. Un masque sur la cible empêche l’agrandissement."
     },
     "variantes": {
       "titre": "Décliner les formats et les langues",
       "intro": "Produisez par exemple six visuels avec trois formats et deux langues.",
       "etapes": [
-        "Dans **Composition**, ajoutez paysage, carré et portrait puis les deux langues. Renseignez les textes locaux et marquez comme communs les seuls contenus à partager.",
+        "Dans **Composition**, ajoutez paysage, carré et portrait puis les deux langues. Renseignez les textes locaux et marquez comme communs les seuls contenus à partager. Pour un détail agrandi, acceptez la cible proposée dans l’autre langue ou tracez-la.",
         "Passez en portrait. Si le titre déborde, ajustez ses retours à la ligne ou choisissez **Proposer une taille qui tient**. Si aucune taille ne convient, une autre disposition est proposée pour ce seul visuel. Rétablissez le placement partagé pour annuler une exception.",
         "Vérifiez le lot, rangé par format puis par langue, et exportez. Pour réutiliser la mise en page, ouvrez **Charte**, choisissez **Ranger comme modèle** et donnez-lui un nom. **Nouvelle composition** repart de ce modèle."
       ],
@@ -724,7 +724,7 @@
       "intro": "Appliquez les mêmes critères à plusieurs systèmes sans confondre leurs échelles.",
       "etapes": [
         "Dans **Mesurer**, ouvrez le fichier de règles. Confirmez la plateforme d’origine de chaque vue et ses pixels par unité logique.",
-        "Vérifiez une couleur ou une distance connue. Relisez les résultats et les cas indéterminés avant de conserver la revue dans un dossier neuf.",
+        "Vérifiez une couleur ou une distance connue. Relisez les résultats et les cas indéterminés avant de conserver la revue dans un dossier neuf. L’historique nomme la capture de chaque revue : rouvrez-la pour revoir ses repères.",
         "Pour automatiser, remplacez les chemins et les densités de l’exemple par ceux de vos captures. Comparez les schémas produits par système."
       ],
       "note": "Le profil Confidentiel empêche l’enregistrement de la revue. Une règle sans mesure fiable demande une vérification manuelle."

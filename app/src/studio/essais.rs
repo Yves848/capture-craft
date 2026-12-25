@@ -98,8 +98,11 @@ pub(super) mod tests {
                     egui::Shape::Mesh(m) if m.texture_id != egui::TextureId::default() => {
                         self.toile = self.toile.union(m.calc_bounds());
                     }
+                    // Le panneau, à droite, a aussi ses images : les extraits d'une cible.
                     egui::Shape::Rect(r) if r.brush.is_some() => {
-                        self.toile = self.toile.union(r.rect);
+                        if r.rect.max.x < 1230. {
+                            self.toile = self.toile.union(r.rect);
+                        }
                     }
                     egui::Shape::Rect(r) if !r.stroke.is_empty() => self.cadres.push(r.rect),
                     _ => {}
@@ -139,20 +142,20 @@ pub(super) mod tests {
             let ou = ou.unwrap_or_else(|| panic!("« {texte} » absent : {:?}", self.textes()));
             self.poser(&[ou.1.center()]);
         }
-        fn choisir(&mut self, ids: &[Id]) {
+        pub fn choisir(&mut self, ids: &[Id]) {
             self.a.selection.clear();
             for &id in ids {
                 self.a.selectionner(id, true);
             }
             self.passe(vec![]);
         }
-        fn blocs(&self) -> Vec<Id> {
+        pub fn blocs(&self) -> Vec<Id> {
             let s = &self.a.projet.actuel;
             let p = &s.pages[self.a.page];
             p.blocs.iter().chain(&s.communs).map(|b| b.id).collect()
         }
         /// La place de chaque élément dans chaque visuel.
-        fn places(&self) -> BTreeMap<(Cle, Id), RectPx> {
+        pub fn places(&self) -> BTreeMap<(Cle, Id), RectPx> {
             let s = &self.a.projet.actuel;
             let mut v = BTreeMap::new();
             for k in s.cles() {
@@ -176,7 +179,7 @@ pub(super) mod tests {
             }
         }
         /// Les visuels qui signalent `incident`.
-        fn signalent(&self, incident: Incident) -> Vec<Cle> {
+        pub fn signalent(&self, incident: Incident) -> Vec<Cle> {
             let s = &self.a.projet.actuel;
             let porte = |k: &Cle| {
                 let r = s.rendre(k, &self.a.images).unwrap();
@@ -366,7 +369,7 @@ pub(super) mod tests {
 
     /// Le centre de la cible, tel que l'aperçu la montre : un point de la capture est à
     /// l'échelle et à la place de l'image dessinée, habillage compris.
-    fn point_de_la_source(f: &Table, parent: Id, x: f32, y: f32) -> Pos2 {
+    pub fn point_de_la_source(f: &Table, parent: Id, x: f32, y: f32) -> Pos2 {
         let (l, h) = (320., 200.);
         let z = f.ici()[&parent];
         let k = f.toile.width() / 640.;
@@ -476,7 +479,7 @@ pub(super) mod tests {
         assert!(f.a.selection.contains(&detail));
     }
 
-    fn zone(x: u32, y: u32, largeur: u32, hauteur: u32) -> RectPx {
+    pub fn zone(x: u32, y: u32, largeur: u32, hauteur: u32) -> RectPx {
         RectPx {
             x,
             y,
@@ -485,7 +488,7 @@ pub(super) mod tests {
         }
     }
     /// Une capture au motif visé, son agrandissement, et la même capture où il a bougé.
-    fn avec_un_detail(nom: &str) -> (Table, PathBuf, [Id; 2]) {
+    pub fn avec_un_detail(nom: &str) -> (Table, PathBuf, [Id; 2]) {
         let dossier = std::env::temp_dir().join(format!("ccraft-{nom}-{}", std::process::id()));
         std::fs::create_dir_all(&dossier).unwrap();
         let poser = |n: &str, z| {
@@ -511,13 +514,13 @@ pub(super) mod tests {
                 .ajouter(0, Nature::Detail(parent), Some(contenu));
         (f, dossier, [parent, detail])
     }
-    fn cible_de(f: &Table, id: Id) -> RectPx {
+    pub fn cible_de(f: &Table, id: Id) -> RectPx {
         let s = &f.a.projet.actuel;
         let mut blocs = s.pages[f.a.page].blocs.iter();
         s.cible(&f.a.cle(), blocs.find(|b| b.id == id).unwrap())
             .unwrap()
     }
-    fn autour(z: RectPx, attendu: RectPx) -> bool {
+    pub fn autour(z: RectPx, attendu: RectPx) -> bool {
         z.x.abs_diff(attendu.x) <= 2 && z.y.abs_diff(attendu.y) <= 2
     }
 

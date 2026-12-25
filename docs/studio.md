@@ -6,9 +6,17 @@ formats et les langues. **Éléments** gère les calques, les contenus localisé
 et les détails. **Charte** rassemble fonds, palette, typographie et espacements.
 
 - Une capture est liée au document et à son origine vérifiée, ou à un PNG
-  autonome. Le Studio ne prend pas de PNG identifié comme original. Les
-  masques précèdent toute mise en page. Un fichier manquant ou modifié
-  suspend les visuels concernés. Un document non enregistré reste en mémoire.
+  autonome. Un PNG que l’éditeur a annoté se lie par son document, jamais par
+  l’image d’origine. Les masques précèdent toute mise en page. Un fichier
+  manquant ou modifié suspend les visuels concernés, et le Studio nomme
+  l’élément, ou le fond, et son fichier. Annoter un PNG déjà lié le modifie :
+  **Remplacer la source** par ce même PNG prend alors son document.
+- Une capture collée, ou annotée sans être enregistrée, n’existe qu’en mémoire.
+  La composition ne peut pas la lier. **Enregistrer la capture**, au bas du
+  Studio, l’enregistre comme l’éditeur le ferait, puis la lie.
+- Une composition modifiée retient une fois la fermeture de sa fenêtre et
+  l’ouverture d’une autre capture. L’enregistrer, ou abandonner les
+  modifications, reprend ce qui attendait.
 - Le décor n’identifie pas la plateforme de provenance. Le navigateur
   commence sans adresse. Une adresse contenant des paramètres, un chemin
   privé reconnaissable ou un secret suspend la sortie.
@@ -31,11 +39,17 @@ et les détails. **Charte** rassemble fonds, palette, typographie et espacements
 - Le détail possède une cible en pixels de sa source et un emplacement
   dans le visuel. **Tracer la cible** la dessine sur la capture. Elle s’y
   déplace et s’y taille ensuite, et un trait la relie à son agrandissement.
-  Un masque sur la cible bloque l’agrandissement.
+  Un masque sur la cible bloque l’agrandissement. Son cadre reste vide tant
+  que **Vérifié dans cette langue** n’est pas coché.
+- Une langue où la cible manque la reçoit d’un tracé, sans que rien d’autre
+  bouge. Le Studio cherche aussi dans la capture de cette langue la cible d’une
+  autre, et montre les deux extraits. Rien n’est placé ni vérifié sans un geste.
 - Après remplacement d’une capture, le Studio cherche la cible dans chaque
   page et chaque langue où elle sert. Il montre l’ancien extrait et le
-  nouveau côte à côte. **Placer la cible ici** l’accepte. Sans zone assez
-  ressemblante, ou sans ancienne version protégée fiable, tracer la cible.
+  nouveau côte à côte. **Placer la cible ici** l’accepte. Plusieurs zones
+  ressemblantes portent un numéro, le même sur la capture et dans le panneau.
+  Sans zone assez ressemblante, ou sans ancienne version protégée fiable,
+  tracer la cible.
 - Vérifier les contenus par langue. Seul un contenu explicitement commun
   peut servir dans plusieurs langues. Les retours à la ligne restent
   manuels. La proposition de taille respecte le minimum de la charte.
@@ -48,6 +62,9 @@ et les détails. **Charte** rassemble fonds, palette, typographie et espacements
   **Reprendre cette charte** copie ses réglages, ses logos et son fond dans la
   composition ouverte. L’autre composition ne change jamais. Une charte garde
   cinq couleurs : importer une palette plus longue le dit.
+- Les noms de la composition, des formats, du projet, du modèle et de la charte
+  s’écrivent en lettres sans accent, chiffres, tirets et soulignés, et
+  commencent par une lettre. Le champ dit la règle quand il refuse une frappe.
 - **Enregistrer sous…** garde le travail privé. Ranger les ressources
   graphiques avec le projet copie ses logos et fonds PNG dans un nouveau
   dossier. Les captures restent liées. **Exporter un modèle sans contenu…**

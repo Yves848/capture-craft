@@ -265,7 +265,7 @@ impl Inspecteur {
                     etiquette(pos(u) + Vec2::new(0., 18.), ["A", "B", "C"][i], SOMBRE);
                 }
                 let milieu = pos(lignes[0].0).lerp(pos(lignes[0].1), 0.5);
-                etiquette(milieu - Vec2::new(0., 20.), &c.texte(), SOMBRE);
+                etiquette(milieu - Vec2::new(0., 20.), &lue(c), SOMBRE);
             });
     }
 }

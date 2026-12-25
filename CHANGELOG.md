@@ -109,15 +109,27 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - Des règles de classement qui se contredisent sont nommées, à l’écran, à la prise et
   dans `ccraft`. Le pied compte les captures affichées dès qu’un filtre est actif, et
   `ccraft bibliotheque doublons` ne manque plus deux fichiers identiques (#153, #154, #159).
+- Les usages d’une capture paraissent dès qu’un guide ou une composition s’enregistre, sans
+  redémarrer. Le nettoyage dit qu’une capture est épinglée (#156, #157).
+- **Images proches** : un PNG local se nomme et se compare à un résultat, avec leur
+  ressemblance. Il n’entre pas dans la bibliothèque (#155).
+- Rien ne se perd plus sans un mot : une saisie de **Classer** attend d’être appliquée, une
+  composition modifiée ou une saisie retiennent la fermeture et **Quitter**, et une prise en
+  mémoire attend si le dialogue d’enregistrement est annulé (#136, #143, #152).
 - **Studio** : verrouiller un élément ne le déplace plus, et le verrou peut ne valoir que
   pour une variante. **Aligner en haut** et **Répartir en hauteur** s’ajoutent. Une autre
   disposition est proposée quand un texte ne tient pas (#145, #148).
+- La cible d’un agrandissement se trace ou se retrouve dans chaque langue. Une capture restée
+  en mémoire s’enregistre depuis le Studio, sans perdre la composition (#143, #149).
 - La cible d’un agrandissement se trace sur la capture et le trait y mène. Après un
   remplacement, l’ancienne et la nouvelle cible se comparent (#146, #149).
 - La charte d’une autre composition du projet se reprend sur demande (#147).
 - **Mesurer** : taille, graisse, interligne et ligne de base ne changent plus avec un
   accent ou un jambage. Centre et espacement se mesurent aussi en hauteur, et un
   contrôle incomplet dit pourquoi (#139, #141).
+- Chaque revue de **Mesurer** nomme sa capture et ne se dessine que sur elle. Les mesures
+  s’affichent avec une virgule en français, sauf dans l’image annotée (#141).
+- Sous Sway, une capture glissée vers une autre application y arrive (#152).
 - **Simplifier la capture** repère boutons, icônes et images sur un écran sombre comme sur
   un clair, à 1× et à 2×. Les colonnes d’un tableau restent séparées (#116, #123).
 - Une forme désignée par une flèche, un encadrement ou un numéro reste visible. Dans un

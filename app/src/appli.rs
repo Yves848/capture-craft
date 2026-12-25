@@ -218,6 +218,7 @@ use crate::vue::{self, Commande, Geometrie, Placement, Vue};
 mod espaces;
 pub(crate) mod partage;
 mod profils;
+mod studio;
 pub mod sur_l_ecran;
 pub(crate) use profils::nom_du_profil;
 use profils::{AUTRES_OUTILS, PERSONNALISER, PROFILS};
@@ -282,6 +283,8 @@ struct Capture {
     /// Ne peut que devenir plus restrictif au cours de cette capture.
     confidentielle: bool,
     prise: Option<crate::selection::DerniereZone>,
+    /// Une prise défilante, multizone ou actualisée que rien n'a encore écrite : la quitter la
+    /// perd, même sans annotation.
     nouvelle_revision: bool,
     /// Ce que les pages y ont lu : les rouvrir ne relit que ce qui a changé.
     lecture_des_pages: crate::defilement::LectureDesPages,
@@ -458,6 +461,9 @@ pub struct Appli {
     damier: Option<egui::TextureHandle>,
     message: Option<Message>,
     en_attente: Option<EnAttente>,
+    /// Ce qui s'ouvrira dès que l'éditeur sera libre : une prise en mémoire dont l'enregistrement
+    /// qui la précédait ne s'est pas fait, ou une capture demandée pendant une composition.
+    a_reprendre: Option<Source>,
     /// Le dialogue de fichiers ouvert.
     dialogue: Option<Dialogue<SuiteDuDialogue>>,
     /// Ce qu'on a demandé pendant qu'un dialogue était ouvert : fait une fois qu'on y a
@@ -572,6 +578,7 @@ impl Appli {
             damier: None,
             message: None,
             en_attente: None,
+            a_reprendre: None,
             dialogue: None,
             apres_le_dialogue: None,
             fermeture_permise: false,
@@ -669,6 +676,8 @@ impl Appli {
         }
         if self.dialogue_ouvert() {
             self.apres_le_dialogue = Some(EnAttente::Fermer);
+        } else if self.studio.as_mut().is_some_and(|a| a.retenir()) {
+            // Le Studio dit ce qui se perdrait, et reprend la fermeture une fois refermé.
         } else if self.a_perdre() {
             self.en_attente = Some(EnAttente::Fermer);
         } else {
@@ -681,6 +690,9 @@ impl Appli {
     pub fn attend_une_reponse(&self) -> bool {
         if let Some(a) = &self.montage {
             return a.attend_une_reponse();
+        }
+        if self.studio.as_ref().is_some_and(|a| a.retenu()) {
+            return true;
         }
         let au_dialogue = self.dialogue.as_ref().and_then(|d| match &d.suite {
             SuiteDuDialogue::Enregistrer(ensuite) => ensuite.as_ref(),
@@ -749,8 +761,15 @@ impl Appli {
     // --- Ouvrir, enregistrer, exporter, copier -----------------------------------------
 
     fn ouvrir(&mut self, source: Source) {
+        // Ce qu'on demande en dernier l'emporte.
+        self.a_reprendre = None;
         if self.dialogue_ouvert() {
             self.apres_le_dialogue = Some(EnAttente::Ouvrir(source));
+        } else if let Some(a) = &mut self.studio
+            && a.modifie()
+        {
+            a.faire_attendre();
+            self.a_reprendre = Some(source);
         } else if self.a_perdre() {
             self.en_attente = Some(EnAttente::Ouvrir(source));
         } else {
@@ -804,7 +823,8 @@ impl Appli {
                 if let Some((zone, prive)) = revision {
                     capture.prise = zone;
                     capture.confidentielle = prive;
-                    capture.nouvelle_revision = true;
+                    // Celle de Mesurer sert à lire des mesures : sans annotation, rien à perdre.
+                    capture.nouvelle_revision = !direct;
                 }
                 self.illustration = None;
                 self.maquette = None;
@@ -881,6 +901,10 @@ impl Appli {
                         }
                     }
                 }
+            } else if let SuiteDuDialogue::Enregistrer(ensuite) = suite
+                && self.apres_le_dialogue.is_none()
+            {
+                self.remettre(ensuite);
             }
         }
         if self.dialogue_ouvert() {
@@ -904,10 +928,28 @@ impl Appli {
             Ok(nom) => capture.edition.renommer_l_origine(&ancien, &nom),
             Err(erreur) => {
                 self.signaler((tr().editeur.impossible_d_enregistrer)(&erreur));
+                self.remettre(ensuite);
                 return;
             }
         }
-        self.enregistrer_puis(ensuite);
+        if !self.enregistrer_puis(ensuite)
+            && let Some(capture) = &mut self.capture
+        {
+            // Rien n'est écrit là : elle n'a toujours pas de fichier, et la prochaine demande
+            // redit où. Gardé, cet endroit la ferait passer pour enregistrée.
+            capture.ouvert.chemin = None;
+        }
+    }
+
+    /// L'enregistrement qui devait précéder `ensuite` ne s'est pas fait. Fermer ou ouvrir un
+    /// fichier se redemande ; une prise en mémoire n'est nulle part ailleurs, et se garde.
+    fn remettre(&mut self, ensuite: Option<EnAttente>) {
+        if let Some(EnAttente::Ouvrir(source)) = ensuite
+            && !matches!(source, Source::Fichier(_))
+        {
+            self.a_reprendre = Some(source);
+            self.contexte.request_repaint();
+        }
     }
 
     /// Enregistre le document. Rend vrai s'il l'est déjà, faux s'il ne l'est pas, ou pas
@@ -918,10 +960,11 @@ impl Appli {
     }
 
     /// Enregistre, puis fait `ensuite` — tout de suite, ou une fois qu'on a dit où. Un échec,
-    /// ou un dialogue annulé, y renonce.
+    /// ou un dialogue annulé, y renonce, sauf pour une prise en mémoire ([`Self::remettre`]).
     fn enregistrer_puis(&mut self, ensuite: Option<EnAttente>) -> bool {
         if self.confidentielle() {
             self.ouvrir_apercu(partage::But::Exporter);
+            self.remettre(ensuite);
             return false;
         }
         // Sur l'écran figé, ranger finit la session : c'est la chaîne qui écrit.
@@ -935,6 +978,7 @@ impl Appli {
         };
         if let Err(raison) = capture.edition.valider_texte() {
             self.signaler((tr().editeur.texte_en_cours_ne_s_ecrit_pas)(&raison));
+            self.remettre(ensuite);
             return false;
         }
         if capture.ouvert.chemin.is_none()
@@ -957,6 +1001,7 @@ impl Appli {
                 Ok(nom) => capture.edition.renommer_l_origine(&ancien, &nom),
                 Err(erreur) => {
                     self.signaler((tr().editeur.impossible_d_enregistrer)(&erreur));
+                    self.remettre(ensuite);
                     return false;
                 }
             }
@@ -973,6 +1018,8 @@ impl Appli {
         let enregistree = self.ecrire_le_document();
         if enregistree {
             self.poursuivre(ensuite);
+        } else {
+            self.remettre(ensuite);
         }
         enregistree
     }
@@ -1839,7 +1886,9 @@ impl Appli {
             a.demander_fermeture();
             return;
         }
-        if !self.fermeture_permise && (self.a_perdre() || self.dialogue_ouvert()) {
+        if !self.fermeture_permise
+            && (self.a_perdre() || self.dialogue_ouvert() || self.studio_retient())
+        {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.demander_la_fermeture();
         } else {
@@ -1848,6 +1897,13 @@ impl Appli {
     }
 
     fn confirmation(&mut self, ctx: &egui::Context) {
+        if self.en_attente.is_none()
+            && !self.dialogue_ouvert()
+            && self.apercu_partage.is_none()
+            && let Some(source) = self.a_reprendre.take()
+        {
+            self.ouvrir(source);
+        }
         // L'import d'un tampon peut être ouvert : la question attend qu'on y ait répondu.
         if self.en_attente.is_none() || self.dialogue_ouvert() {
             return;
@@ -1870,7 +1926,10 @@ impl Appli {
                 match choix {
                     Reponse::Annuler => {}
                     Reponse::Autre => self.poursuivre(suite),
-                    Reponse::Principale => self.ouvrir_apercu(partage::But::Exporter),
+                    Reponse::Principale => {
+                        self.ouvrir_apercu(partage::But::Exporter);
+                        self.remettre(suite);
+                    }
                 }
             }
             return;
@@ -3166,11 +3225,13 @@ impl Appli {
                     self.aplatie(&self.configuration.tampon(SortieDeLImage::Enregistrement))
                     && let Some(c) = &self.capture
                 {
-                    let a = crate::comparaison::Source::nouvelle(
+                    let mut a = crate::comparaison::Source::nouvelle(
                         image,
                         c.ouvert.nom().to_owned(),
                         Some(c.edition.document().clone()),
                     );
+                    // Ce qu'on y épingle nomme sa capture : la bibliothèque le dit avant de la jeter.
+                    a.chemin = c.visible().map(Path::to_path_buf);
                     self.recette = Some(crate::recette::Atelier::nouveau(a, &self.configuration));
                 }
             }
@@ -3240,21 +3301,7 @@ impl Appli {
                 cle: AUTRES_SORTIES,
                 index: 11,
             } => {
-                if let Some(c) = &self.capture {
-                    match crate::studio::Atelier::editeur(
-                        c.edition.document(),
-                        &c.ouvert.origine,
-                        c.ouvert
-                            .chemin
-                            .as_deref()
-                            .filter(|p| p.is_file() && !c.edition.est_modifie()),
-                        &self.configuration,
-                        self.confidentielle(),
-                    ) {
-                        Ok(s) => self.studio = Some(s),
-                        Err(e) => self.signaler(crate::studio::incident(e).to_owned()),
-                    }
-                }
+                self.ouvrir_le_studio();
             }
             Evenement::Clic {
                 cle: AUTRES_SORTIES,
@@ -5386,16 +5433,7 @@ impl Appli {
             }
             return !self.fermer;
         }
-        if self.en_attente.is_none()
-            && let Some(a) = &mut self.studio
-        {
-            if !egui::CentralPanel::default()
-                .show(ui, |ui| a.afficher(ui, &self.configuration))
-                .inner
-            {
-                self.studio = None;
-                ctx.request_repaint();
-            }
+        if self.montrer_le_studio(ui) {
             return !self.fermer;
         }
         if self.en_attente.is_none()
@@ -6193,7 +6231,7 @@ mod tests {
     use crate::gestionnaire::Requete;
     use crate::modele::Reglages;
 
-    fn dossier(nom: &str) -> PathBuf {
+    pub(super) fn dossier(nom: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!(
             "capture-craft-editeur-{}-{nom}",
             std::process::id()
@@ -6203,7 +6241,7 @@ mod tests {
     }
 
     /// Range une capture de `application`, prise à 14 h `minute`, et rend son image visible.
-    fn ranger(racine: &Path, minute: u8, application: &str) -> PathBuf {
+    pub(super) fn ranger(racine: &Path, minute: u8, application: &str) -> PathBuf {
         ranger_de(racine, minute, application, 40, 30)
     }
 
@@ -6486,7 +6524,7 @@ mod tests {
     }
 
     /// L'éditeur, sur une image collée et annotée : l'enregistrer demande où.
-    fn collee(ctx: &egui::Context, nom: &str) -> (Appli, PathBuf) {
+    pub(super) fn collee(ctx: &egui::Context, nom: &str) -> (Appli, PathBuf) {
         apparence::installer(ctx);
         let racine = dossier(nom);
         std::fs::create_dir_all(&racine).unwrap();
@@ -6551,6 +6589,92 @@ mod tests {
             assert!(!appli.attend_une_reponse());
         }
         assert!(racine.join("collee.json").exists());
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Une prise faite pour Mesurer, de `cote` pixels de large.
+    fn mesuree(cote: u32) -> Source {
+        let image = ImageRvba::new(cote, 60, vec![180; (cote * 60 * 4) as usize]).unwrap();
+        let quand = Horodatage::new(2026, 12, 8, 15, 2, 0).unwrap();
+        let provenance = Provenance {
+            date: "2026-12-08T15:02:00+01:00".into(),
+            application: None,
+            fenetre: None,
+        };
+        let v = crate::volante::Volante::nouvelle(&image, quand, provenance, |_| None).unwrap();
+        Source::Mesures(Box::new(crate::actualisation::Prise::de(v, None)))
+    }
+    fn largeur(appli: &Appli) -> u32 {
+        appli
+            .capture
+            .as_ref()
+            .unwrap()
+            .ouvert
+            .origine
+            .image()
+            .largeur()
+    }
+
+    /// Une prise mesurée sans rien y ajouter ne demande pas d'enregistrer des annotations :
+    /// il n'y en a pas. Une cote conservée, elle, se demande.
+    #[test]
+    fn une_prise_mesuree_ne_demande_rien_sans_annotation() {
+        let ctx = egui::Context::default();
+        let mut appli = Appli::new(&ctx, None, Ok(dossier("mesuree")), sans_configuration());
+        appli.ouvrir(mesuree(90));
+        assert!(appli.mesures.take().is_some(), "Mesurer s'ouvre dessus");
+        appli.ouvrir(mesuree(91));
+        assert!(appli.en_attente.is_none(), "rien n'est à perdre");
+        assert_eq!(largeur(&appli), 91);
+        annoter(&mut appli);
+        appli.ouvrir(mesuree(92));
+        assert!(matches!(appli.en_attente, Some(EnAttente::Ouvrir(_))));
+        assert_eq!(largeur(&appli), 91);
+    }
+
+    /// La garde : « Enregistrer », puis le dialogue annulé, et la nouvelle prise, qui n'existe
+    /// qu'en mémoire, attend toujours une réponse. Elle se perdait sans un mot. Un fichier,
+    /// lui, est encore sur le disque : la demande de l'ouvrir s'arrête là.
+    #[test]
+    fn un_dialogue_annule_ne_perd_pas_la_nouvelle_prise() {
+        let ctx = egui::Context::default();
+        let (mut appli, racine) = collee(&ctx, "dialogue-prise-gardee");
+        let safari = ranger(&racine, 7, "Safari");
+        let essai = |appli: &mut Appli, source, choisi: Option<&Path>| {
+            appli.ouvrir(source);
+            let en_attente = appli.en_attente.take();
+            assert!(en_attente.is_some(), "la question se pose");
+            assert!(!appli.enregistrer_puis(en_attente));
+            passe_du_dialogue(appli, &ctx);
+            dialogues::essai::repondre(choisi);
+            passe_du_dialogue(appli, &ctx);
+            repondre(appli, &ctx);
+        };
+        essai(&mut appli, Source::Fichier(safari), None);
+        assert!(appli.en_attente.is_none() && largeur(&appli) == 8);
+        essai(&mut appli, mesuree(90), None);
+        let Some(EnAttente::Ouvrir(Source::Mesures(_))) = &appli.en_attente else {
+            panic!("la prise est perdue");
+        };
+        assert_eq!(largeur(&appli), 8, "l'image collée reste ouverte");
+        // Un endroit où rien ne s'écrit : la prise attend encore.
+        std::fs::write(racine.join("fichier"), "").unwrap();
+        let en_attente = appli.en_attente.take();
+        assert!(!appli.enregistrer_puis(en_attente));
+        passe_du_dialogue(&mut appli, &ctx);
+        dialogues::essai::repondre(Some(&racine.join("fichier/collee.png")));
+        passe_du_dialogue(&mut appli, &ctx);
+        repondre(&mut appli, &ctx);
+        assert!(matches!(appli.en_attente, Some(EnAttente::Ouvrir(_))));
+        // Enregistrée pour de bon, l'image collée laisse la place.
+        let en_attente = appli.en_attente.take();
+        assert!(!appli.enregistrer_puis(en_attente));
+        passe_du_dialogue(&mut appli, &ctx);
+        dialogues::essai::repondre(Some(&racine.join("collee.png")));
+        passe_du_dialogue(&mut appli, &ctx);
+        assert!(racine.join("collee.json").exists());
+        assert_eq!(largeur(&appli), 90);
+        assert!(appli.en_attente.is_none());
         let _ = std::fs::remove_dir_all(&racine);
     }
 

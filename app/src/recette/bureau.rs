@@ -66,9 +66,14 @@ impl Atelier {
             return Err(tr().recette.confidentiel.into());
         }
         let p = atelier::poser(ctx, c, coupe, self.bureau.nom.trim().to_owned());
+        verrou(&p).bureau.origine.clone_from(&self.a.chemin);
         self.bureau.choisir(&p);
         self.bureau.dernier = Some((p, self.selection));
         Ok(())
+    }
+    #[cfg(test)]
+    pub fn epingler_a_l_essai(&mut self, ctx: &egui::Context, c: &Partage) {
+        self.epingler(ctx, c).unwrap();
     }
     pub(super) fn epingles(&mut self, ui: &mut egui::Ui, c: &Partage) {
         let t = &tr().recette;

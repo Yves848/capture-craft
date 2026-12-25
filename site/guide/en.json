@@ -687,13 +687,13 @@
         "In the brand settings, set background, colours, type and spacing. Choose a layout such as a grid or a comparison. **Use this brand** copies the one from another composition in the project.",
         "In elements, combine titles, images and magnified details. Extend selection with **Shift**, move with arrows and resize with **Alt**. **Draw the target** marks the area to magnify on the capture. **Lock** keeps an element in place in every variant."
       ],
-      "note": "Projects link to captures. Missing or changed sources suspend affected visuals. A mask over a target prevents magnification."
+      "note": "Projects link to captures. If one is only in memory, **Save the screenshot** links it. Missing or changed sources suspend affected visuals. A mask over a target prevents magnification."
     },
     "variantes": {
       "titre": "Adapt formats and languages",
       "intro": "Produce six visuals from three formats and two languages.",
       "etapes": [
-        "In composition, add landscape, square and portrait, then both languages. Enter local text and mark only genuinely shared content as common.",
+        "In composition, add landscape, square and portrait, then both languages. Enter local text and mark only genuinely shared content as common. For a magnified detail, accept the target suggested in the other language or draw it.",
         "Switch to portrait. If a title overflows, adjust its line breaks or choose **Suggest a fitting size**. If no size works, another layout is suggested for this visual only. Restore shared placement to remove an exception.",
         "Check the batch, sorted by format then language, and export. To reuse the layout, open **Brand**, choose **Save as template** and give it a name. **New composition** starts from that template."
       ],
@@ -724,7 +724,7 @@
       "intro": "Apply the same criteria across systems while accounting for their different scales.",
       "etapes": [
         "In **Measure**, open the rules file. Confirm the source platform of each view and its pixels per logical unit.",
-        "Check a known colour or distance. Review results and uncertain cases before saving the review in a new folder.",
+        "Check a known colour or distance. Review results and uncertain cases before saving the review in a new folder. The history names the capture of each review: open it again to see its points.",
         "For automation, substitute your paths and densities in this example. Compare the resulting diagrams by platform."
       ],
       "note": "The Confidential profile prevents saving the review. A rule without a reliable measurement needs manual review."

@@ -19,13 +19,15 @@ use ccraft_coeur::{
 use eframe::egui::{
     self, Color32, Frame, Key, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2,
 };
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
 
 pub struct Source {
     pub image: Arc<ImageRvba>,
     tuiles: Vec<(Rect, egui::TextureHandle)>,
     pub nom: String,
+    /// Le fichier d'où elle vient, si elle en a un.
+    pub(crate) chemin: Option<PathBuf>,
     pub(crate) prise: Option<crate::selection::DerniereZone>,
     // La vérification avant export doit aussi reconnaître les masques
     // pixelisés et les annotations coupées dans chaque document.
@@ -56,6 +58,7 @@ impl Source {
             image: Arc::new(image),
             tuiles: Vec::new(),
             nom,
+            chemin: None,
             prise: None,
             document,
         }
@@ -71,11 +74,9 @@ impl Source {
         } else {
             ouvert.origine.image().clone()
         };
-        Ok(Self::nouvelle(
-            image,
-            ouvert.nom().to_owned(),
-            Some(document),
-        ))
+        let mut source = Self::nouvelle(image, ouvert.nom().to_owned(), Some(document));
+        source.chemin = Some(chemin.to_owned());
+        Ok(source)
     }
 
     fn detail(&self) -> String {
@@ -181,6 +182,10 @@ impl Comparaison {
         self.proteger();
         self.regles = r;
         self.recalculer();
+    }
+    #[cfg(test)]
+    pub fn noms(&self) -> [&str; 2] {
+        self.sources.each_ref().map(|s| s.nom.as_str())
     }
     pub fn proteger(&mut self) {
         self.prive = true;

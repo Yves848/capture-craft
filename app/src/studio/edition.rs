@@ -1,20 +1,28 @@
 use super::*;
+/// Un nom de la composition, qui nomme aussi ses fichiers. Une frappe que la règle refuse ne
+/// change rien, et la règle se lit sous le champ jusqu'à la frappe suivante.
 fn champ(ui: &mut egui::Ui, nom: &str, s: &mut String) {
-    ui.horizontal_wrapped(|ui| {
+    let refuse = ui.horizontal_wrapped(|ui| {
         ui.label(nom);
         let mut v = s.clone();
-        if ui
-            .add(
-                egui::TextEdit::singleline(&mut v)
-                    .desired_width(152.)
-                    .char_limit(56),
-            )
-            .changed()
-            && identifiant(&v)
-        {
-            *s = v;
+        let champ = ui.add(
+            egui::TextEdit::singleline(&mut v)
+                .desired_width(152.)
+                .char_limit(56),
+        );
+        let cle = champ.id.with("refus");
+        if champ.changed() {
+            let permis = identifiant(&v);
+            if permis {
+                *s = v;
+            }
+            ui.data_mut(|d| d.insert_temp(cle, !permis));
         }
+        champ.has_focus() && ui.data(|d| d.get_temp(cle)).unwrap_or(false)
     });
+    if refuse.inner {
+        ui.label(tr().studio.regle_du_nom);
+    }
 }
 fn dimensions(ui: &mut egui::Ui, z: &mut RectPx) {
     ui.horizontal_wrapped(|ui| {
@@ -406,6 +414,9 @@ impl Atelier {
             self.ensemble(ui);
             return;
         }
+        self.chercher_dans_une_autre_langue(ui.ctx(), id);
+        let proposees = self.recherches_de(id);
+        let visable = self.viseur(id).is_some();
         let s = &mut self.projet.actuel;
         let position = s
             .places(&k)
@@ -535,7 +546,11 @@ impl Atelier {
                 }
             } else if let Nature::Detail(parent) = b.nature {
                 ui.label(format!("{} · #{parent}", t.origine));
-                let mut cible = s.cible(&k, &b).unwrap_or(RectPx {
+                let connue = s.cible(&k, &b);
+                if connue.is_none() {
+                    ui.label(t.cible_absente);
+                }
+                let mut cible = connue.unwrap_or(RectPx {
                     x: 0,
                     y: 0,
                     largeur: 100,
@@ -543,17 +558,26 @@ impl Atelier {
                 });
                 let ancien = cible;
                 dimensions(ui, &mut cible);
-                if ui.selectable_label(self.viser, t.tracer).clicked() {
+                // Le tracé se fait sur la capture : sans elle, le bouton n'aurait rien à armer.
+                let tracer = egui::Button::selectable(self.viser, t.tracer);
+                if ui.add_enabled(visable, tracer).clicked() {
                     self.viser = !self.viser;
+                    self.guide |= self.viser;
+                }
+                if !visable {
+                    ui.weak(t.cible_sans_capture);
                 }
                 if self.viser {
                     ui.weak(t.tracer_aide);
                 }
                 // Après une nouvelle image : ce que la cible montrait, et où cela se retrouve.
                 let mut reprise = None;
-                for (n, r) in self.recherches.iter().enumerate().filter(|(_, r)| {
-                    (r.page, &r.langue, r.id, r.cible) == (k.page, &k.langue, id, cible)
-                }) {
+                for n in proposees {
+                    let r = &self.recherches[n];
+                    let depart = match &r.ailleurs {
+                        Some(langue) => (t.cible_de)(langue),
+                        None => t.cible_avant.to_owned(),
+                    };
                     let montrer = |ui: &mut egui::Ui, nom: &str, t: &egui::TextureHandle| {
                         ui.vertical(|ui| {
                             ui.weak(nom);
@@ -561,13 +585,27 @@ impl Atelier {
                         });
                     };
                     if r.trouvees.is_empty() {
-                        montrer(ui, t.cible_avant, &r.extrait);
-                        ui.label(t.cible_perdue);
+                        montrer(ui, &depart, &r.extrait);
+                        ui.label(if r.ailleurs.is_some() {
+                            t.cible_introuvable
+                        } else {
+                            t.cible_perdue
+                        });
                     }
-                    for (zone, texture) in &r.trouvees {
+                    // Deux zones peuvent se ressembler trait pour trait : leur numéro se
+                    // retrouve sur la capture.
+                    for (rang, (zone, texture)) in r.trouvees.iter().enumerate() {
+                        let mut arrivee = if r.ailleurs.is_some() {
+                            t.cible_proposee.to_owned()
+                        } else {
+                            t.cible_apres.to_owned()
+                        };
+                        if r.trouvees.len() > 1 {
+                            arrivee = format!("{arrivee} · {}", rang + 1);
+                        }
                         ui.horizontal(|ui| {
-                            montrer(ui, t.cible_avant, &r.extrait);
-                            montrer(ui, t.cible_apres, texture);
+                            montrer(ui, &depart, &r.extrait);
+                            montrer(ui, &arrivee, texture);
                         });
                         if ui.small_button(t.cible_reprendre).clicked() {
                             reprise = Some((n, *zone));
@@ -578,7 +616,7 @@ impl Atelier {
                     self.recherches.remove(n);
                     cible = zone;
                 }
-                if cible != ancien {
+                if cible != ancien || reprise.is_some() {
                     s.cibler(&k, id, cible, self.local);
                     return;
                 }
@@ -636,6 +674,9 @@ impl Atelier {
                 contenu.confirme = false;
             }
             ui.checkbox(&mut contenu.confirme, t.confirmer);
+            if matches!(b.nature, Nature::Detail(_)) && !contenu.confirme {
+                ui.weak(t.detail_a_verifier);
+            }
             if contenu != avant {
                 b.associer(contenu);
             }

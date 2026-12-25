@@ -3,8 +3,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 fn lier(f: &Path) -> Resultat<PathBuf> {
     let f = f.canonicalize().map_err(|_| Incident::Source)?;
     if f.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) {
-        if crate::bibliotheque::document_d_origine(&f).is_some() {
-            return Err(Incident::Protection);
+        // Son document porte ce que l'éditeur y a mis, masques compris : c'est lui qu'on lie,
+        // jamais l'image d'origine.
+        if let Some(d) = crate::bibliotheque::document_d_origine(&f) {
+            return d.canonicalize().map_err(|_| Incident::Source);
         }
         if let Some(d) = crate::bibliotheque::document_de_l_image(&f) {
             return Ok(d);
@@ -28,6 +30,12 @@ fn dates(c: &Composition, base: &Path) -> Vec<(PathBuf, Option<crate::bibliotheq
             let q = parent.join(d.origine.fichier);
             v.push((q.clone(), crate::bibliotheque::signature(&q)));
         }
+        // Annoter un PNG écrit son document à côté, sans toucher au PNG : sans ce regard, un
+        // visuel partirait sans le masque qu'on vient d'y poser.
+        if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) {
+            let d = p.with_extension("json");
+            v.push((d.clone(), crate::bibliotheque::signature(&d)));
+        }
         v.push((p.clone(), crate::bibliotheque::signature(&p)));
     }
     v
@@ -39,6 +47,8 @@ pub(super) struct Recherche {
     pub langue: String,
     pub id: Id,
     pub cible: RectPx,
+    /// La langue d'où vient `cible`, quand celle-ci n'en a pas encore.
+    pub ailleurs: Option<String>,
     pub extrait: egui::TextureHandle,
     pub trouvees: Vec<(RectPx, egui::TextureHandle)>,
 }
@@ -60,6 +70,13 @@ fn vignette(image: &ImageRvba, z: RectPx, max: [f32; 2]) -> egui::ColorImage {
     }
     egui::ColorImage::from_rgba_unmultiplied([w, h], &pixels)
 }
+fn texture_de(ctx: &egui::Context, s: &Source, z: RectPx) -> egui::TextureHandle {
+    let image = vignette(&s.image, z, [150., 110.]);
+    ctx.load_texture("studio-cible", image, egui::TextureOptions::LINEAR)
+}
+fn dans(z: RectPx, image: RectPx) -> bool {
+    z.x + z.largeur <= image.largeur && z.y + z.hauteur <= image.hauteur
+}
 /// Cherche dans `nouvelle` les cibles des agrandissements dont la capture répond à `qui`,
 /// dans toutes les pages et toutes les langues.
 fn chercher(
@@ -68,10 +85,7 @@ fn chercher(
     [ancienne, nouvelle]: [&Source; 2],
     qui: impl Fn(&Page, &str, &Bloc) -> bool,
 ) -> Vec<Recherche> {
-    let texture = |s: &Source, z| {
-        let image = vignette(&s.image, z, [150., 110.]);
-        ctx.load_texture("studio-cible", image, egui::TextureOptions::LINEAR)
-    };
+    let texture = |s: &Source, z| texture_de(ctx, s, z);
     // Plusieurs langues partagent souvent la même cible : une recherche par zone suffit.
     let mut connues: Vec<(RectPx, egui::TextureHandle, Vec<_>)> = vec![];
     let mut recherches = vec![];
@@ -94,9 +108,7 @@ fn chercher(
                 cibles.extend(s.cible(&k, b).filter(|z| !cibles.contains(z)));
             }
             for cible in cibles {
-                let zone = ancienne.zone();
-                if cible.x + cible.largeur > zone.largeur || cible.y + cible.hauteur > zone.hauteur
-                {
+                if !dans(cible, ancienne.zone()) {
                     continue;
                 }
                 let n = connues
@@ -113,6 +125,7 @@ fn chercher(
                     langue: langue.clone(),
                     id: b.id,
                     cible,
+                    ailleurs: None,
                     extrait: connues[n].1.clone(),
                     trouvees: connues[n].2.clone(),
                 });
@@ -168,6 +181,84 @@ impl Atelier {
     fn verifiee(&self, id: Id) -> Option<Arc<Source>> {
         self.projet.actuel.assurer(id, &self.images).ok()
     }
+    /// Les recherches à montrer pour l'agrandissement `id` : celles de sa cible, ou celle d'une
+    /// autre langue quand il n'en a pas dans celle-ci.
+    pub(super) fn recherches_de(&self, id: Id) -> Vec<usize> {
+        let (s, k) = (&self.projet.actuel, self.cle());
+        let mut blocs = s.pages[self.page].blocs.iter().chain(&s.communs);
+        let cible = blocs.find(|b| b.id == id).and_then(|b| s.cible(&k, b));
+        let montrer = |r: &Recherche| {
+            (r.page, &r.langue, r.id) == (k.page, &k.langue, id)
+                && match cible {
+                    Some(z) => r.ailleurs.is_none() && r.cible == z,
+                    None => r.ailleurs.is_some(),
+                }
+        };
+        let rangs = self.recherches.iter().enumerate();
+        rangs.filter(|(_, r)| montrer(r)).map(|(n, _)| n).collect()
+    }
+    /// Une langue sans cible : cherche dans sa capture celle d'une autre langue, une cible déjà
+    /// vérifiée d'abord. La proposition n'est faite qu'une fois, et ne change rien sans un choix.
+    pub(super) fn chercher_dans_une_autre_langue(&mut self, ctx: &egui::Context, id: Id) {
+        let (s, k) = (&self.projet.actuel, self.cle());
+        let blocs = || s.pages[self.page].blocs.iter().chain(&s.communs);
+        let Some(b) = blocs().find(|b| b.id == id) else {
+            return;
+        };
+        let Nature::Detail(parent) = b.nature else {
+            return;
+        };
+        if s.cible(&k, b).is_some() {
+            return;
+        }
+        let capture = |langue: &str| {
+            let c = blocs().find(|p| p.id == parent)?.contenu(langue)?;
+            self.verifiee(c.ressource?)
+        };
+        let Some(nouvelle) = capture(&k.langue) else {
+            return;
+        };
+        let mut langues: Vec<_> = s.langues.iter().filter(|l| **l != k.langue).collect();
+        langues.sort_by_key(|l| !b.contenu(l).is_some_and(|c| c.confirme));
+        let depart = langues.into_iter().find_map(|l| {
+            let la_bas = Cle {
+                langue: l.clone(),
+                ..k.clone()
+            };
+            let (z, source) = (s.cible(&la_bas, b)?, capture(l)?);
+            dans(z, source.zone()).then_some((l.clone(), z, source))
+        });
+        let Some((langue, cible, ancienne)) = depart else {
+            return;
+        };
+        let ici = |r: &Recherche| {
+            r.ailleurs.is_some() && (r.page, &r.langue, r.id) == (k.page, &k.langue, id)
+        };
+        let faite = |r: &Recherche| r.ailleurs.as_ref() == Some(&langue) && r.cible == cible;
+        if self.recherches.iter().any(|r| ici(r) && faite(r)) {
+            return;
+        }
+        // La même image dans les deux langues : la zone est déjà connue.
+        let trouvees = if ancienne.empreinte == nouvelle.empreinte {
+            vec![cible]
+        } else {
+            ancienne.retrouver(&nouvelle, cible)
+        };
+        let trouvees = trouvees.into_iter();
+        let recherche = Recherche {
+            page: k.page,
+            langue: k.langue.clone(),
+            id,
+            cible,
+            ailleurs: Some(langue),
+            extrait: texture_de(ctx, &ancienne, cible),
+            trouvees: trouvees
+                .map(|z| (z, texture_de(ctx, &nouvelle, z)))
+                .collect(),
+        };
+        self.recherches.retain(|r| !ici(r));
+        self.recherches.push(recherche);
+    }
     pub(super) fn dates(&self) -> Vec<(PathBuf, Option<crate::bibliotheque::Signature>)> {
         dates(&self.projet.actuel, &self.racine)
     }
@@ -194,10 +285,15 @@ impl Atelier {
         self.recherches.clear();
     }
     pub(super) fn demander(&mut self, choix: Fichier) {
-        if self.dialogue.is_some() {
+        if self.dialogue.is_some() || self.attendue {
             return;
         }
         let t = &tr().studio;
+        // Choisir un fichier pour s'y voir refuser ne servirait à rien.
+        if matches!(choix, Fichier::Sauver | Fichier::Ressources) && self.en_memoire() {
+            self.avis = Some(t.non_enregistre);
+            return;
+        }
         let d = match choix {
             Fichier::Sauver => Demande::enregistrer(t.sauver, "studio.json", "json"),
             Fichier::Modele => Demande::enregistrer(t.sauver_modele, "modele.json", "json"),
@@ -323,14 +419,7 @@ impl Atelier {
                 return Ok(());
             }
             Fichier::Sauver | Fichier::Ressources | Fichier::Modele => {
-                if !matches!(choix, Fichier::Modele)
-                    && self
-                        .projet
-                        .actuel
-                        .ressources
-                        .iter()
-                        .any(|r| r.chemin.as_os_str().is_empty())
-                {
+                if !matches!(choix, Fichier::Modele) && self.en_memoire() {
                     self.avis = Some(t.non_enregistre);
                     return Ok(());
                 }
@@ -344,6 +433,7 @@ impl Atelier {
                 }
                 if !matches!(choix, Fichier::Modele) {
                     self.fermer = false;
+                    self.retenue = false;
                     self.modifie = false;
                 }
                 self.parentes = None;

@@ -73,12 +73,21 @@ un jambage ou une seconde ligne ne les changent pas.
 
 La famille exacte et les métriques de la police d'origine restent inconnues.
 
+Dans l'inspecteur, une cote se lit et se copie avec la virgule en français.
+Écrite sur l'image annotée, elle garde le point : le rendu d'un document ne
+dépend pas de la langue de l'interface.
+
 ## Règles et revues
 
 Choisir le projet, la propriété et les deux repères. Relire le résultat
 puis valider la règle. Enregistrer une copie privée et la rouvrir si le
 projet est déplacé. Une modification change la révision. La revue conserve
-l'empreinte des règles de sa création. Une variante de maquette ne sert
+l'empreinte des règles de sa création. L'historique de la session nomme pour
+chaque revue sa capture, son système, son heure et la révision des règles.
+L'extrait d'une revue ne se dessine que sur la capture contrôlée. Quand une
+autre est ouverte, l'inspecteur dit laquelle rouvrir. Le nom de la capture
+reste dans la fenêtre et n'entre dans aucun export. Une revue déjà exportée
+dans un dossier ne s'y réécrit pas. Une variante de maquette ne sert
 jamais de nouvelle prise. Le profil Confidentiel garde le travail en mémoire
 et refuse l'écriture des règles, de la palette et des revues.
 
@@ -134,5 +143,6 @@ prime sur un écart, et les deux figurent dans les résultats. Les diagnostics
 techniques vont sur la sortie d'erreur. `--rapport` exige un dossier neuf
 et crée le bilan et un schéma PNG par contrôle, en français. Le schéma d'un contrôle
 incomplet dit sa raison. Exporté par l'application, il suit la langue de l'interface.
+Les nombres du schéma prennent la virgule en français, ceux du JSON gardent le point.
 Le [job GitLab CI](../essai/inspection.gitlab-ci.yml)
 utilise des données fictives et des artefacts privés même en cas d'échec.

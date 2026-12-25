@@ -3,23 +3,27 @@ impl Gestionnaire {
     pub(super) fn suivre_classement(&mut self) {
         if self.classement.identites != self.choisies {
             let p = &mut self.classement;
-            p.identites.clone_from(&self.choisies);
-            p.modif = Modification::default();
+            let gardee = p.changer_de_captures(&self.choisies);
             p.plans.clear();
             p.bilans.clear();
             p.a_detacher = None;
-            p.ajouter.clear();
-            p.retirer.clear();
             p.simulation = None;
             p.suggestion = None;
             p.proposees.clear();
             p.analyse = None;
+            if gardee {
+                p.fermeture_dite = false;
+                self.dire(tr().classement.saisie_gardee);
+            }
         }
         if self.classement.generation != self.lecture_montree {
             let p = &mut self.classement;
             p.generation = self.lecture_montree;
             p.proposees.clear();
             p.analyse = None;
+            if let Some(i) = &self.inventaire {
+                p.suivre_les_deplacements(self.bibliotheque.racine(), &i.registre);
+            }
             if let Some((Some(id), _)) = &p.image {
                 p.image = self
                     .inventaire
@@ -60,23 +64,11 @@ impl Gestionnaire {
                     }
                     self.relire();
                 }
-            } else if !f
-                .components()
-                .any(|c| c.as_os_str().eq_ignore_ascii_case(".originaux"))
-            {
-                let image = apercus::protegee(&f);
-                if let Ok(i) = image {
-                    self.classement.image = Some((None, Aspect::nouveau(&i, &[])));
-                    self.classement.visuel = true;
-                    self.invalidation();
-                    self.relire();
-                } else {
-                    self.signaler(tr().classement.echec)
-                }
             } else {
-                self.signaler(tr().classement.protection)
+                self.chercher_par_fichier(f);
             }
         }
+        self.suivre_la_requete();
         if let Some(rx) = &self.classement.analyse
             && let Ok(v) = rx.try_recv()
         {
@@ -147,7 +139,11 @@ impl Gestionnaire {
             return;
         }
         let mut selection = Vec::new();
-        for (v, plan) in std::mem::take(&mut p.plans) {
+        // Les règles ont leurs propres actions : les appliquer n'applique pas la saisie.
+        let plans = std::mem::take(&mut p.plans);
+        let sienne = (plans.iter()).all(|(_, r)| r.as_ref().is_ok_and(|q| q.action == p.modif));
+        let rang = p.messages.len();
+        for (v, plan) in plans {
             let resultat = plan
                 .ok()
                 .filter(|plan| {
@@ -160,6 +156,9 @@ impl Gestionnaire {
                 resultat.is_some(),
             ));
             selection.push(resultat.unwrap_or(v));
+        }
+        if sienne && p.messages[rang..].iter().all(|(_, ok)| *ok) {
+            p.appliquee = Some(p.modif.clone());
         }
         self.choisies = selection;
         self.preparee = None;
@@ -537,7 +536,7 @@ fn poser(regles: &mut Vec<Regle>, g: Regle) {
         None => regles.push(g),
     }
 }
-fn description(m: &Modification) -> String {
+pub(super) fn description(m: &Modification) -> String {
     let t = &tr().classement;
     let mut lignes = vec![];
     if let Some(v) = m.favori {

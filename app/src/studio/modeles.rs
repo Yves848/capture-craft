@@ -137,6 +137,7 @@ impl Atelier {
         self.selection.clear();
         self.actualiser();
         self.fermer = false;
+        self.retenue = false;
         self.modifie = false;
         self.avis = None;
     }

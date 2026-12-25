@@ -606,6 +606,9 @@ struct Editeur {
     renonce: bool,
     /// L'image visible que l'éditeur vient de réécrire.
     reecrite: Option<PathBuf>,
+    /// Un atelier de l'éditeur vient d'écrire le registre : la bibliothèque, peut-être ouverte à
+    /// côté, se relit.
+    registre: bool,
     /// Le tiroir de l'éditeur demande la fenêtre de la bibliothèque (issue #15).
     bibliotheque: bool,
 }
@@ -650,14 +653,26 @@ fn dessiner_la_bibliotheque(ui: &mut egui::Ui, partage: &Mutex<Rayons>) {
     }
 }
 
+/// La bibliothèque ouverte tient-elle un travail que quitter perdrait ? Elle ne le dit qu'une
+/// fois, comme à la fermeture de sa fenêtre.
+fn la_bibliotheque_retient(partage: &Mutex<Rayons>) -> bool {
+    let mut rayons = verrou(partage);
+    rayons.ouvert && rayons.gestionnaire.retient_la_fermeture()
+}
+
 /// Dessine l'éditeur dans sa fenêtre, et note ce que la chaîne doit en savoir.
 fn dessiner_l_editeur(ui: &mut egui::Ui, partage: &Mutex<Editeur>) {
     let mut editeur = verrou(partage);
     if !editeur.ouvert {
         return;
     }
+    let ecritures = crate::catalogue::toutes_les_ecritures();
     let rester = editeur.appli.afficher(ui);
     let mut reveiller = false;
+    if ecritures != crate::catalogue::toutes_les_ecritures() {
+        editeur.registre = true;
+        reveiller = true;
+    }
     if let Some(visible) = editeur.appli.visible_reecrite() {
         editeur.reecrite = Some(visible);
         reveiller = true;
@@ -2257,6 +2272,7 @@ impl Chaine {
                     quitter: false,
                     renonce: false,
                     reecrite: None,
+                    registre: false,
                     bibliotheque: false,
                 })));
             }
@@ -2295,12 +2311,13 @@ impl Chaine {
         let Some(partage) = &self.editeur else {
             return;
         };
-        let (ouvert, renonce, reecrite, bibliotheque, comparer) = {
+        let (ouvert, renonce, reecrite, registre, bibliotheque, comparer) = {
             let mut editeur = verrou(partage);
             (
                 editeur.ouvert,
                 std::mem::take(&mut editeur.renonce),
                 editeur.reecrite.take(),
+                std::mem::take(&mut editeur.registre),
                 std::mem::take(&mut editeur.bibliotheque),
                 editeur.appli.demande_de_prise(),
             )
@@ -2327,6 +2344,9 @@ impl Chaine {
             self.relancer = false;
         }
         // Le tiroir de l'éditeur s'est relu de lui-même : c'est l'éditeur qui a écrit.
+        if registre && reecrite.is_none() {
+            self.relire_la_bibliotheque();
+        }
         if reecrite.is_some() {
             self.relire_la_bibliotheque();
             // Un assemblage a pu remplacer l'original : son texte ne vaut plus, et se relit.
@@ -2584,6 +2604,15 @@ impl Chaine {
     }
 
     fn quitter(&mut self, ctx: &egui::Context) {
+        if self.rayons.as_deref().is_some_and(la_bibliotheque_retient) {
+            // Elle passe devant et dit ce qui se perdrait. Le « Quitter » suivant quitte.
+            self.relancer = false;
+            plateforme::au_premier_plan();
+            self.focaliser_la_bibliotheque = 3;
+            ctx.request_repaint_of(Gestionnaire::identifiant());
+            ctx.request_repaint();
+            return;
+        }
         self.quitter = true;
         self.demander_a_l_annotation_de_fermer(ctx);
         if let Some(editeur) = &self.editeur {
@@ -3413,6 +3442,34 @@ mod tests {
             !commandes.contains(&ViewportCommand::Close),
             "{commandes:?}"
         );
+    }
+
+    /// « Quitter » ne consultait que l'éditeur : une note tapée dans la bibliothèque, ou une
+    /// composition du Studio, disparaissait sans un mot.
+    #[test]
+    fn quitter_demande_aussi_a_la_bibliotheque() {
+        let racine = std::env::temp_dir().join(format!("cc-quitter-{}", std::process::id()));
+        std::fs::create_dir_all(&racine).unwrap();
+        let ctx = egui::Context::default();
+        let neuve = || {
+            let reglages = configuration::Partage::depuis(Err("".into()));
+            Gestionnaire::new(&ctx, &racine, reglages)
+        };
+        let rayons = Mutex::new(Rayons {
+            gestionnaire: neuve(),
+            ouvert: true,
+        });
+        assert!(!la_bibliotheque_retient(&rayons), "rien à perdre");
+        verrou(&rayons).gestionnaire.taper_une_note();
+        assert!(la_bibliotheque_retient(&rayons));
+        // Dite une fois, elle ne retient plus personne.
+        assert!(!la_bibliotheque_retient(&rayons));
+        // Une fenêtre déjà fermée n'a plus rien à dire.
+        verrou(&rayons).gestionnaire = neuve();
+        verrou(&rayons).gestionnaire.taper_une_note();
+        verrou(&rayons).ouvert = false;
+        assert!(!la_bibliotheque_retient(&rayons));
+        let _ = std::fs::remove_dir_all(racine);
     }
 
     // --- Ce qui suit une capture (issue #34) --------------------------------------------

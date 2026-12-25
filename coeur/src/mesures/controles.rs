@@ -506,6 +506,14 @@ impl Resultat {
     /// les marges. La capture n'est nécessaire que pour l'inspection privée.
     /// Il s'écrit en anglais si `en`, sinon en français.
     pub fn schema(&self, systeme: Option<Systeme>, en: bool) -> Option<ImageRvba> {
+        let (d, chargee) = self.schema_annote(systeme, en)?;
+        chargee.aplatir(&d).ok()
+    }
+    fn schema_annote(
+        &self,
+        systeme: Option<Systeme>,
+        en: bool,
+    ) -> Option<(Document, OrigineChargee)> {
         use crate::comparaison::texte;
         let fond = Couleur::opaque(245, 248, 255);
         let encre = Couleur::opaque(18, 34, 60);
@@ -521,6 +529,10 @@ impl Resultat {
             None => "?",
         };
         let mots = Mots::de(self.verdict, self.motif, en);
+        let nombre = |v: f64| match en {
+            true => format!("{v:.3}"),
+            false => format!("{v:.3}").replace('.', ","),
+        };
         d.annotations.push(texte(
             18.,
             12.,
@@ -539,8 +551,10 @@ impl Resultat {
             18.,
             44.,
             format!(
-                "{}  ·  {:.3} {unite} ± {:.3}",
-                self.composant, self.attendu, self.tolerance
+                "{}  ·  {} {unite} ± {}",
+                self.composant,
+                nombre(self.attendu),
+                nombre(self.tolerance)
             ),
             15.,
             encre,
@@ -616,14 +630,14 @@ impl Resultat {
                 None,
             ));
             let correction = if self.verdict == Verdict::Ecart {
-                format!("   →   {:.3} {unite}", self.attendu)
+                format!("   →   {} {unite}", nombre(self.attendu))
             } else {
                 String::new()
             };
             d.annotations.push(texte(
                 24.,
                 172.,
-                format!("{v:.3} {unite}{correction}"),
+                format!("{} {unite}{correction}", nombre(v)),
                 19.,
                 encre,
                 None,
@@ -632,13 +646,59 @@ impl Resultat {
             d.annotations
                 .push(texte(24., 105., mots.incomplet, 19., encre, None));
         }
-        chargee.aplatir(&d).ok()
+        Some((d, chargee))
     }
 }
 
 #[cfg(test)]
 mod essais {
     use super::*;
+
+    /// Les nombres du schéma prennent la virgule en français. Un identifiant garde son point.
+    #[test]
+    fn le_schema_ecrit_ses_nombres_dans_sa_langue() {
+        let r = Resultat {
+            id: "marge_v1.2".into(),
+            composant: "carte".into(),
+            propriete: Propriete::Largeur,
+            unite: Unite::Logique,
+            attendu: 12.5,
+            tolerance: 0.25,
+            exception: None,
+            points: Some([[10, 20], [38, 20]]),
+            estime: false,
+            mesure: Some(14.125),
+            pixels: Some(28.),
+            observee: None,
+            fond: None,
+            teinte: None,
+            verdict: Verdict::Ecart,
+            motif: Motif::HorsTolerance,
+        };
+        for (en, titre, attendu, lu) in [
+            (
+                false,
+                "Linux  /  marge_v1.2  /  À corriger",
+                "carte  ·  12,500 u ± 0,250",
+                "14,125 u   →   12,500 u",
+            ),
+            (
+                true,
+                "Linux  /  marge_v1.2  /  Needs correction",
+                "carte  ·  12.500 u ± 0.250",
+                "14.125 u   →   12.500 u",
+            ),
+        ] {
+            let (d, _) = r.schema_annote(Some(Systeme::Linux), en).unwrap();
+            let textes: Vec<_> = (d.annotations.iter())
+                .filter_map(|a| match a {
+                    Annotation::Texte { texte, .. } => Some(texte.as_str()),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(textes, [titre, attendu, "A (10, 20)     B (38, 20)", lu]);
+        }
+    }
 
     #[test]
     fn le_schema_s_ecrit_dans_la_langue_demandee() {

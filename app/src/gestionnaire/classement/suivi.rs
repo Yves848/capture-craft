@@ -1,7 +1,7 @@
 use super::*;
 use chrono::{DateTime, Local};
 use std::io;
-fn raison(p: Proximite) -> &'static str {
+pub(super) fn raison(p: Proximite) -> &'static str {
     let t = &tr().classement;
     match p {
         Proximite::Octets => t.octets,
@@ -24,6 +24,40 @@ pub(in crate::gestionnaire) fn motif(m: Motif) -> &'static str {
         Motif::Douteuse => t.motif_douteuse,
         Motif::Illisible => t.motif_illisible,
         Motif::Bibliotheque => t.motif_bibliotheque,
+    }
+}
+/// Les types d'annotation, sous le nom que leur donne le document.
+pub(super) const TYPES: [&str; 12] = [
+    "fleche",
+    "ligne",
+    "rectangle",
+    "ellipse",
+    "crayon",
+    "surligneur",
+    "texte",
+    "masque",
+    "etape",
+    "projecteur",
+    "loupe",
+    "tampon",
+];
+/// Le nom de l'outil qui pose ce type. Un type que cette version ne connaît pas garde le sien.
+pub(super) fn nom_du_type(nom: &str) -> &str {
+    let t = &tr().outils;
+    match nom {
+        "fleche" => t.fleche,
+        "ligne" => t.ligne,
+        "rectangle" => t.rectangle,
+        "ellipse" => t.ellipse,
+        "crayon" => t.crayon,
+        "surligneur" => t.surligneur,
+        "texte" => t.texte,
+        "masque" => t.masque,
+        "etape" => t.numero,
+        "projecteur" => t.projecteur,
+        "loupe" => t.loupe,
+        "tampon" => t.tampon,
+        autre => autre,
     }
 }
 fn instant(f: &Fiche) -> Option<i64> {
@@ -51,7 +85,7 @@ impl Gestionnaire {
                 .zip(instant(base))
                 .is_some_and(|(x, y)| x.abs_diff(y) <= 8)
                 && f.application() == base.application();
-            if distance <= 120 || rafale {
+            if distance <= requete::PROCHE || rafale {
                 proches.push((
                     distance,
                     f.visible.clone(),
@@ -61,7 +95,7 @@ impl Gestionnaire {
             }
         }
         proches.sort_by_key(|x| x.0);
-        proches.truncate(80);
+        proches.truncate(requete::VERIFIEES);
         let mut controle = vec![(
             base.visible.clone(),
             apercus::signature_protegee(&base.visible),
@@ -87,7 +121,7 @@ impl Gestionnaire {
                     let p = if exact {
                         let Some((pb, ib)) = lire(&v) else { continue };
                         comparer((&pa, &ia), (&pb, &ib))
-                    } else if rafale && d > 120 {
+                    } else if rafale && d > requete::PROCHE {
                         Proximite::Rafale
                     } else {
                         Proximite::Similaire
@@ -108,6 +142,7 @@ impl Gestionnaire {
                 None,
             ))
         }
+        self.requete(ui);
         let Some(inv) = &self.inventaire else { return };
         let ids: Vec<_> = self
             .choisies
@@ -230,7 +265,9 @@ impl Gestionnaire {
             ui.weak(format!(
                 "{} · {}",
                 v.id.get(..10).unwrap_or_default(),
-                v.types.join(", ")
+                (v.types.iter().map(|n| nom_du_type(n)))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ));
             if v.masques == f.releve.masques {
                 if ui.small_button(t.apercu).clicked() {
@@ -504,6 +541,9 @@ impl Gestionnaire {
                 }
                 for m in &b.motifs {
                     ui.label(motif(*m));
+                }
+                if !b.bloque() && crate::epingle::atelier::epinglee(&self.ctx, v) {
+                    ui.label(t.epinglee);
                 }
                 if !b.bloque() {
                     autorise += 1;

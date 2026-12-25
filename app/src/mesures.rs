@@ -16,7 +16,6 @@ use ccraft_coeur::{
     Couleur, Document, OrigineChargee, RectPx, illustration, mesures::*, studio::projet_du_studio,
 };
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2};
-use std::sync::Arc;
 type Tuiles = Vec<(Rect, egui::TextureHandle)>;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Onglet {
@@ -39,6 +38,20 @@ struct Vue {
     contexte: Contexte,
     /// La dernière zone lue : l'écran se repeint bien plus souvent qu'elle ne change.
     lue: Option<(RectPx, Option<Typographie>)>,
+}
+impl Vue {
+    /// L'image regardée et son recadrage : ce que désignent les points d'un contrôle.
+    fn capture(&self) -> (String, RectPx) {
+        (self.doc.origine.sha256.clone(), self.photo.zone())
+    }
+}
+/// Une revue de la session, et de quoi reconnaître la capture contrôlée. Son nom reste dans la
+/// fenêtre : l'export n'écrit que la revue.
+struct Passee {
+    revue: Revue,
+    capture: (String, RectPx),
+    nom: String,
+    heure: String,
 }
 struct Groupe {
     cadre: RectPx,
@@ -76,7 +89,7 @@ pub struct Inspecteur {
     axe: usize,
     projet: Projet,
     brouillon: Option<(Option<usize>, Regle)>,
-    historique: Vec<(Arc<Projet>, Revue)>,
+    historique: Vec<Passee>,
     revue: Option<usize>,
     dialogue: Option<Dialogue<Fichier>>,
     message: Option<&'static str>,
@@ -86,18 +99,25 @@ pub struct Inspecteur {
 fn bouton(ui: &mut egui::Ui, texte: &str, permis: bool) -> bool {
     ui.add_enabled(permis, egui::Button::new(texte)).clicked()
 }
+fn nom_du_systeme(s: Systeme) -> &'static str {
+    match s {
+        Systeme::Macos => "macOS",
+        Systeme::Windows => tr().mesures.windows,
+        Systeme::Linux => tr().mesures.linux,
+    }
+}
 fn systeme(ui: &mut egui::Ui, s: &mut Option<Systeme>) -> bool {
     let t = &tr().mesures;
     let avant = *s;
     ui.horizontal_wrapped(|ui| {
         ui.label(t.systeme);
-        for (v, nom) in [
-            (None, "?"),
-            (Some(Systeme::Macos), "macOS"),
-            (Some(Systeme::Windows), t.windows),
-            (Some(Systeme::Linux), t.linux),
+        for v in [
+            None,
+            Some(Systeme::Macos),
+            Some(Systeme::Windows),
+            Some(Systeme::Linux),
         ] {
-            ui.selectable_value(s, v, nom);
+            ui.selectable_value(s, v, v.map_or("?", nom_du_systeme));
         }
     });
     avant != *s
@@ -123,6 +143,16 @@ fn vide(a: RectPx, b: RectPx, en_hauteur: bool) -> Option<u32> {
     };
     let (a, b) = (bornes(a), bornes(b));
     b.0.checked_sub(a.1).or_else(|| a.0.checked_sub(b.1))
+}
+/// Une cote telle qu'elle se lit et se copie : sa mesure à la virgule de l'interface, son libellé
+/// comme il a été tapé.
+fn lue(c: &Cote) -> String {
+    let mesure = a_la_virgule(c.mesure());
+    if c.libelle.is_empty() {
+        mesure
+    } else {
+        format!("{} · {mesure}", c.libelle)
+    }
 }
 fn cote_initiale(z: RectPx) -> Cote {
     let a = [z.x + z.largeur / 4, z.y + z.hauteur / 2];
@@ -314,7 +344,7 @@ impl Inspecteur {
         if self.selection.axe == Axe::Vertical {
             self.selection.b[0] = self.selection.a[0]
         }
-        let valeur = self.selection.texte();
+        let valeur = lue(&self.selection);
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(&valeur).size(20.).strong());
             if ui.button(t.copier).clicked() {
@@ -372,7 +402,7 @@ impl Inspecteur {
             for (i, c) in self.cotes.iter().enumerate() {
                 ui.horizontal_wrapped(|ui| {
                     if ui
-                        .selectable_label(self.active == Some(i), c.texte())
+                        .selectable_label(self.active == Some(i), lue(c))
                         .clicked()
                     {
                         self.active = Some(i);
@@ -637,7 +667,12 @@ impl Inspecteur {
                 self.revenir();
             }
             if self.sortir {
-                ui.strong(t.confirmation);
+                if self.modifie {
+                    ui.strong(t.regles_perdues);
+                }
+                if self.cotes != self.vue.doc.cotes {
+                    ui.strong(t.cotes_perdues);
+                }
             } else if let Some(s) = self.message {
                 ui.label(s);
             } else if self.prive {
