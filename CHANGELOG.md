@@ -24,7 +24,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   lien valide. Des espaces en tête ne la transforment plus en bloc de code (#270).
 - Le classement de la bibliothèque n’est plus refusé par moments quand
   Capture-Craft lance un autre programme, comme la lecture du texte, pendant
-  une écriture (#270).
+  une écriture (#270). Sous Windows, il se retente quand un antivirus relit le
+  fichier à cet instant.
 - **Partage protégé** : les règles du profil valent aussi pour **Enregistrer
   sous…**, **Enregistrer** et **Épingler** depuis une vignette, et pour l’épingle
   d’un fichier ou du presse-papiers. En Confidentiel, détourer un tampon

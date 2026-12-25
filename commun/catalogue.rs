@@ -106,7 +106,7 @@ pub(crate) fn deposer(p: &Path, s: &[u8]) -> Resultat<()> {
     let mut f = options.write(true).create_new(true).open(&tmp)?;
     let fin = f.write_all(s).and_then(|_| crate::disque::forcer(&f));
     drop(f);
-    let fin = fin.and_then(|_| fs::rename(&tmp, p));
+    let fin = fin.and_then(|_| crate::disque::renommer(&tmp, p));
     if fin.is_err() {
         let _ = fs::remove_file(tmp);
     }
@@ -858,6 +858,32 @@ mod tests {
         drop(v);
         assert!(verrou(&d, "ecriture").is_ok());
         drop(heritee);
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    /// Un antivirus relit `registre.json` juste après son écriture : le classement ne se perd
+    /// pas pour autant.
+    #[cfg(windows)]
+    #[test]
+    fn un_fichier_lache_a_temps_se_remplace() {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        let d = std::env::temp_dir().join(format!("catalogue-tenu-{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        let p = d.join("registre.json");
+        fs::write(&p, "ancien").unwrap();
+        let tenu = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(&p)
+            .unwrap();
+        let lacher = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(120));
+            drop(tenu);
+        });
+        deposer(&p, b"nouveau").unwrap();
+        lacher.join().unwrap();
+        assert_eq!(fs::read_to_string(&p).unwrap(), "nouveau");
         fs::remove_dir_all(d).unwrap();
     }
 }
