@@ -45,11 +45,16 @@ pub fn bureau_parti() -> bool {
     let Some(prise) = prise_de_wayland(var_os("WAYLAND_DISPLAY"), var_os("XDG_RUNTIME_DIR")) else {
         return false;
     };
+    ne_repond_plus(&prise)
+}
+
+/// Demandé plusieurs fois : un programme en cours de lancement tient encore la prise un instant.
+fn ne_repond_plus(prise: &Path) -> bool {
     (0..5).any(|essai| {
         if essai > 0 {
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
-        !ecoute(&prise)
+        !ecoute(prise)
     })
 }
 
@@ -75,12 +80,12 @@ mod tests {
         let prise = prise_de_wayland(Some("wayland-9".into()), Some(dossier.clone().into()));
         let prise = prise.unwrap();
         assert_eq!(prise, dossier.join("wayland-9"));
-        assert!(!ecoute(&prise));
+        assert!(ne_repond_plus(&prise));
         let bureau = std::os::unix::net::UnixListener::bind(&prise).unwrap();
-        assert!(ecoute(&prise));
+        assert!(!ne_repond_plus(&prise));
         // Arrêté net, il laisse le fichier de sa prise.
         drop(bureau);
-        assert!(prise.exists() && !ecoute(&prise));
+        assert!(prise.exists() && ne_repond_plus(&prise));
         std::fs::remove_dir_all(&dossier).unwrap();
         // Sous X11, rien à demander.
         assert_eq!(prise_de_wayland(None, Some(dossier.into())), None);
