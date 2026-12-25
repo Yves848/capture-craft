@@ -74,14 +74,15 @@ PC *et* sur le Mac : la capture, le presse-papiers, le clavier et les fenêtres 
 différent. Un résultat se note ici, à sa date. « Geste N » renvoie à l'essai court,
 `essai/A-ESSAYER.md` ; les autres se suivent dans `essai/NOTES-PAR-VERSION.md` (issue #57).
 
-Le 2026-12-25, Yves rend les dix gestes bons sur le Mac. L'application ouverte ce jour-là était la
-1.0.2 installée : les corrections de !160 (issue #303) n'y sont pas.
+Le 2026-12-25, Yves rend les dix gestes bons sur le Mac avec la 1.0.2 installée, puis les gestes 1 à 3
+et les nouveautés avec la version à essayer de !160 (issue #303). Deux captures de fenêtre annotées
+le confirment dans la bibliothèque. Aucun modèle de visuel n'y était rangé : ce geste reste à voir.
 
 | Entrée | Couverte par | PC | Mac |
 |---|---|---|---|
 | A-15 La chaîne | gestes 1, 2 et 4 | à voir | 1.0.2, vu |
-| A-30 La densité, A-31 Copier, A-35 Le cadre | geste 2 | à voir | 1.0.2, vu |
-| A-34 La fenêtre avec son ombre | geste 3 | à voir | 1.0.2, vu |
+| A-30 La densité, A-31 Copier, A-35 Le cadre | geste 2 | à voir | 1.0.2 et !160, vu |
+| A-34 La fenêtre avec son ombre | geste 3 | à voir | 1.0.2 et !160, vu |
 | A-32, A-33 et A-44 La vignette | geste 4 | à voir | 1.0.2, vu |
 | A-13, A-14 L'éditeur, A-16 Les accents | geste 5 | à voir | 1.0.2, vu |
 | A-19 La bibliothèque | geste 6 | à voir | 1.0.2, vu |
