@@ -55,7 +55,7 @@ const VUES = {
     taille: { macos: [1000, 700], windows: [1080, 720], linux: [1080, 720] },
     document: true,
     depuis: EDITEUR,
-    clic: () => [193, 74], // la fenêtre de la bibliothèque, en haut du tiroir
+    clic: () => [192, 161], // la fenêtre de la bibliothèque, à droite de la recherche du tiroir
     calme: 1000,
   },
   reglages: {

@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- La page que montre selection.py : une boutique inventée. Rien n'y est réel. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Order 48213 — Example Shop</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 17px/1.5 "Inter", "Noto Sans", sans-serif; color: #1c2430; background: #eef1f6; }
+  header { display: flex; align-items: center; gap: 36px; height: 64px; padding: 0 40px; background: #fff; border-bottom: 1px solid #d9dfe8; }
+  header b { font-size: 20px; }
+  header span { color: #5b6675; }
+  header span.ici { color: #1a5fd0; font-weight: 600; }
+  main { display: grid; grid-template-columns: 1fr 360px; gap: 28px; padding: 32px 40px; }
+  h1 { grid-column: 1 / -1; font-size: 30px; }
+  section { padding: 26px 30px; background: #fff; border: 1px solid #d9dfe8; border-radius: 12px; }
+  h2 { margin-bottom: 14px; font-size: 19px; }
+  .refus { margin-bottom: 22px; padding: 14px 18px; border-radius: 8px; background: #fdecec; color: #a3201f; font-weight: 600; }
+  dl { display: grid; grid-template-columns: 170px 1fr; row-gap: 12px; }
+  dt { color: #5b6675; }
+  button { margin-top: 26px; padding: 13px 26px; border: 0; border-radius: 8px; background: #1a5fd0; color: #fff; font: inherit; font-weight: 600; }
+  li { display: flex; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid #e6eaf0; list-style: none; }
+  li:last-child { border: 0; font-weight: 700; }
+  ul { padding: 0; }
+</style>
+<header><b>Example Shop</b><span class="ici">Orders</span><span>Products</span><span>Customers</span><span>Reports</span></header>
+<main>
+  <h1>Order 48213</h1>
+  <section>
+    <h2>Payment</h2>
+    <p class="refus">Payment failed: the card was declined</p>
+    <dl>
+      <dt>Customer</dt><dd>Sam Example</dd>
+      <dt>Email</dt><dd>sam@example.test</dd>
+      <dt>Card</dt><dd>0000 1111 2222 3333</dd>
+      <dt>Attempts</dt><dd>3</dd>
+    </dl>
+    <button>Try again</button>
+  </section>
+  <section>
+    <h2>Basket</h2>
+    <ul>
+      <li><span>Desk lamp</span><span>€39.00</span></li>
+      <li><span>Notebook, A5</span><span>€8.50</span></li>
+      <li><span>Pencils, box of 12</span><span>€6.20</span></li>
+      <li><span>Delivery</span><span>€4.90</span></li>
+      <li><span>Total</span><span>€58.60</span></li>
+    </ul>
+  </section>
+</main>
+</html>
