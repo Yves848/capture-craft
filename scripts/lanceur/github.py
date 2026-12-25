@@ -56,7 +56,8 @@ def git(depot, *arguments, jeton=None, codes=(0,)):
             demande.write_text(f"#!/bin/sh\nprintf '%s\\n' \"${VARIABLE}\"\n")
             demande.chmod(0o700)
             env.update({"GIT_ASKPASS": str(demande), VARIABLE: jeton})
-            arguments = ("-c", "credential.helper=", *arguments)
+            # Le runner règle credential.interactive=never, qui interdirait de le demander.
+            arguments = ("-c", "credential.helper=", "-c", "credential.interactive=true", *arguments)
         fini = subprocess.run(["git", "-C", str(depot), *arguments], env=env, capture_output=True, text=True)
     if fini.returncode not in codes:
         verbe = next(a for a in arguments if a in ("fetch", "push", "ls-remote", "rev-parse", "merge-base"))

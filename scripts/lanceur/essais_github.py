@@ -5,6 +5,7 @@ Usage : python3 scripts/lanceur/essais_github.py
 
 Rien ne sort de la machine : les dépôts sont des dossiers, l'API un serveur local.
 """
+import base64
 import contextlib
 import hashlib
 import io
@@ -39,6 +40,49 @@ def commit(depot, texte):
     return git(depot, "rev-parse", "HEAD")
 
 
+def servir(essai, traitant):
+    s = ThreadingHTTPServer(("127.0.0.1", 0), traitant)
+    threading.Thread(target=s.serve_forever, args=(0.01,), daemon=True).start()
+    essai.addCleanup(s.server_close)
+    essai.addCleanup(s.shutdown)
+    return s
+
+
+class DepotHttp(BaseHTTPRequestHandler):
+    """Un dépôt public par HTTP, comme sur GitHub : lu par tous, écrit avec le jeton."""
+
+    BON = "Basic " + base64.b64encode(f"x-access-token:{JETON}".encode()).decode()
+
+    def log_message(self, *a):
+        pass
+
+    def traiter(self):
+        u = urlparse(self.path)
+        recu = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        connu = self.headers.get("Authorization") == self.BON
+        if "git-receive-pack" in self.path and not connu:
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="GitHub"')
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        env = {**os.environ, "GIT_PROJECT_ROOT": str(self.server.racine), "GIT_HTTP_EXPORT_ALL": "1",
+               "PATH_INFO": u.path, "QUERY_STRING": u.query, "REQUEST_METHOD": self.command,
+               "CONTENT_TYPE": self.headers.get("Content-Type", ""), "CONTENT_LENGTH": str(len(recu)),
+               "HTTP_CONTENT_ENCODING": self.headers.get("Content-Encoding", ""),
+               "GIT_PROTOCOL": self.headers.get("Git-Protocol", ""), **({"REMOTE_USER": "essai"} if connu else {})}
+        sortie = subprocess.run(["git", "http-backend"], input=recu, env=env, capture_output=True, check=True).stdout
+        entetes, _, corps = sortie.partition(b"\r\n\r\n")
+        champs = dict(ligne.split(": ", 1) for ligne in entetes.decode().split("\r\n"))
+        self.send_response(int(champs.pop("Status", "200").split()[0]))
+        for nom, valeur in {**champs, "Content-Length": str(len(corps))}.items():
+            self.send_header(nom, valeur)
+        self.end_headers()
+        self.wfile.write(corps)
+
+    do_GET = do_POST = traiter
+
+
 class Miroir(unittest.TestCase):
     """`source` est GitLab, `ici` la copie du pipeline, `la_bas` GitHub."""
 
@@ -52,6 +96,8 @@ class Miroir(unittest.TestCase):
         git(self.source, "tag", "-a", "v0.1.1", "-m", "jamais publiée")
         self.deux = commit(self.source, "deux")
         git(d, "clone", "--quiet", str(self.source), str(self.ici))
+        # Le runner de GitLab règle ainsi sa copie : git n'y demande rien à personne.
+        git(self.ici, "config", "credential.interactive", "never")
 
     def envoyer(self, tete=None, publiees=("v0.1.0",)):
         with contextlib.redirect_stdout(io.StringIO()):
@@ -115,6 +161,18 @@ class Miroir(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 self.envoyer(trois, publiees=())
         self.assertEqual(self.refs()["refs/heads/main"], etranger)
+
+    def test_par_http_l_envoi_porte_le_jeton_malgre_les_reglages_du_runner(self):
+        s = servir(self, DepotHttp)
+        s.racine = self.la_bas.parent
+        adresse = f"http://x-access-token@127.0.0.1:{s.server_port}/github.git"
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(github.miroir(self.ici, adresse, self.deux, ["v0.1.0"], JETON), ["main", "v0.1.0"])
+        self.assertEqual(self.refs()["refs/heads/main"], self.deux)
+        with self.assertRaises(SystemExit) as e:
+            github.miroir(self.ici, adresse, commit(self.ici, "trois"), [], "un-autre-jeton")
+        self.assertNotIn("un-autre-jeton", str(e.exception))
+        self.assertEqual(self.refs()["refs/heads/main"], self.deux)
 
     def test_le_jeton_n_est_ni_dans_l_adresse_ni_dans_une_erreur(self):
         self.assertNotIn(JETON, github.ADRESSE)
@@ -194,13 +252,10 @@ class Release(unittest.TestCase):
     OBJET = "a" * 40
 
     def setUp(self):
-        self.s = ThreadingHTTPServer(("127.0.0.1", 0), FauxGitHub)
+        self.s = servir(self, FauxGitHub)
         self.s.adresse = f"http://127.0.0.1:{self.s.server_port}"
         self.s.etiquettes, self.s.releases, self.s.fichiers = {TAG: self.OBJET}, [], {}
         self.s.appels, self.s.visibles, self.s.refuse, self.s.tronque = [], [], None, None
-        threading.Thread(target=self.s.serve_forever, args=(0.01,), daemon=True).start()
-        self.addCleanup(self.s.server_close)
-        self.addCleanup(self.s.shutdown)
         self.source, self.sortie, self.prep = essais.publies(), Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
         (self.source / paquets.noms(V)["macos-arm64"]).write_bytes(b"dmg")
         (self.prep / "version").write_text(f"{V}\n")
