@@ -57,7 +57,10 @@ Chaque ligne dit sur quel système elle se regarde.
   roue sans fin.
 - **PC et Mac : quitter sans perdre.** Dans la bibliothèque, tape une note dans **Classer** sans
   l'appliquer, puis **Quitter** depuis le menu de l'icône. La bibliothèque passe devant et dit ce
-  qui se perdrait. Un second **Quitter** quitte.
+  qui se perdrait. **Fermer sans appliquer** quitte ; **Continuer** reste, et la question revient au
+  **Quitter** suivant. Même chose pour un guide dont tu as changé une légende.
+- **PC et Mac : fermer une capture en défilant.** Prends deux vues, puis ferme le panneau par sa
+  croix. Il demande avant de les jeter ; **Ouvrir dans l'éditeur** les garde.
 - **PC et Mac : le direct ne perd plus rien.** **Montrer en direct**, garde deux étapes, puis ferme
   la bibliothèque. Le public passe sur l'écran d'attente, et la fenêtre dit que deux étapes ne sont
   pas enregistrées. La croix de la palette, elle, ne ferme que la palette.

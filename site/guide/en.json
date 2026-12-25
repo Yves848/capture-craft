@@ -102,7 +102,7 @@
         "After the action, click **Stop and review**. Use the left and right arrows to browse frames. Consecutive identical shots share a thumbnail. Check the count, timestamps and 100% or 200% zoom.",
         "Choose **Copy frame** or **Export frame** to keep one image. **Pause** suspends capture. **Clear all** discards the images, reference and session settings."
       ],
-      "note": "Closing the library with an unexported series warns you once. The filmstrip holds up to 256 MiB. The selected duration is an upper limit. Large windows reduce the sampling rate and brief events can be missed. The Confidential profile disables this tool."
+      "note": "Closing the library with an unexported series first asks what you want to do with it. The filmstrip holds up to 256 MiB. The selected duration is an upper limit. Large windows reduce the sampling rate and brief events can be missed. The Confidential profile disables this tool."
     },
     "rafale": {
       "titre": "Set up a delay or a burst",
@@ -221,7 +221,7 @@
         "Click **Floating toolbar** and drag its title bar or an empty spot to move it. **Collapse** keeps the essential controls. **Expand** brings the tools back. **Dock** or the close button returns them to the library without ending the session.",
         "To use an application, click **Change source**, then **Refresh**. Select a fully visible window. Check the masks before showing its contents."
       ],
-      "note": "The shortcut opens the presentation or puts an active audience view on standby. **Close and clear** or closing the library stops the broadcast. If steps are not saved, a message tells you once: create the draft, or close again to discard them."
+      "note": "The shortcut opens the presentation or puts an active audience view on standby. **Close and clear** or closing the library stops the broadcast. If steps are not saved, you are asked first: create the draft, or close again while the question shows to discard them."
     },
     "dessiner-direct": {
       "titre": "Draw and return control",

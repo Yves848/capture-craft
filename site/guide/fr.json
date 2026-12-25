@@ -102,7 +102,7 @@
         "Après le geste, cliquez sur **Arrêter et relire**. Parcourez les miniatures avec les flèches gauche et droite. Les vues identiques successives partagent une miniature. Vérifiez le nombre de prises, les horaires et le zoom à 100 % ou 200 %.",
         "Utilisez **Copier cette vue** ou **Exporter cette vue** pour ne garder qu’une image. **Pause** suspend les prises. **Tout effacer** abandonne les images, le témoin et les réglages de la session."
       ],
-      "note": "Fermer la bibliothèque avec une série non exportée vous avertit une fois. La pellicule est limitée à 256 Mio. La durée choisie est un maximum. Les grandes fenêtres réduisent la cadence et un événement bref peut échapper à la prise. Le profil Confidentiel désactive cet atelier."
+      "note": "Fermer la bibliothèque avec une série non exportée vous demande d’abord ce que vous voulez en faire. La pellicule est limitée à 256 Mio. La durée choisie est un maximum. Les grandes fenêtres réduisent la cadence et un événement bref peut échapper à la prise. Le profil Confidentiel désactive cet atelier."
     },
     "rafale": {
       "titre": "Préparer un retardateur ou une rafale",
@@ -221,7 +221,7 @@
         "Cliquez sur **Palette flottante**. Déplacez-la par sa barre de titre ou un endroit vide. **Réduire** garde les commandes essentielles. **Déployer** retrouve les outils. **Rattacher** ou la croix les ramène dans la bibliothèque sans fermer la session.",
         "Pour passer à une vraie application, choisissez **Changer de source**, puis **Actualiser**. Sélectionnez une fenêtre entièrement visible. Vérifiez les protections avant de montrer son contenu."
       ],
-      "note": "Le raccourci active la présentation puis met le public en attente si elle est déjà ouverte. **Fermer et effacer** ou la fermeture de la bibliothèque arrête la diffusion. Si des étapes ne sont pas enregistrées, un message vous le dit une fois : créez le brouillon, ou fermez de nouveau pour les effacer."
+      "note": "Le raccourci active la présentation puis met le public en attente si elle est déjà ouverte. **Fermer et effacer** ou la fermeture de la bibliothèque arrête la diffusion. Si des étapes ne sont pas enregistrées, la question se pose : créez le brouillon, ou fermez de nouveau pendant la question pour les effacer."
     },
     "dessiner-direct": {
       "titre": "Dessiner et rendre la main",

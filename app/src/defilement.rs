@@ -22,7 +22,8 @@ use std::{
     sync::{Arc, mpsc},
     time::{Duration, Instant},
 };
-type Reponse = Option<Result<Option<Prise>, String>>;
+/// Rien tant qu'elle continue ; à la fin, la prise à ouvrir, ou `None` si on l'abandonne.
+type Reponse = Option<Option<Prise>>;
 fn erreur(e: Incident) -> &'static str {
     let t = &tr().defilement;
     match e {
@@ -129,8 +130,50 @@ pub struct Session {
     detail: Option<(RectPx, egui::TextureHandle)>,
     desaccord: Option<Desaccord>,
     demande: Option<Demande>,
+    /// La question est à l'écran : fermer pour cela perdrait l'assemblage.
+    question: Option<Sortie>,
+    /// Ce que l'accueil avait à dire pendant cette prise.
+    relaye: String,
+}
+/// Ce qu'on demandait, et qui fermerait la capture défilante.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sortie {
+    /// La croix de son panneau.
+    Repos,
+    Accueil,
+    Quitter,
 }
 impl Session {
+    /// L'assemblage ne vit qu'ici : une vue suffit pour que fermer le perde.
+    pub fn a_perdre(&self) -> bool {
+        self.carte.is_some() || self.planche.is_some() || self.pages.is_some()
+    }
+
+    /// Vrai si ce qu'on demande perdrait l'assemblage : la prise se suspend, et la question se
+    /// pose. La même demande, pendant que la question est à l'écran, y répond : on abandonne.
+    pub fn retenir(&mut self, vers: Sortie) -> bool {
+        if !self.a_perdre() || self.question == Some(vers) {
+            return false;
+        }
+        self.suspendre();
+        self.question = Some(vers);
+        true
+    }
+
+    /// Ce qu'on demandait, tant que la question est à l'écran.
+    pub fn vers(&self) -> Option<Sortie> {
+        self.question
+    }
+
+    /// Un message de l'accueil : s'y montrer fermerait la prise. Vrai s'il se lit ici.
+    pub fn relayer(&mut self, texte: String) -> bool {
+        if !self.a_perdre() {
+            return false;
+        }
+        self.relaye = texte;
+        true
+    }
+
     pub fn nouvelle(
         cible: Cible,
         zone: [f64; 4],
@@ -175,6 +218,8 @@ impl Session {
             detail: None,
             desaccord: None,
             demande: None,
+            question: None,
+            relaye: String::new(),
         }
     }
     pub fn suspendre(&mut self) {
@@ -548,6 +593,7 @@ impl Session {
     /// Retire la dernière vue acquise, et celle qui attendait. La seule vue d'une prise s'en
     /// va aussi : tout recommence.
     fn annuler(&mut self, ctx: &egui::Context) {
+        self.question = None;
         let Some(p) = &mut self.planche else { return };
         self.message.clear();
         if p.vues().count() == 1 {
@@ -610,6 +656,20 @@ impl Session {
         let ctx = ui.ctx().clone();
         let t = &tr().defilement;
         self.prive |= c.profils().confidentiel();
+        if !self.relaye.is_empty() {
+            ui.strong(&self.relaye);
+        }
+        if self.question.is_some() {
+            let mut posee = self.a_perdre();
+            let (oui, non) = (tr().synthese.abandon, tr().direct.rester);
+            if posee && crate::composants::question(ui, &mut posee, t.a_perdre, oui, non) {
+                return Some(None);
+            }
+            if !posee {
+                self.question = None;
+                ctx.request_repaint();
+            }
+        }
         if let Some(pages) = &mut self.pages {
             if !pages.afficher(ui, c)
                 && let Some((p, lecture)) = pages.recuperer()
@@ -653,7 +713,7 @@ impl Session {
             fermer = ui.button(t.abandon).clicked();
         });
         if fermer {
-            return Some(Ok(None));
+            return Some(None);
         }
         let refus = self.refus();
         ui.horizontal_wrapped(|ui| {
@@ -691,7 +751,10 @@ impl Session {
             self.demande = Some(Demande::Ouvrir);
         } else if refus.is_none() && (terminer || demande == Some(Demande::Ouvrir)) {
             self.suspendre();
-            return Some(self.terminer().map(Some));
+            match self.terminer() {
+                Ok(prise) => return Some(Some(prise)),
+                Err(e) => self.message = e,
+            }
         }
         self.suivre(&ctx);
         ui.separator();
@@ -720,6 +783,8 @@ impl Session {
             self.message = tr().defilement.autre_fenetre.into();
             return;
         }
+        self.question = None;
+        self.relaye.clear();
         // La prise continue sur l'assemblage entier.
         self.limiter(ctx, false);
         self.actif = true;
@@ -899,3 +964,13 @@ impl Session {
 mod essais;
 #[cfg(test)]
 mod tests;
+
+/// Une session et ce nombre de vues assemblées, pour les essais de la chaîne.
+#[cfg(test)]
+pub fn pour_l_essai(ctx: &egui::Context, vues: u32) -> Session {
+    let mut s = tests::session();
+    for i in 0..vues {
+        tests::prendre(&mut s, ctx, &tests::vue(&tests::page(600), i * 60));
+    }
+    s
+}

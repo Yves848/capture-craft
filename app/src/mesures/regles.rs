@@ -438,6 +438,7 @@ impl Inspecteur {
         }
         if champ(ui, t.projet, &mut self.projet.projet) {
             self.modifie = true;
+            self.sortir = false;
             self.revue = None;
             self.historique.clear();
         }

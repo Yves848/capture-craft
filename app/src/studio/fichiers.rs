@@ -305,7 +305,8 @@ impl Atelier {
         };
         self.dialogue = Some(Dialogue::nouveau(d, choix))
     }
-    fn enregistrer(&self, f: &Path, modele: bool, collecter: bool) -> Resultat<()> {
+    /// Rend le nombre de liens que la bibliothèque a refusés, la composition étant écrite.
+    fn enregistrer(&self, f: &Path, modele: bool, collecter: bool) -> Resultat<usize> {
         if self.prive {
             return Err(Incident::Protection);
         }
@@ -371,6 +372,7 @@ impl Atelier {
             return Err(Incident::Format);
         }
         disque::ecrire(&sortie, texte.as_bytes())?;
+        let mut refuses = 0;
         if !modele {
             for k in p.actuel.cles() {
                 let Ok(places) = p.actuel.places(&k) else {
@@ -397,13 +399,14 @@ impl Atelier {
                             version: source.empreinte.clone(),
                             approuve: None,
                         };
-                        crate::catalogue::rattacher(&r, &f, usage)
-                            .map_err(|_| Incident::Destination)?;
+                        if crate::catalogue::rattacher(&r, &f, usage).is_err() {
+                            refuses += 1;
+                        }
                     }
                 }
             }
         }
-        Ok(())
+        Ok(refuses)
     }
     pub(super) fn charger(
         &mut self,
@@ -423,7 +426,7 @@ impl Atelier {
                     self.avis = Some(t.non_enregistre);
                     return Ok(());
                 }
-                self.enregistrer(
+                let refuses = self.enregistrer(
                     f,
                     matches!(choix, Fichier::Modele),
                     matches!(choix, Fichier::Ressources),
@@ -437,7 +440,11 @@ impl Atelier {
                     self.modifie = false;
                 }
                 self.parentes = None;
-                self.avis = Some(t.ecrit);
+                self.avis = Some(if refuses > 0 {
+                    t.liens_refuses
+                } else {
+                    t.ecrit
+                });
                 return Ok(());
             }
             Fichier::Sortie => return Err(Incident::Destination),

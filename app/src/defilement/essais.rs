@@ -213,7 +213,7 @@ fn un_trou_propose_de_finir_sur_la_partie_complete() {
     // Le plus grand rectangle sans trou : les deux premières vues.
     b.cliquer("Garder la partie complète");
     b.cliquer("Ouvrir dans l’éditeur");
-    let prise = b.reponse.take().expect("la prise se termine").unwrap();
+    let prise = b.reponse.take().expect("la prise se termine");
     let origine = prise.unwrap().document.origine;
     assert_eq!((origine.largeur, origine.hauteur), (360, 160));
 }
@@ -742,7 +742,7 @@ fn ouvrir_pendant_une_vue_ou_un_raccord_s_ouvre_ensuite() {
     let ouvert = |b: &mut Banc| {
         for _ in 0..200 {
             if let Some(r) = b.reponse.take() {
-                return r.unwrap().is_some();
+                return r.is_some();
             }
             std::thread::sleep(Duration::from_millis(5));
             b.passe(vec![]);
@@ -799,4 +799,91 @@ fn reprendre_suit_la_fenetre_deplacee_et_elle_seule() {
     assert_eq!(agrandie, (false, false, intacte));
     let autre = ici(|c| c.titre = "autre".into());
     assert_eq!(autre, (false, false, intacte));
+}
+
+/// Critère W1 : la croix du panneau, l'accueil, « Quitter » jetaient l'assemblage sans un mot.
+#[test]
+fn fermer_retient_les_vues_assemblees() {
+    let t = &tr().defilement;
+    let p = page(600);
+    for vers in [Sortie::Repos, Sortie::Accueil, Sortie::Quitter] {
+        // L'inverse : aucune vue, aucune question.
+        let mut b = Banc::nouveau(PANNEAU);
+        b.passe(vec![]);
+        assert!(!b.s.retenir(vers), "rien n'est assemblé");
+        assert!(!b.dit(t.a_perdre));
+        // Une vue suffit : la prise se suspend, et la question se pose.
+        let mut b = Banc::avec(PANNEAU, &p, [0, 60]);
+        b.s.actif = true;
+        assert!(b.s.retenir(vers), "l'assemblage part sans un mot");
+        assert!(!b.s.actif, "la prise se suspend");
+        b.passe(vec![]);
+        b.passe(vec![]);
+        assert!(b.dit(t.a_perdre), "{:?}", b.textes());
+        // Une autre demande ne répond pas à sa place, la même si.
+        let autre = [Sortie::Repos, Sortie::Quitter][usize::from(vers == Sortie::Repos)];
+        assert!(b.s.retenir(autre) && b.s.retenir(vers));
+        assert!(!b.s.retenir(vers), "la redemande abandonne");
+        // Continuer referme la question ; la demande suivante la repose.
+        b.cliquer(tr().direct.rester);
+        assert!(b.reponse.is_none() && b.s.vers().is_none());
+        assert!(!b.dit(t.a_perdre) && b.s.carte.is_some());
+        assert!(b.s.retenir(vers), "perdu après « Continuer »");
+        // Une vue de moins : ce n'est plus la même question.
+        b.passe(vec![]);
+        b.cliquer(t.annuler);
+        assert!(
+            b.s.retenir(vers),
+            "la question se repose après un changement"
+        );
+        // Abandonner ferme, et dit ce qu'on demandait.
+        b.passe(vec![]);
+        b.passe(vec![]);
+        b.cliquer(tr().synthese.abandon);
+        assert!(matches!(b.reponse, Some(None)));
+        assert_eq!(b.s.vers(), Some(vers));
+    }
+}
+
+/// Un échec d'« Ouvrir dans l'éditeur » passait à l'accueil, et l'assemblage avec.
+#[test]
+fn un_echec_a_l_ouverture_garde_la_prise() {
+    let mut b = Banc::avec(PANNEAU, &page(600), [0, 60]);
+    let planche = b.s.planche.take();
+    b.cliquer(tr().defilement.terminer);
+    b.passe(vec![]);
+    assert!(b.reponse.is_none(), "la prise se ferme");
+    assert!(b.dit(tr().defilement.manque), "{:?}", b.textes());
+    b.s.planche = planche;
+    b.cliquer(tr().defilement.terminer);
+    assert!(matches!(b.reponse, Some(Some(_))), "elle s'ouvre ensuite");
+}
+
+/// Les pages couvrent le panneau : la question se voit par-dessus.
+#[test]
+fn la_question_se_voit_au_dessus_des_pages() {
+    let mut b = Banc::avec(Vec2::new(1000., 900.), &page(600), [0, 60]);
+    b.ouvrir_les_pages();
+    assert!(b.s.retenir(Sortie::Repos), "les pages partent sans un mot");
+    b.passe(vec![]);
+    b.passe(vec![]);
+    assert!(b.dit(tr().defilement.a_perdre), "{:?}", b.textes());
+}
+
+/// Un message de l'accueil fermait la prise pour se montrer : il se lit dans le panneau.
+#[test]
+fn un_message_de_l_accueil_se_lit_dans_le_panneau() {
+    let mut b = Banc::nouveau(PANNEAU);
+    assert!(!b.s.relayer("Presse-papiers vide.".into()), "rien à perdre");
+    let mut b = Banc::avec(PANNEAU, &page(600), [0, 60]);
+    assert!(
+        b.s.relayer("Presse-papiers vide.".into()),
+        "l'accueil prend la place"
+    );
+    b.passe(vec![]);
+    assert!(b.dit("Presse-papiers vide."));
+    assert!(
+        !b.dit(tr().defilement.a_perdre),
+        "un message ne demande rien"
+    );
 }

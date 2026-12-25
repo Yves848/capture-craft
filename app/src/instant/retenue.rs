@@ -1,5 +1,5 @@
 //! Une série de prises ne vit qu'en mémoire : fermer la bibliothèque, ou « Quitter », la perdait
-//! sans un mot. Elle les retient une fois, et dit comment la garder. « Fermer et effacer » pose
+//! sans un mot. Elle les retient, et dit comment la garder. « Fermer et effacer » pose
 //! la question. Une série dont quelque chose est déjà sorti ne retient plus personne.
 use super::*;
 
@@ -13,6 +13,8 @@ pub(super) struct Retenue {
     pub posee: bool,
     /// C'est la fenêtre qu'on fermait.
     fenetre: bool,
+    /// La réponse est d'abandonner la série.
+    abandonnee: bool,
 }
 
 impl Atelier {
@@ -52,7 +54,12 @@ impl Atelier {
 
     /// On a renoncé à cette série alors que la fenêtre se fermait : elle se ferme.
     pub fn ferme_la_fenetre(&self) -> bool {
-        self.retenue.fenetre
+        self.retenue.abandonnee && self.retenue.fenetre
+    }
+
+    /// La fenêtre qu'on fermait attend la réponse.
+    pub fn retient_la_fermeture(&self) -> bool {
+        self.retenue.posee && self.retenue.fenetre
     }
 
     /// La question, au-dessus de l'atelier. Vrai quand la réponse est d'abandonner la série.
@@ -63,7 +70,9 @@ impl Atelier {
         }
         let t = &tr().instant;
         let posee = &mut self.retenue.posee;
-        crate::composants::question(ui, posee, t.a_perdre, t.abandon, tr().direct.rester)
+        self.retenue.abandonnee =
+            crate::composants::question(ui, posee, t.a_perdre, t.abandon, tr().direct.rester);
+        self.retenue.abandonnee
     }
 
     /// Ce que l'atelier vient de sortir : seules les images gardent quelque chose de la série.

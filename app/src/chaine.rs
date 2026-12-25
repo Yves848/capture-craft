@@ -49,6 +49,7 @@ use crate::capture::{self, Capteur, Fenetre};
 use crate::carte;
 use crate::chrome::{self, Evenement};
 use crate::configuration::{self, Tampon};
+use crate::defilement::Sortie;
 use crate::dialogues::{self, Demande, Dialogue, Place};
 use crate::epingle::{self, AEpingler, Epingle, Epingles};
 use crate::flottant;
@@ -641,6 +642,30 @@ impl Etat {
             Etat::Selection { .. } | Etat::SurLEcran(_) | Etat::Defilement(_)
         )
     }
+
+    /// Vrai si une capture défilante perdrait ses vues à ce qu'on demande : elle pose sa
+    /// question.
+    fn defilement_retient(&mut self, vers: Sortie) -> bool {
+        let Etat::Defilement(d) = self else {
+            return false;
+        };
+        d.retenir(vers)
+    }
+
+    /// L'accueil prendrait la place d'une capture défilante, et ses vues avec elle : ce qu'il
+    /// avait à dire se lit dans son panneau. Rend faux s'il peut se montrer.
+    fn dire_au_defilement(&mut self, message: &mut Option<Message>) -> bool {
+        let Etat::Defilement(d) = self else {
+            return false;
+        };
+        if !d.a_perdre() {
+            return false;
+        }
+        if let Some(message) = message.take() {
+            d.relayer(message.texte);
+        }
+        true
+    }
 }
 
 /// Le panneau de la capture défilante, en points.
@@ -667,6 +692,10 @@ struct Editeur {
 struct Rayons {
     gestionnaire: Gestionnaire,
     ouvert: bool,
+    /// « Quitter » attend qu'elle ait fermé — après avoir dit ce qui se perdrait.
+    quitter: bool,
+    /// On a répondu « Continuer » : on ne quitte plus.
+    renonce: bool,
 }
 
 /// Les réglages, partagés avec leur fenêtre (issue #21).
@@ -697,17 +726,23 @@ fn dessiner_la_bibliotheque(ui: &mut egui::Ui, partage: &Mutex<Rayons>) {
     let rester = rayons.gestionnaire.afficher(ui);
     if !rester {
         rayons.ouvert = false;
+    } else if rayons.quitter && !rayons.gestionnaire.attend_une_reponse() {
+        // « Continuer », ou une version qui ne s'est pas écrite : on ne quitte plus.
+        rayons.quitter = false;
+        rayons.renonce = true;
     }
-    if !rester || rayons.gestionnaire.attend_la_chaine() {
+    if !rester || rayons.renonce || rayons.gestionnaire.attend_la_chaine() {
         ui.ctx().request_repaint_of(ViewportId::ROOT);
     }
 }
 
-/// La bibliothèque ouverte tient-elle un travail que quitter perdrait ? Elle ne le dit qu'une
-/// fois, comme à la fermeture de sa fenêtre.
+/// La bibliothèque ouverte tient-elle un travail que quitter perdrait ? Elle pose alors sa
+/// question, comme à la fermeture de sa fenêtre, et « Quitter » attend la réponse.
 fn la_bibliotheque_retient(partage: &Mutex<Rayons>) -> bool {
     let mut rayons = verrou(partage);
-    rayons.ouvert && rayons.gestionnaire.retient_la_fermeture()
+    rayons.quitter = rayons.ouvert && rayons.gestionnaire.retient_la_fermeture();
+    rayons.renonce = false;
+    rayons.quitter
 }
 
 /// Dessine l'éditeur dans sa fenêtre, et note ce que la chaîne doit en savoir.
@@ -1000,6 +1035,10 @@ impl Chaine {
         if self.dire_a_l_annotation(ctx) {
             return;
         }
+        if self.etat.dire_au_defilement(&mut self.message) {
+            self.ramener_le_defilement(ctx);
+            return;
+        }
         self.etat = Etat::Accueil;
         Chaine::racine(ctx, ViewportCommand::WindowLevel(WindowLevel::Normal));
         Chaine::racine(ctx, ViewportCommand::Decorations(true));
@@ -1011,8 +1050,37 @@ impl Chaine {
         ctx.request_repaint();
     }
 
+    /// Le panneau de la capture défilante passe devant : il a quelque chose à dire.
+    fn ramener_le_defilement(&mut self, ctx: &egui::Context) {
+        Chaine::montrer_la_racine(ctx, true);
+        Chaine::racine(ctx, ViewportCommand::Focus);
+        plateforme::au_premier_plan();
+    }
+
+    /// Vrai si une capture défilante retient ce qu'on demande. Redemandé pendant que sa
+    /// question est à l'écran, elle est abandonnée.
+    fn defilement_retient(&mut self, ctx: &egui::Context, vers: Sortie) -> bool {
+        if self.etat.defilement_retient(vers) {
+            self.ramener_le_defilement(ctx);
+            return true;
+        }
+        if matches!(&self.etat, Etat::Defilement(d) if d.vers().is_some()) {
+            self.etat = Etat::Repos;
+            Chaine::racine(ctx, ViewportCommand::WindowLevel(WindowLevel::Normal));
+            if vers == Sortie::Quitter {
+                // L'éditeur peut encore retenir : le panneau vide ne reste pas à l'écran.
+                self.au_repos(ctx);
+            }
+        }
+        false
+    }
+
     fn au_repos(&mut self, ctx: &egui::Context) {
-        if matches!(self.etat, Etat::SurLEcran(_)) {
+        // Un résultat arrivé en retard ne pose pas la question d'une capture défilante, et n'y
+        // répond pas : seul un geste le fait.
+        if matches!(self.etat, Etat::SurLEcran(_))
+            || matches!(&self.etat, Etat::Defilement(d) if d.a_perdre())
+        {
             return;
         }
         let efface = plateforme::fenetres_en_mosaique() && self.fenetre_ouverte();
@@ -2467,15 +2535,26 @@ impl Chaine {
             ActionDuMenu::Reglages => self.ouvrir_les_reglages(ctx),
             ActionDuMenu::Accueil => {
                 self.raccourcis.reessayer();
-                self.montrer_l_accueil(ctx);
+                if !self.defilement_retient(ctx, Sortie::Accueil) {
+                    self.montrer_l_accueil(ctx);
+                }
             }
-            ActionDuMenu::Quitter => self.quitter(ctx),
+            ActionDuMenu::Quitter => {
+                // Une relance qui attendait encore une réponse n'est plus demandée.
+                self.relancer = false;
+                self.quitter(ctx)
+            }
             ActionDuMenu::MiseAJour => match self.mise_a_jour.etat() {
                 mise_a_jour::Etat::Installee(_) => self.mise_a_jour.demander_la_relance(),
                 // L'accueil montre où en est l'installation.
                 _ => {
                     self.mise_a_jour.installer();
-                    self.montrer_l_accueil(ctx);
+                    let mut dit = Some(Message::dire(tr().defilement.mise_a_jour));
+                    if self.etat.dire_au_defilement(&mut dit) {
+                        self.ramener_le_defilement(ctx);
+                    } else {
+                        self.montrer_l_accueil(ctx);
+                    }
                 }
             },
             ActionDuMenu::EpinglerUnFichier => self.epingler_un_fichier(ctx),
@@ -2682,12 +2761,14 @@ impl Chaine {
 
     fn quitter(&mut self, ctx: &egui::Context) {
         if self.rayons.as_deref().is_some_and(la_bibliotheque_retient) {
-            // Elle passe devant et dit ce qui se perdrait. Le « Quitter » suivant quitte.
-            self.relancer = false;
+            // Elle passe devant et dit ce qui se perdrait. Abandonner reprend ici.
             plateforme::au_premier_plan();
             self.focaliser_la_bibliotheque = 3;
             ctx.request_repaint_of(Gestionnaire::identifiant());
             ctx.request_repaint();
+            return;
+        }
+        if self.defilement_retient(ctx, Sortie::Quitter) {
             return;
         }
         self.quitter = true;
@@ -2727,6 +2808,8 @@ impl Chaine {
                 self.rayons = Some(Arc::new(Mutex::new(Rayons {
                     gestionnaire: Gestionnaire::new(ctx, &racine, self.configuration.clone()),
                     ouvert: true,
+                    quitter: false,
+                    renonce: false,
                 })));
             }
         }
@@ -2820,19 +2903,25 @@ impl Chaine {
             .editeur
             .as_ref()
             .and_then(|e| verrou(e).appli.visible_ouverte());
-        let (ouvert, requetes, comparer) = {
+        let (ouvert, quittait, renonce, requetes, comparer) = {
             let mut rayons = verrou(partage);
             rayons
                 .gestionnaire
                 .ouverte_dans_l_editeur(dans_l_editeur.as_deref());
             (
                 rayons.ouvert,
+                rayons.quitter,
+                std::mem::take(&mut rayons.renonce),
                 rayons.gestionnaire.requetes(),
                 rayons.gestionnaire.demande_de_prise(),
             )
         };
         if ouvert && let Some(zone) = comparer {
             self.reprendre_pour_comparer(ctx, Cible::ComparerBibliotheque, zone);
+        }
+        if renonce {
+            // Une relance à laquelle on renonce ne reste pas en attente.
+            self.relancer = false;
         }
         if !ouvert {
             self.rayons = None;
@@ -2841,7 +2930,11 @@ impl Chaine {
             self.relire_les_recentes(true);
             Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
             ctx.request_repaint();
-            self.revenir_a_l_accueil(ctx);
+            if quittait {
+                self.quitter(ctx);
+            } else {
+                self.revenir_a_l_accueil(ctx);
+            }
         }
         for requete in requetes {
             match requete {
@@ -2924,10 +3017,13 @@ impl Chaine {
         }
         if self.en_tache_de_fond() {
             Chaine::racine(ctx, ViewportCommand::CancelClose);
-            self.au_repos(ctx);
+            if !self.defilement_retient(ctx, Sortie::Repos) {
+                self.au_repos(ctx);
+            }
         } else if self.editeur.is_some()
             || (self.rayons.as_ref()).is_some_and(|r| verrou(r).ouvert)
             || matches!(self.etat, Etat::SurLEcran(_))
+            || matches!(&self.etat, Etat::Defilement(d) if d.a_perdre())
         {
             // La bibliothèque ouverte a peut-être, elle aussi, de quoi retenir.
             Chaine::racine(ctx, ViewportCommand::CancelClose);
@@ -3382,21 +3478,29 @@ impl eframe::App for Chaine {
                         ctx.request_repaint();
                     }
                 }
-                if let Some(resultat) = d.afficher(ui, &self.configuration) {
+                let demandait = d.vers();
+                let resultat = d.afficher(ui, &self.configuration);
+                if resultat.is_none() && demandait == Some(Sortie::Quitter) && d.vers().is_none() {
+                    // « Continuer » : une relance ne reste pas en attente.
+                    self.relancer = false;
+                }
+                if let Some(resultat) = resultat {
                     self.etat = Etat::Repos;
                     Chaine::racine(&ctx, ViewportCommand::WindowLevel(WindowLevel::Normal));
                     match resultat {
-                        Ok(Some(prise)) => {
+                        Some(prise) => {
                             self.ouvrir_l_editeur(&ctx, None);
                             if let Some(e) = &self.editeur {
                                 verrou(e).appli.ouvrir_prise_en_memoire(prise);
                             }
                             self.au_repos(&ctx);
                         }
-                        Ok(None) => self.au_repos(&ctx),
-                        Err(e) => {
-                            self.signaler(e);
-                            self.montrer_l_accueil(&ctx);
+                        None if demandait == Some(Sortie::Accueil) => self.montrer_l_accueil(&ctx),
+                        None => {
+                            self.au_repos(&ctx);
+                            if demandait == Some(Sortie::Quitter) {
+                                self.quitter(&ctx);
+                            }
                         }
                     }
                 }
@@ -3547,6 +3651,8 @@ mod tests {
         let rayons = Mutex::new(Rayons {
             gestionnaire: neuve(),
             ouvert: true,
+            quitter: false,
+            renonce: false,
         });
         assert!(!la_bibliotheque_retient(&rayons), "rien à perdre");
         verrou(&rayons).gestionnaire.taper_une_note();
@@ -3564,6 +3670,78 @@ mod tests {
         verrou(&rayons).ouvert = false;
         assert!(!la_bibliotheque_retient(&rayons));
         let _ = std::fs::remove_dir_all(racine);
+    }
+
+    /// « Quitter » retenu par la bibliothèque s'arrêtait là : abandonner fermait la fenêtre, et
+    /// il fallait redemander à quitter. Continuer, lui, l'oublie.
+    #[test]
+    fn quitter_reprend_apres_la_reponse_dans_la_bibliotheque() {
+        let racine = std::env::temp_dir().join(format!("cc-reprendre-{}", std::process::id()));
+        std::fs::create_dir_all(&racine).unwrap();
+        for (bouton, quitte) in [
+            (tr().classement.fermer_sans_appliquer, true),
+            (tr().direct.rester, false),
+        ] {
+            let mut f = crate::composants::banc::Fenetre::nouvelle();
+            let reglages = configuration::Partage::depuis(Err("".into()));
+            let rayons = Mutex::new(Rayons {
+                gestionnaire: Gestionnaire::new(&f.contexte(), &racine, reglages),
+                ouvert: true,
+                quitter: false,
+                renonce: false,
+            });
+            verrou(&rayons).gestionnaire.taper_une_note();
+            assert!(la_bibliotheque_retient(&rayons));
+            for _ in 0..3 {
+                f.passe(vec![], |ui| dessiner_la_bibliotheque(ui, &rayons));
+            }
+            assert!(!verrou(&rayons).renonce, "la question attend");
+            f.cliquer(bouton, |ui| dessiner_la_bibliotheque(ui, &rayons));
+            f.passe(vec![], |ui| dessiner_la_bibliotheque(ui, &rayons));
+            let r = verrou(&rayons);
+            assert_eq!(
+                (r.ouvert, r.quitter, r.renonce),
+                (!quitte, quitte, !quitte),
+                "« {bouton} »"
+            );
+        }
+        let _ = std::fs::remove_dir_all(racine);
+    }
+
+    /// L'accueil, la croix et « Quitter » remplaçaient la capture défilante sans un mot. Un
+    /// message à dire la remplaçait aussi : il va dans son panneau, sans question.
+    #[test]
+    fn l_accueil_ne_remplace_pas_une_capture_defilante() {
+        let ctx = egui::Context::default();
+        let vide = || Some(Message::signaler("Presse-papiers vide."));
+        for vers in [Sortie::Repos, Sortie::Accueil, Sortie::Quitter] {
+            // L'inverse : ailleurs, ou sans une vue, rien ne retient.
+            for mut etat in [
+                Etat::Repos,
+                Etat::Accueil,
+                Etat::Defilement(Box::new(crate::defilement::pour_l_essai(&ctx, 0))),
+            ] {
+                let mut message = vide();
+                assert!(!etat.defilement_retient(vers) && !etat.dire_au_defilement(&mut message));
+                assert!(message.is_some(), "il se dit à l'accueil");
+            }
+            let d = crate::defilement::pour_l_essai(&ctx, 2);
+            let mut etat = Etat::Defilement(Box::new(d));
+            let mut message = vide();
+            assert!(etat.dire_au_defilement(&mut message), "l'accueil l'efface");
+            assert!(message.is_none(), "il se dit dans le panneau");
+            let vers_de = |e: &Etat| match e {
+                Etat::Defilement(d) => d.vers(),
+                _ => panic!("la capture défilante est partie"),
+            };
+            assert_eq!(vers_de(&etat), None, "un message ne demande rien");
+            assert!(
+                etat.defilement_retient(vers),
+                "{vers:?} : perdue sans un mot"
+            );
+            assert_eq!(vers_de(&etat), Some(vers));
+            assert!(!etat.defilement_retient(vers), "la redemande abandonne");
+        }
     }
 
     // --- Ce qui suit une capture (issue #34) --------------------------------------------

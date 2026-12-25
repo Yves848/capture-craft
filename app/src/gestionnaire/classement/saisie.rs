@@ -2,7 +2,7 @@
 //! la saisie attend celles pour qui elle a été écrite.
 use super::{actions::description, *};
 
-#[derive(Default)]
+#[derive(Clone, Default, PartialEq)]
 pub(super) struct Saisie {
     captures: Vec<PathBuf>,
     modif: Modification,
@@ -19,8 +19,18 @@ impl Panneau {
             && self.modif != Modification::default()
             && self.appliquee.as_ref() != Some(&self.modif)
     }
-    pub(super) fn saisies_a_appliquer(&self) -> bool {
-        self.saisie_a_garder() || !self.attente.is_empty()
+    pub(in crate::gestionnaire) fn saisie_en_question(&self) -> bool {
+        self.fermeture.is_some()
+    }
+    /// Toutes les saisies que fermer perdrait, telles qu'elles sont.
+    fn saisies_a_appliquer(&self) -> Vec<Saisie> {
+        let courante = self.saisie_a_garder().then(|| Saisie {
+            captures: self.identites.clone(),
+            modif: self.modif.clone(),
+            ajouter: self.ajouter.clone(),
+            retirer: self.retirer.clone(),
+        });
+        self.attente.iter().cloned().chain(courante).collect()
     }
     /// Passe aux captures `choisies` : met de côté ce qui restait à appliquer, et rend ce qu'on
     /// avait déjà écrit pour elles. Vrai si une saisie vient d'être mise de côté.
@@ -46,7 +56,8 @@ impl Panneau {
     }
     /// Les captures d'une saisie ont pu changer de projet depuis.
     pub(super) fn suivre_les_deplacements(&mut self, racine: &Path, registre: &Registre) {
-        for v in self.attente.iter_mut().flat_map(|s| &mut s.captures) {
+        let demandees = self.fermeture.iter_mut().flatten();
+        for v in (self.attente.iter_mut().chain(demandees)).flat_map(|s| &mut s.captures) {
             if let Ok(cle) = catalogue::cle(racine, v)
                 && let Some(la) = registre.deplacements.get(&cle)
                 && !v.is_file()
@@ -108,17 +119,55 @@ impl Gestionnaire {
     #[cfg(test)]
     pub(crate) fn taper_une_note(&mut self) {
         self.classement.identites = vec!["prise.png".into()];
-        self.classement.modif.note = Some("À joindre au ticket".into());
+        self.retaper_la_note("À joindre au ticket");
     }
-    /// Vrai, une seule fois, si fermer la fenêtre perdrait une saisie : le message dit comment la
-    /// garder, et fermer encore l'abandonne.
+    #[cfg(test)]
+    pub(crate) fn retaper_la_note(&mut self, note: &str) {
+        self.classement.modif.note = Some(note.into());
+    }
+    /// Vrai si fermer la fenêtre perdrait une saisie : la question se pose, et dit comment la
+    /// garder. Fermer encore pendant qu'elle est à l'écran et que rien n'a changé l'abandonne.
     pub(in crate::gestionnaire) fn saisie_retient_la_fermeture(&mut self) -> bool {
-        if self.classement.fermeture_dite || !self.classement.saisies_a_appliquer() {
+        let p = &mut self.classement;
+        let saisies = p.saisies_a_appliquer();
+        if saisies.is_empty() || p.fermeture.as_ref() == Some(&saisies) {
             return false;
         }
-        self.classement.fermeture_dite = true;
-        self.classement.outil = Some(Outil::Classer);
-        self.signaler(tr().classement.saisie_a_la_fermeture);
+        p.fermeture = Some(saisies);
+        p.outil = Some(Outil::Classer);
+        p.rapide = None;
         true
+    }
+    /// La question, au-dessus de la bibliothèque, tant qu'il reste une saisie à perdre.
+    pub(in crate::gestionnaire) fn question_de_la_saisie(&mut self, ui: &mut egui::Ui) {
+        if self.classement.fermeture.is_none() {
+            return;
+        }
+        let t = &tr().classement;
+        let mut posee = !self.classement.saisies_a_appliquer().is_empty();
+        let mut abandon = false;
+        if posee {
+            let dit = if self.configuration.profils().confidentiel() {
+                t.saisie_privee_a_la_fermeture
+            } else {
+                t.saisie_a_la_fermeture
+            };
+            let (oui, non) = (t.fermer_sans_appliquer, tr().direct.rester);
+            egui::Panel::top("saisie-a-la-fermeture")
+                .resizable(false)
+                .show(ui, |ui| {
+                    abandon = composants::question(ui, &mut posee, dit, oui, non)
+                });
+        }
+        if abandon {
+            let p = &mut self.classement;
+            p.attente.clear();
+            p.modif = Modification::default();
+            self.reprendre_la_fermeture();
+        }
+        if !posee {
+            self.classement.fermeture = None;
+            self.ctx.request_repaint();
+        }
     }
 }

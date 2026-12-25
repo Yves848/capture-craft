@@ -282,6 +282,8 @@ pub struct Gestionnaire {
     mode_operatoire: Option<mode_operatoire::Dialogue>,
     direct: Option<Box<crate::instant::direct::Presentation>>,
     instant: Option<crate::instant::Atelier>,
+    /// La relecture, la synthèse ou l'extraction retient la fermeture demandée.
+    atelier_retient: bool,
     relecture: Option<Box<crate::relecture::Atelier>>,
     diffusion: Option<Box<crate::diffusion::Atelier>>,
     pub(crate) recette: Option<crate::recette::Atelier>,
@@ -365,6 +367,7 @@ impl Gestionnaire {
             choisies: Vec::new(),
             mode_operatoire: None,
             instant: None,
+            atelier_retient: false,
             relecture: None,
             diffusion: None,
             direct: None,
@@ -1231,7 +1234,11 @@ impl Gestionnaire {
         };
         match dialogue.recevoir() {
             Some(Ok(dossier)) => {
+                let fermait = dialogue.ferme_la_fenetre();
                 self.mode_operatoire = None;
+                if fermait {
+                    self.reprendre_la_fermeture();
+                }
                 let tampon = self.configuration.tampon(SortieDeLImage::Enregistrement);
                 let texte = configuration::avec_note(
                     tr().mode_operatoire.exporte,
@@ -1257,6 +1264,10 @@ impl Gestionnaire {
             return;
         };
         let issue = dialogue.afficher(ctx, &mut self.apercus, inventaire, &self.configuration);
+        if dialogue.reprend_la_fermeture() {
+            self.reprendre_la_fermeture();
+            ctx.request_repaint();
+        }
         self.repondre_au_mode_operatoire(issue);
         let choisi = dialogues::suivre(&mut self.choix_du_dossier, ctx, Place::Fenetre);
         if let Some(((), Some(parent))) = choisi {
@@ -1269,12 +1280,19 @@ impl Gestionnaire {
 
     /// Ce que demande le dialogue de l'export : renoncer, ou choisir où écrire.
     fn repondre_au_mode_operatoire(&mut self, issue: Option<Issue>) {
+        let fermait = (self.mode_operatoire.as_ref()).is_some_and(|g| g.ferme_la_fenetre());
         // On choisit déjà où : l'export attend la réponse, et reste celui qu'elle concerne.
-        if self.choix_du_dossier.is_some() {
+        if self.choix_du_dossier.is_some() && !fermait {
             return;
         }
         match issue {
-            Some(Issue::Annuler) => self.mode_operatoire = None,
+            Some(Issue::Annuler) => {
+                self.mode_operatoire = None;
+                if fermait {
+                    self.reprendre_la_fermeture();
+                    self.ctx.request_repaint();
+                }
+            }
             Some(Issue::Relire) => {
                 if let Some(g) = &self.mode_operatoire {
                     self.relecture = Some(crate::relecture::Atelier::etapes(
@@ -2130,6 +2148,12 @@ impl Gestionnaire {
 
     /// Dessine la fenêtre. Rend faux quand elle doit se fermer.
     pub fn afficher(&mut self, ui: &mut egui::Ui) -> bool {
+        self.dessiner(ui);
+        self.suivre_l_atelier();
+        !self.fermer
+    }
+
+    fn dessiner(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         if ctx.input(|i| i.viewport().close_requested()) {
             if self.retient_la_fermeture() {
@@ -2148,7 +2172,7 @@ impl Gestionnaire {
                 self.relecture = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if let Some(a) = &mut self.diffusion {
             if self.fermer
@@ -2159,7 +2183,7 @@ impl Gestionnaire {
                 self.diffusion = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if let Some(a) = &mut self.instant {
             if self.fermer
@@ -2174,7 +2198,7 @@ impl Gestionnaire {
                 }
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if let Some(p) = &mut self.direct {
             use crate::instant::direct::Suite;
@@ -2194,10 +2218,10 @@ impl Gestionnaire {
                     }
                 }
                 Suite::Demo(a) => self.instant = Some(*a),
-                Suite::Attendre => return !self.fermer,
+                Suite::Attendre => return,
             }
             ctx.request_repaint();
-            return !self.fermer;
+            return;
         }
         if let Some(a) = &mut self.recette {
             if !egui::CentralPanel::default()
@@ -2207,7 +2231,7 @@ impl Gestionnaire {
                 self.recette = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if self.configuration.profils().confidentiel() {
             self.synthese = None;
@@ -2220,7 +2244,7 @@ impl Gestionnaire {
                 self.synthese = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if let Some(v) = &mut self.extraction {
             if !egui::CentralPanel::default()
@@ -2230,7 +2254,7 @@ impl Gestionnaire {
                 self.extraction = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if let Some(v) = &mut self.studio {
             let retenu = v.retenu();
@@ -2240,20 +2264,22 @@ impl Gestionnaire {
             {
                 self.studio = None;
                 // Abandonnée quand la fenêtre se fermait : elle se ferme.
-                self.fermer |= retenu;
+                if retenu {
+                    self.reprendre_la_fermeture();
+                }
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if let Some(v) = &mut self.comparaison {
             if !v.afficher(ui, &self.configuration) {
                 self.comparaison = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if self.rapide(ui) {
-            return !self.fermer;
+            return;
         }
         self.clavier(&ctx);
         plateforme::fondre_les_barres_de_titre();
@@ -2273,6 +2299,7 @@ impl Gestionnaire {
             .frame(Frame::new().inner_margin(Margin::symmetric(AIR_DES_PROJETS as i8, 4)))
             .show(ui, |ui| gestes.extend(self.colonne_des_projets(ui)));
         flottant::poser_la_toile(ui.painter(), ui.available_rect_before_wrap(), true);
+        self.question_de_la_saisie(ui);
         egui::Panel::bottom("pied-de-la-bibliotheque")
             .exact_size(chrome::HAUTEUR_DE_PIED)
             .show_separator_line(false)
@@ -2289,7 +2316,6 @@ impl Gestionnaire {
         if let Some(zone) = self.zone_toile {
             composants::bandeau(&ctx, zone, &mut self.message, "bibliotheque");
         }
-        !self.fermer
     }
 
     /// Dessine le tiroir dans `ui`, la colonne que l'éditeur lui donne. Le clavier reste à

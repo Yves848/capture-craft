@@ -42,6 +42,8 @@ les limites avant de reprendre le raccord.
 - **Pause**, Échap dans le panneau ou le raccourci de capture suspendent les
   prises. Une demande native déjà partie peut se terminer, son résultat est
   écarté pendant la pause. **Abandonner** libère la session sans écrire.
+- Fermer le panneau, revenir à l’accueil ou quitter alors qu’une vue est assemblée suspend
+  la prise et pose la question. **Ouvrir dans l’éditeur** la garde.
 - **Ouvrir dans l’éditeur** remet une image en mémoire avec sa densité. Pose les
   masques et les annotations dans l’éditeur avant toute diffusion. Une capture
   confidentielle reste protégée en changeant de profil. **Ouvrir** et

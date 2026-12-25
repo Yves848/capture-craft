@@ -1198,6 +1198,9 @@ pub static TEXTES: Textes = Textes {
                  lost."
             )
         },
+        capture_non_enregistree: |nom| {
+            format!("The capture “{nom}” isn't saved anywhere. If you don't save, it will be lost.")
+        },
         taille_d_affichage: "Display size of the image: at 100%, one pixel of the image takes \
                              one pixel of the screen",
         aide_du_zoom: |command| {
@@ -2245,7 +2248,7 @@ pub static TEXTES: Textes = Textes {
         arreter: "Stop sequence",
         abandonner_la_prise: "The new capture of a step has not been accepted yet. Discard it?",
         abandonner: "Discard capture",
-        a_la_fermeture: "The new capture of a step has not been accepted yet. “Create revision” keeps it, closing again discards it.",
+        a_la_fermeture: "The new capture of a step has not been accepted yet. “Create revision” keeps it.",
         masque: "Review mask",
         lentille: "Lens",
         reste_a_verifier: |n| match n {
@@ -2415,6 +2418,8 @@ pub static TEXTES: Textes = Textes {
         rectifier: "Correct my answer",
     },
     defilement: Defilement {
+        a_perdre: "The scrolling capture is not saved anywhere. “Open in editor” keeps it.",
+        mise_a_jour: "The update is installing in the meantime. The home window will show it afterwards.",
         acquises: |n| {
             if n == 1 {
                 format!("{n} view captured")
@@ -2936,6 +2941,8 @@ pub static TEXTES: Textes = Textes {
         resultats: "Rows included",
         apercu: "Output preview",
         doute: "Select a value to compare it to the image.",
+        corrections_perdues: "Your corrections are neither copied nor exported.",
+        modele_perdu: "Your template is not saved.",
         valeur: "Value",
         horodatage: "Timestamp",
         niveau: "Level",
@@ -3084,6 +3091,7 @@ pub static TEXTES: Textes = Textes {
         pret: "Ready",
         inchange: "Unchanged",
         ecrit: "Saved",
+        liens_refuses: "Saved, but the library did not record the link of every capture: cleanup may suggest them. Save under another name to retry.",
         echec: "Failed",
         arrete: "Interrupted",
         prive: "Confidential · In-memory composition. Saving and export disabled.",
@@ -3219,6 +3227,8 @@ pub static TEXTES: Textes = Textes {
         saisie_gardee: "Your input is not applied yet. Organize keeps it.",
         saisie_sans_capture: "This capture is no longer in the library.",
         saisie_a_la_fermeture: "Some Organize input is not applied yet. Apply it, or close again to discard it.",
+        saisie_privee_a_la_fermeture: "Some Organize input is not applied. In Confidential mode, it will be lost.",
+        fermer_sans_appliquer: "Close without applying",
         reprendre: "Resume",
         abandonner: "Discard",
         differente: "A tiny change may matter. Documents and their uses remain distinct.",
@@ -3751,5 +3761,20 @@ pub static TEXTES: Textes = Textes {
         exporte: "Guide exported",
         echec: |e| format!("The guide wasn't exported — {e}"),
         interrompu: "the export stopped without returning anything",
+        liens_refuses: |n| {
+            if n == 1 {
+                "The library did not record the link of one capture: cleanup may suggest it. Save a draft to try again.".into()
+            } else {
+                format!(
+                    "The library did not record the links of {n} captures: cleanup may suggest them. Save a draft to try again."
+                )
+            }
+        },
+        fermeture_apres_l_ecriture: "Still writing. The window will close afterwards.",
+        a_perdre_guide: "Some changes to this guide are not in any version. “Save draft” keeps them.",
+        a_perdre_illustrations: "The illustrations of the batch are not applied to the guide. “Finish batch” keeps them.",
+        a_perdre_correction: "The edit of a step is not saved. “Save draft” keeps it.",
+        a_perdre_prive: "Some changes to this guide are not saved anywhere. In Confidential mode, they will be lost.",
+        fermer_sans_enregistrer: "Close without saving",
     },
 };

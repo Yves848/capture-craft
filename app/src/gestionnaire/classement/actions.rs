@@ -12,7 +12,6 @@ impl Gestionnaire {
             p.proposees.clear();
             p.analyse = None;
             if gardee {
-                p.fermeture_dite = false;
                 self.dire(tr().classement.saisie_gardee);
             }
         }

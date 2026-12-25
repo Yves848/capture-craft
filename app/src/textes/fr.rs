@@ -1222,6 +1222,12 @@ pub static TEXTES: Textes = Textes {
                  enregistrer, elles sont perdues."
             )
         },
+        capture_non_enregistree: |nom| {
+            format!(
+                "La capture «\u{a0}{nom}\u{a0}» n’est enregistrée nulle part. Sans \
+                 enregistrer, elle est perdue."
+            )
+        },
         taille_d_affichage: "Taille d'affichage de l'image : à 100 %, un pixel de l'image \
                              occupe un pixel de l'écran",
         aide_du_zoom: |commande| {
@@ -2346,7 +2352,7 @@ pub static TEXTES: Textes = Textes {
         arreter: "Arrêter la série",
         abandonner_la_prise: "La nouvelle prise d’une étape n’est pas encore acceptée. L’abandonner ?",
         abandonner: "Abandonner la prise",
-        a_la_fermeture: "La nouvelle prise d’une étape n’est pas encore acceptée. « Créer la révision » la garde, fermer encore l’abandonne.",
+        a_la_fermeture: "La nouvelle prise d’une étape n’est pas encore acceptée. « Créer la révision » la garde.",
         masque: "Contrôler le masque",
         lentille: "Lentille",
         reste_a_verifier: |n| match n {
@@ -2518,6 +2524,8 @@ pub static TEXTES: Textes = Textes {
         rectifier: "Corriger ma réponse",
     },
     defilement: Defilement {
+        a_perdre: "La capture défilante n’est enregistrée nulle part. « Ouvrir dans l’éditeur » la garde.",
+        mise_a_jour: "La mise à jour s’installe pendant ce temps. L’accueil la montrera ensuite.",
         acquises: |n| {
             if n <= 1 {
                 format!("{n} vue acquise")
@@ -3039,6 +3047,8 @@ pub static TEXTES: Textes = Textes {
         resultats: "Lignes retenues",
         apercu: "Aperçu de la sortie",
         doute: "Sélectionne une valeur pour la comparer à l’image.",
+        corrections_perdues: "Tes corrections ne sont ni copiées ni exportées.",
+        modele_perdu: "Ton modèle n’est pas enregistré.",
         valeur: "Valeur",
         horodatage: "Horodatage",
         niveau: "Niveau",
@@ -3187,6 +3197,7 @@ pub static TEXTES: Textes = Textes {
         pret: "Prêt",
         inchange: "Inchangé",
         ecrit: "Enregistré",
+        liens_refuses: "Enregistré, mais la bibliothèque n’a pas noté le lien de toutes les captures : le nettoyage peut les proposer. Enregistre sous un autre nom pour réessayer.",
         echec: "Échec",
         arrete: "Interrompu",
         prive: "Confidentiel · Composition en mémoire, sans sauvegarde ni export.",
@@ -3322,6 +3333,8 @@ pub static TEXTES: Textes = Textes {
         saisie_gardee: "Ta saisie n’est pas encore appliquée. Classer la garde.",
         saisie_sans_capture: "Cette capture n’est plus dans la bibliothèque.",
         saisie_a_la_fermeture: "Une saisie de Classer n’est pas encore appliquée. Applique-la, ou ferme encore une fois pour l’abandonner.",
+        saisie_privee_a_la_fermeture: "Une saisie de Classer n’est pas appliquée. En mode Confidentiel, elle sera perdue.",
+        fermer_sans_appliquer: "Fermer sans appliquer",
         reprendre: "Reprendre",
         abandonner: "Abandonner",
         differente: "Une différence minime peut être importante. Les documents et leurs usages restent distincts.",
@@ -3867,5 +3880,20 @@ pub static TEXTES: Textes = Textes {
         exporte: "Mode opératoire exporté",
         echec: |e| format!("Le mode opératoire ne s'est pas exporté — {e}"),
         interrompu: "l'export s'est arrêté sans rien rendre",
+        liens_refuses: |n| {
+            if n == 1 {
+                "La bibliothèque n’a pas noté le lien d’une capture : le nettoyage peut la proposer. Garde un brouillon pour réessayer.".into()
+            } else {
+                format!(
+                    "La bibliothèque n’a pas noté le lien de {n} captures : le nettoyage peut les proposer. Garde un brouillon pour réessayer."
+                )
+            }
+        },
+        fermeture_apres_l_ecriture: "Écriture en cours. La fenêtre se fermera ensuite.",
+        a_perdre_guide: "Des changements de ce guide ne sont dans aucune version. « Garder un brouillon » les enregistre.",
+        a_perdre_illustrations: "Les illustrations de la série ne sont pas appliquées au guide. « Terminer la série » les garde.",
+        a_perdre_correction: "La correction d’une étape n’est pas enregistrée. « Garder un brouillon » l’enregistre.",
+        a_perdre_prive: "Des changements de ce guide ne sont enregistrés nulle part. En mode Confidentiel, ils seront perdus.",
+        fermer_sans_enregistrer: "Fermer sans enregistrer",
     },
 };

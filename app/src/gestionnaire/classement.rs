@@ -68,7 +68,8 @@ pub(super) struct Panneau {
     appliquee: Option<Modification>,
     /// Les saisies d'autres captures, pas encore appliquées.
     attente: Vec<saisie::Saisie>,
-    fermeture_dite: bool,
+    /// La question de la fermeture est à l'écran, pour ces saisies.
+    fermeture: Option<Vec<saisie::Saisie>>,
     identites: Vec<PathBuf>,
     ajouter: String,
     retirer: String,

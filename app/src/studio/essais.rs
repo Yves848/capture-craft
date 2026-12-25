@@ -722,6 +722,47 @@ pub(super) mod tests {
 
     /// Une palette plus longue que la charte ne se coupe pas en silence.
     #[test]
+    fn un_lien_refuse_ne_fait_pas_echouer_une_composition_ecrite() {
+        let t = &tr().studio;
+        let (mut f, dossier, _) = avec_un_detail("lien-refuse");
+        let ctx = f.ctx.clone();
+        let quand = ccraft_coeur::Horodatage::new(2026, 11, 19, 14, 5, 0).unwrap();
+        for (nom, teinte) in [("occupee", 60), ("libre", 90)] {
+            let b = crate::bibliotheque::Bibliotheque::a(dossier.join(nom));
+            let provenance = ccraft_coeur::Provenance {
+                date: "2026-11-19T14:05:00+01:00".into(),
+                application: None,
+                fenetre: None,
+            };
+            let tampon = crate::configuration::Tampon::AUCUN;
+            let vue = image(320, 200, teinte, None);
+            let prise = b.ranger(&vue, quand, provenance, &tampon).unwrap().visible;
+            f.a.charger(&ctx, Fichier::Ajouter(Usage::Capture), &prise)
+                .unwrap();
+        }
+        let registre = crate::catalogue::preparer(&dossier.join("occupee")).unwrap();
+        let verrou = crate::catalogue::verrou(&registre, "ecriture").unwrap();
+        let fichier = dossier.join("annonce.json");
+        let r = f.a.charger(&ctx, Fichier::Sauver, &fichier);
+        assert!(fichier.is_file());
+        assert_eq!(r, Ok(()), "la composition est écrite");
+        assert!(!f.a.modifie(), "rien n'est plus à perdre");
+        assert_eq!(f.a.avis, Some(t.liens_refuses), "le refus se dit à part");
+        let liens = |nom: &str| -> usize {
+            let r = crate::catalogue::lire(&dossier.join(nom)).unwrap();
+            r.fiches.values().map(|s| s.usages.len()).sum()
+        };
+        assert_eq!(liens("occupee"), 0);
+        assert!(liens("libre") > 0, "la capture suivante a son lien");
+        drop(verrou);
+        let ailleurs = dossier.join("annonce-2.json");
+        f.a.charger(&ctx, Fichier::Sauver, &ailleurs).unwrap();
+        assert_eq!(f.a.avis, Some(t.ecrit));
+        assert!(liens("occupee") > 0);
+        let _ = std::fs::remove_dir_all(dossier);
+    }
+
+    #[test]
     fn une_palette_trop_longue_le_dit() {
         let t = &tr().studio;
         let mut f = Table::avec(1);

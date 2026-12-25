@@ -129,6 +129,17 @@ impl Atelier {
             quitter: false,
         }
     }
+    /// La question de quitter est à l'écran.
+    pub fn en_question(&self) -> bool {
+        self.quitter
+    }
+    pub fn demander_a_quitter(&mut self) {
+        self.quitter = true;
+    }
+    #[cfg(test)]
+    pub fn changer_pour_l_essai(&mut self) {
+        self.modifier(|i, _| i.style.garder_entetes ^= true);
+    }
     /// L'auteur a changé quelque chose depuis l'ouverture.
     pub(crate) fn commence(&self) -> bool {
         !self.passe.is_empty()
@@ -179,6 +190,8 @@ impl Atelier {
             }
         }
         self.geste = tire;
+        // La question portait sur ce qu'il y avait avant : elle se repose.
+        self.quitter = false;
         self.futur.clear();
         if style_change {
             self.suggestions.clear();
@@ -212,6 +225,7 @@ impl Atelier {
         };
         if let Some(i) = source.pop() {
             cible.push(std::mem::replace(&mut self.courant, i));
+            self.quitter = false;
             self.invalider_vue();
             self.message = None;
             self.suggestions.clear();

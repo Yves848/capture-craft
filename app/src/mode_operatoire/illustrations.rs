@@ -128,7 +128,7 @@ impl Lot {
         })
     }
     /// Abandonner perdrait des formes.
-    fn commencee(&self) -> bool {
+    pub(super) fn commencee(&self) -> bool {
         !self.terminees.is_empty()
             || !self.quittees.is_empty()
             || self.actif.as_ref().is_some_and(|t| t.atelier.commence())
@@ -336,6 +336,16 @@ impl Lot {
     fn abandonner(&mut self) -> Option<bool> {
         self.abandon = self.commencee();
         (!self.abandon).then_some(false)
+    }
+}
+#[cfg(test)]
+impl Lot {
+    /// Une série dont l'étape `id` est traitée, et rien d'appliqué au guide.
+    pub(super) fn traitee(id: &str, prise: Prise) -> Self {
+        Self {
+            terminees: BTreeMap::from([(id.to_owned(), prise)]),
+            ..Default::default()
+        }
     }
 }
 impl Dialogue {

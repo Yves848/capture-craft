@@ -1,7 +1,7 @@
 //! Ce qu'une fermeture perdrait sans un mot : les étapes qu'aucun brouillon ne porte, et une démo
 //! enregistrée que personne n'a ouverte (critères 228.2 et 237.2).
 //!
-//! Fermer la bibliothèque, ou « Quitter », les retient une fois et dit comment les garder.
+//! Fermer la bibliothèque, ou « Quitter », les retient et dit comment les garder.
 //! « Fermer et effacer » pose la question. Le public, lui, n'attend pas la réponse : il est mis
 //! en attente avant.
 use super::*;
@@ -62,6 +62,11 @@ impl Presentation {
     /// On a renoncé à ce travail alors que la fenêtre se fermait : elle se ferme.
     pub(crate) fn ferme_la_fenetre(&self) -> bool {
         self.quitter && self.retenue.fenetre
+    }
+
+    /// La fenêtre qu'on fermait attend la réponse.
+    pub(crate) fn retient_la_fermeture(&self) -> bool {
+        self.retenue.posee && self.retenue.fenetre
     }
 
     /// La question, en haut de l'atelier, tant qu'il reste quelque chose à perdre.

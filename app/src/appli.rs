@@ -218,6 +218,7 @@ use crate::vue::{self, Commande, Geometrie, Placement, Vue};
 mod espaces;
 pub(crate) mod partage;
 mod profils;
+mod retenue;
 mod studio;
 pub mod sur_l_ecran;
 pub(crate) use profils::nom_du_profil;
@@ -339,10 +340,15 @@ impl Capture {
         (self.prise.clone()).or_else(|| crate::selection::DerniereZone::connue(origine))
     }
 
+    /// La capture elle-même se perdrait, pas seulement ses annotations.
+    fn nulle_part(&self) -> bool {
+        self.nouvelle_revision && self.ouvert.chemin.is_none()
+    }
+
     /// Ce qu'on perdrait à la quitter : des modifications non enregistrées — ou, pour une
     /// capture faite pour le presse-papiers, une image annotée qui n'y est pas encore.
     fn a_perdre(&self) -> bool {
-        if self.nouvelle_revision && self.ouvert.chemin.is_none() {
+        if self.nulle_part() {
             return true;
         }
         match &self.volante {
@@ -470,6 +476,8 @@ pub struct Appli {
     /// Ce qui s'ouvrira dès que l'éditeur sera libre : une prise en mémoire dont l'enregistrement
     /// qui la précédait ne s'est pas fait, ou une capture demandée pendant une composition.
     a_reprendre: Option<Source>,
+    /// Ce qu'on a demandé, et que la question de l'atelier ouvert fait attendre.
+    apres_l_atelier: Option<EnAttente>,
     /// Le dialogue de fichiers ouvert.
     dialogue: Option<Dialogue<SuiteDuDialogue>>,
     /// Ce qu'on a demandé pendant qu'un dialogue était ouvert : fait une fois qu'on y a
@@ -585,6 +593,7 @@ impl Appli {
             message: None,
             en_attente: None,
             a_reprendre: None,
+            apres_l_atelier: None,
             dialogue: None,
             apres_le_dialogue: None,
             fermeture_permise: false,
@@ -684,6 +693,8 @@ impl Appli {
             self.apres_le_dialogue = Some(EnAttente::Fermer);
         } else if self.studio.as_mut().is_some_and(|a| a.retenir()) {
             // Le Studio dit ce qui se perdrait, et reprend la fermeture une fois refermé.
+        } else if !self.abandonne_l_atelier() && self.atelier_retient() {
+            self.apres_l_atelier = Some(EnAttente::Fermer);
         } else if self.a_perdre() {
             self.en_attente = Some(EnAttente::Fermer);
         } else {
@@ -697,7 +708,7 @@ impl Appli {
         if let Some(a) = &self.montage {
             return a.attend_une_reponse();
         }
-        if self.studio.as_ref().is_some_and(|a| a.retenu()) {
+        if self.studio.as_ref().is_some_and(|a| a.retenu()) || self.atelier_retient_la_fermeture() {
             return true;
         }
         let au_dialogue = self.dialogue.as_ref().and_then(|d| match &d.suite {
@@ -776,6 +787,8 @@ impl Appli {
         {
             a.faire_attendre();
             self.a_reprendre = Some(source);
+        } else if self.atelier_retient() {
+            self.apres_l_atelier = Some(EnAttente::Ouvrir(source));
         } else if self.a_perdre() {
             self.en_attente = Some(EnAttente::Ouvrir(source));
         } else {
@@ -1896,7 +1909,10 @@ impl Appli {
             return;
         }
         if !self.fermeture_permise
-            && (self.a_perdre() || self.dialogue_ouvert() || self.studio_retient())
+            && (self.a_perdre()
+                || self.dialogue_ouvert()
+                || self.studio_retient()
+                || self.atelier_ouvert().is_some_and(|(perdrait, _)| perdrait))
         {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.demander_la_fermeture();
@@ -1961,12 +1977,15 @@ impl Appli {
         let Some(en_attente) = &self.en_attente else {
             return;
         };
-        let nom = self
-            .capture
-            .as_ref()
-            .map(|c| c.ouvert.nom().to_owned())
-            .unwrap_or_default();
         let e = &tr().editeur;
+        let ce_qui_se_perd = self.capture.as_ref().map(|c| {
+            let dire = if c.nulle_part() {
+                e.capture_non_enregistree
+            } else {
+                e.annotations_non_enregistrees
+            };
+            dire(c.ouvert.nom())
+        });
         let question = match en_attente {
             EnAttente::Fermer => e.enregistrer_avant_de_fermer,
             EnAttente::Ouvrir(_) => e.enregistrer_avant_d_ouvrir,
@@ -1982,7 +2001,7 @@ impl Appli {
             ctx,
             Id::unique("confirmation"),
             question,
-            &(e.annotations_non_enregistrees)(&nom),
+            &ce_qui_se_perd.unwrap_or_default(),
             [c.enregistrer, c.ne_pas_enregistrer, c.annuler],
         );
         let Some(choix) = choix else {
@@ -5357,18 +5376,26 @@ impl Appli {
 impl Appli {
     /// Dessine l'éditeur dans sa fenêtre. Rend faux quand elle doit se fermer.
     pub fn afficher(&mut self, ui: &mut egui::Ui) -> bool {
+        self.dessiner(ui);
+        self.suivre_l_atelier();
+        !self.fermer
+    }
+
+    fn dessiner(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.reglages.echelle = ctx.pixels_per_point();
         self.suivre_les_themes();
         self.recevoir_le_rendu(&ctx);
         self.fermeture(&ctx);
         if self.montrer_apercu(ui) {
-            return !self.fermer;
+            return;
         }
         if self.confidentielle() {
             self.recette = None;
         }
-        if let Some(a) = &mut self.recette {
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.recette
+        {
             if !egui::CentralPanel::default()
                 .show(ui, |ui| a.afficher(ui, &self.configuration))
                 .inner
@@ -5376,13 +5403,15 @@ impl Appli {
                 self.recette = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if self.confidentielle() {
             self.relecture = None;
             self.diffusion = None;
         }
-        if let Some(a) = &mut self.relecture {
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.relecture
+        {
             if !egui::CentralPanel::default()
                 .show(ui, |ui| a.afficher(ui, &self.configuration))
                 .inner
@@ -5390,9 +5419,11 @@ impl Appli {
                 self.relecture = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
-        if let Some(a) = &mut self.diffusion {
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.diffusion
+        {
             if !egui::CentralPanel::default()
                 .show(ui, |ui| a.afficher(ui, &self.configuration))
                 .inner
@@ -5400,12 +5431,14 @@ impl Appli {
                 self.diffusion = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if self.confidentielle() {
             self.synthese = None;
         }
-        if let Some(a) = &mut self.synthese {
+        if self.en_attente.is_none()
+            && let Some(a) = &mut self.synthese
+        {
             if !egui::CentralPanel::default()
                 .show(ui, |ui| a.afficher(ui, &self.configuration))
                 .inner
@@ -5413,7 +5446,7 @@ impl Appli {
                 self.synthese = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if self.extraction.is_some() && self.confidentielle() {
             self.extraction = None;
@@ -5429,7 +5462,7 @@ impl Appli {
                 self.extraction = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if self.en_attente.is_none()
             && let Some(a) = &mut self.montage
@@ -5441,10 +5474,10 @@ impl Appli {
                 self.montage = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if self.montrer_le_studio(ui) {
-            return !self.fermer;
+            return;
         }
         if self.en_attente.is_none()
             && let Some(a) = &mut self.mesures
@@ -5461,7 +5494,7 @@ impl Appli {
                 self.mesures = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if self.en_attente.is_none()
             && let Some(a) = &mut self.pagination
@@ -5476,7 +5509,7 @@ impl Appli {
                 self.pagination = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if self.en_attente.is_none()
             && let Some(a) = &mut self.maquette
@@ -5488,7 +5521,7 @@ impl Appli {
                 self.maquette = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if self.en_attente.is_none()
             && let Some(a) = &mut self.illustration
@@ -5505,7 +5538,7 @@ impl Appli {
                 self.illustration = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         if self.en_attente.is_none()
             && let Some(a) = &mut self.actualisation
@@ -5520,7 +5553,7 @@ impl Appli {
                 }
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         let prive = self.confidentielle();
         if self.en_attente.is_none()
@@ -5533,7 +5566,7 @@ impl Appli {
                 self.comparaison = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return;
         }
         self.fichiers_deposes(&ctx);
         // Le nom d'un thème se tape sans prendre d'outil ni toucher au document.
@@ -5594,7 +5627,6 @@ impl Appli {
         self.terminer_espace(&ctx);
         self.demander_le_rendu(&ctx);
         self.titre(&ctx);
-        !self.fermer
     }
 }
 

@@ -3,11 +3,14 @@
 use super::*;
 use crate::{
     bibliotheque::{Inventaire, TexteLu},
+    catalogue::{Fichiers, rattacher},
     configuration::Partage,
     fichiers,
 };
 use ccraft_coeur::{
-    Document, SortieDeLImage, decoder_png, empreinte_sha256, encoder_png,
+    Document, SortieDeLImage,
+    classement::Usage,
+    decoder_png, empreinte_sha256, encoder_png,
     guide::{
         self, Capture, Etat, Guide, Motif,
         langues::{Ecran, ImageLue},
@@ -74,6 +77,23 @@ impl Etape {
 pub(super) struct Version {
     pub dossier: PathBuf,
     pub guide: Guide,
+    /// Les liens que la bibliothèque a refusés, la version étant écrite.
+    pub liens: Vec<(PathBuf, Fichiers, Usage)>,
+}
+impl Version {
+    /// Le registre s'écrivait peut-être au même instant : quelques essais brefs, jamais sur le
+    /// fil de l'interface.
+    pub(super) fn relier(mut self) -> Self {
+        for _ in 0..10 {
+            self.liens
+                .retain(|(r, f, usage)| rattacher(r, f, usage.clone()).is_err());
+            if self.liens.is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        self
+    }
 }
 
 #[derive(Default)]
@@ -558,6 +578,7 @@ pub(super) fn sauver(
         let _ = fs::remove_dir_all(&temporaire);
         return Err(e);
     }
+    let mut liens = vec![];
     for (n, e) in guide.etapes.iter().enumerate() {
         if let Some((r, f)) = bibliotheque::localiser(&e.source) {
             // La révision est écrite, avec sa copie de l'image. Une capture abîmée depuis n'a
@@ -566,7 +587,7 @@ pub(super) fn sauver(
             if !lisible.is_ok_and(|r| !r.erreur) {
                 continue;
             }
-            let usage = ccraft_coeur::classement::Usage {
+            let usage = Usage {
                 document: dossier.join(guide::MANIFESTE),
                 lieu: (n + 1).to_string(),
                 genre: ccraft_coeur::classement::Lien::Guide,
@@ -577,10 +598,16 @@ pub(super) fn sauver(
                     .unwrap_or_else(|| e.capture.origine.clone()),
                 approuve: None,
             };
-            crate::catalogue::rattacher(&r, &f, usage).map_err(|e| e.to_string())?;
+            if rattacher(&r, &f, usage.clone()).is_err() {
+                liens.push((r, f, usage));
+            }
         }
     }
-    Ok(Version { guide, dossier })
+    Ok(Version {
+        guide,
+        dossier,
+        liens,
+    })
 }
 
 impl Dialogue {
@@ -642,6 +669,7 @@ impl Dialogue {
             self.renumeroter();
         }
         self.echec = None;
+        self.noter_ce_qui_est_garde();
     }
 
     pub(super) fn ouvrir_dossier(
@@ -654,7 +682,15 @@ impl Dialogue {
             return Err(tr().mode_operatoire.prive.into());
         }
         let guide = lire(&dossier)?;
-        self.ouvrir_version(Version { dossier, guide }, inventaire);
+        let liens = vec![];
+        self.ouvrir_version(
+            Version {
+                dossier,
+                guide,
+                liens,
+            },
+            inventaire,
+        );
         Ok(())
     }
 
@@ -677,12 +713,16 @@ impl Dialogue {
         let travail = std::thread::Builder::new()
             .name("revision-guide".into())
             .spawn(move || {
-                let _ = tx.send(sauver(&c, id, parent, titre, &etapes, fusion, valider));
+                let ecrite = sauver(&c, id, parent, titre, &etapes, fusion, valider);
+                let _ = tx.send(ecrite.map(Version::relier));
                 ctx.request_repaint_of(hote);
             });
         match travail {
             Ok(_) => self.atelier.enregistrement = Some(rx),
-            Err(e) => self.echec = Some(e.to_string()),
+            Err(e) => {
+                self.rester();
+                self.echec = Some(e.to_string())
+            }
         }
     }
 
@@ -702,12 +742,24 @@ impl Dialogue {
         match resultat {
             Ok(v) if !self.atelier.prive => {
                 let serie = std::mem::take(&mut self.atelier.serie);
+                let fermait = self.ferme_la_fenetre();
+                let refuses = v.liens.len();
                 self.ouvrir_version(v, inventaire);
                 self.atelier.serie = serie;
                 self.atelier.message = Some(tr().mode_operatoire.enregistre.into());
+                if refuses > 0 {
+                    // La version est écrite ; la fenêtre reste, pour le dire.
+                    self.echec = Some((tr().mode_operatoire.liens_refuses)(refuses));
+                } else if fermait {
+                    self.reprendre_la_fermeture();
+                }
             }
-            Ok(_) => self.echec = Some(tr().mode_operatoire.prive.into()),
+            Ok(_) => {
+                self.rester();
+                self.echec = Some(tr().mode_operatoire.prive.into())
+            }
             Err(e) => {
+                self.rester();
                 self.atelier.serie = Default::default();
                 self.echec = Some(e)
             }

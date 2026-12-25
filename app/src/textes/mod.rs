@@ -998,6 +998,8 @@ pub struct Editeur {
     pub enregistrer_avant_de_fermer: S,
     pub enregistrer_avant_d_ouvrir: S,
     pub annotations_non_enregistrees: fn(&str) -> String,
+    /// La même question, quand la capture elle-même n'est encore écrite nulle part.
+    pub capture_non_enregistree: fn(&str) -> String,
     pub taille_d_affichage: S,
     /// Sous `taille_d_affichage` : les gestes du zoom et du défilement, d'après le nom de la
     /// touche de commande du système, `Ctrl` ou `⌘` (issue #56).
@@ -2027,6 +2029,10 @@ pub struct LectureGuide {
 }
 
 pub struct Defilement {
+    /// Fermer perdrait les vues assemblées.
+    pub a_perdre: S,
+    /// « Installer » la nouvelle version, demandé pendant une prise.
+    pub mise_a_jour: S,
     /// Le nombre de vues qui ont apporté du contenu.
     pub acquises: fn(usize) -> String,
     /// Où défiler, par le signe : de côté, puis en hauteur. Au moins l'un des deux compte.
@@ -2398,6 +2404,8 @@ pub struct Extraction {
     pub resultats: S,
     pub apercu: S,
     pub doute: S,
+    pub corrections_perdues: S,
+    pub modele_perdu: S,
     pub valeur: S,
     pub horodatage: S,
     pub niveau: S,
@@ -2547,6 +2555,8 @@ pub struct Studio {
     pub pret: S,
     pub inchange: S,
     pub ecrit: S,
+    /// La composition est écrite, des liens de la bibliothèque non.
+    pub liens_refuses: S,
     pub echec: S,
     pub arrete: S,
     pub prive: S,
@@ -2683,6 +2693,8 @@ pub struct Classement {
     pub saisie_gardee: S,
     pub saisie_sans_capture: S,
     pub saisie_a_la_fermeture: S,
+    pub saisie_privee_a_la_fermeture: S,
+    pub fermer_sans_appliquer: S,
     pub reprendre: S,
     pub abandonner: S,
     pub differente: S,
@@ -3193,6 +3205,15 @@ pub struct ModeOperatoire {
     pub exporte: S,
     pub echec: fn(&str) -> String,
     pub interrompu: S,
+    /// La version est écrite, ces liens de la bibliothèque non.
+    pub liens_refuses: fn(usize) -> String,
+    /// Fermer pendant qu'une version ou un export s'écrit.
+    pub fermeture_apres_l_ecriture: S,
+    pub a_perdre_guide: S,
+    pub a_perdre_illustrations: S,
+    pub a_perdre_correction: S,
+    pub a_perdre_prive: S,
+    pub fermer_sans_enregistrer: S,
 }
 
 pub struct Comparaison {

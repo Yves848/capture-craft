@@ -73,8 +73,8 @@ la palette ramène les outils dans la bibliothèque : la session continue.
 
 **Fermer et effacer**, la fermeture de la bibliothèque et **Quitter**
 arrêtent d’abord la diffusion. Si une étape ou une démo n’est pas
-enregistrée, la session reste et te le dit une fois. **Créer le brouillon**
-garde les étapes. Fermer de nouveau les efface.
+enregistrée, la session reste et te le demande. **Créer le brouillon** garde les
+étapes. Fermer de nouveau pendant la question les efface.
 
 | Pour… | Geste |
 | --- | --- |

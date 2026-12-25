@@ -83,6 +83,7 @@ pub struct Dialogue {
     atelier: versions::Atelier,
     travail: Option<Receiver<Result<PathBuf, String>>>,
     echec: Option<String>,
+    retenue: retenue::Retenue,
 }
 
 /// Une liste qui défile dans `hauteur` ; sans hauteur à elle, elle suit la fenêtre qui la porte.
@@ -99,18 +100,26 @@ fn defiler(ui: &mut egui::Ui, hauteur: Option<f32>, contenu: impl FnOnce(&mut eg
 
 impl Dialogue {
     pub fn new(etapes: Vec<Etape>) -> Dialogue {
-        Dialogue {
+        let mut dialogue = Dialogue {
             titre: String::new(),
             etapes,
             atelier: Default::default(),
             travail: None,
             echec: None,
-        }
+            retenue: Default::default(),
+        };
+        dialogue.noter_ce_qui_est_garde();
+        dialogue
     }
 
     /// Un export tourne : on ne ferme pas, on ne relance pas.
     pub fn en_cours(&self) -> bool {
         self.travail.is_some() || self.atelier.enregistrement.is_some()
+    }
+
+    /// Rien ne se change : une écriture tourne, ou la question attend sa réponse.
+    fn fige(&self) -> bool {
+        self.en_cours() || self.fermeture_en_question()
     }
 
     pub fn monter(&mut self, rang: usize) {
@@ -224,37 +233,36 @@ impl Dialogue {
         };
         self.travail = None;
         if let Err(e) = &resultat {
+            self.rester();
             self.echec = Some((tr().mode_operatoire.echec)(e));
         }
         Some(resultat)
     }
 
-    /// Dessine le dialogue. Rend l'issue choisie, une fois.
-    pub fn afficher(
+    /// Les fenêtres qui s'ouvrent par-dessus le dialogue. Vrai quand l'une d'elles est là.
+    fn suivre_ce_qui_couvre(
         &mut self,
         ctx: &egui::Context,
-        apercus: &mut Apercus,
         inventaire: &Inventaire,
         configuration: &Partage,
-    ) -> Option<Issue> {
-        self.suivre_version(inventaire, configuration);
+    ) -> bool {
         if self.suivre_illustrations(ctx, configuration) {
-            return None;
+            return true;
         }
         if self.suivre_lecture(ctx, configuration) {
-            return None;
+            return true;
         }
         if self.suivre_parcours(ctx, inventaire, configuration) {
-            return None;
+            return true;
         }
         if self.suivre_correction(ctx, configuration) {
-            return None;
+            return true;
         }
         if self.suivre_procedure(ctx, inventaire, configuration) {
-            return None;
+            return true;
         }
         if self.suivre_actualisation(ctx, configuration) {
-            return None;
+            return true;
         }
         if let Some(v) = &mut self.atelier.examen {
             egui::Modal::new(Id::unique("examen-du-guide")).show(ctx, |ui| {
@@ -267,6 +275,23 @@ impl Dialogue {
                 self.atelier.examen = None;
                 self.atelier.fermer_examen = false;
             }
+            return true;
+        }
+        false
+    }
+
+    /// Dessine le dialogue. Rend l'issue choisie, une fois.
+    pub fn afficher(
+        &mut self,
+        ctx: &egui::Context,
+        apercus: &mut Apercus,
+        inventaire: &Inventaire,
+        configuration: &Partage,
+    ) -> Option<Issue> {
+        self.suivre_version(inventaire, configuration);
+        if !self.fermeture_en_question()
+            && self.suivre_ce_qui_couvre(ctx, inventaire, configuration)
+        {
             return None;
         }
         let j = apparence::jetons();
@@ -297,7 +322,7 @@ impl Dialogue {
                     .max_height(hauteur)
                     .show(ui, |ui| {
                         let haut = ui.cursor().top();
-                        let en_cours = self.en_cours();
+                        let en_cours = self.fige();
                         ui.label(
                             RichText::new(
                                 if self.atelier.version.is_some() || self.etapes.is_empty() {
@@ -333,7 +358,7 @@ impl Dialogue {
                                 issue = Some(Issue::Exemple);
                             }
                         });
-                        let en_cours = self.en_cours();
+                        let en_cours = self.fige();
                         ui.add_space(14.0);
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(t.titre).color(j.texte));
@@ -396,7 +421,7 @@ impl Dialogue {
                             });
                         }
                     });
-                let en_cours = self.en_cours();
+                let en_cours = self.fige();
                 let pied = ui.cursor().top();
                 match geste {
                     Some((rang, 2)) => {
@@ -417,14 +442,19 @@ impl Dialogue {
                     ui.add_space(10.0);
                     composants::echec(ui, echec);
                 }
-                if let Some(i) = self.question_d_abandon(ui) {
+                if let Some(i) = self.question_d_abandon(ui, configuration) {
                     issue = Some(i);
                 }
                 ui.add_space(16.0);
                 ui.horizontal(|ui| {
-                    if en_cours {
+                    if self.en_cours() {
                         ui.spinner();
-                        ui.label(RichText::new(t.en_cours).color(j.texte_second));
+                        let dit = if self.ferme_la_fenetre() {
+                            t.fermeture_apres_l_ecriture
+                        } else {
+                            t.en_cours
+                        };
+                        ui.label(RichText::new(dit).color(j.texte_second));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         // Les boutons à la place que leur donne le système, comme ceux des
@@ -922,6 +952,43 @@ mod tests {
             .map(|e| e.zone.clone().map(|z| serde_json::from_value(z).unwrap()))
             .collect();
         assert_eq!(gardees, attendues);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// Le lien de chaque capture vers son guide se pose après l'écriture. Un seul refus faisait
+    /// annoncer un échec, la version étant là, et laissait les captures suivantes sans lien : le
+    /// nettoyage pouvait les proposer.
+    #[test]
+    fn un_lien_refuse_ne_fait_pas_echouer_une_version_ecrite() {
+        let d = dossier("lien-refuse");
+        let c = Partage::depuis(Ok(d.join("prive/configuration.json")));
+        let etape = |nom: &str| {
+            let b = Bibliotheque::a(d.join(nom));
+            ranger(&b, 1, 77, false);
+            Etape::nouvelle(b.inventaire().captures[0].clone(), nom.into())
+        };
+        let etapes = [etape("occupee"), etape("libre")];
+        let registre = crate::catalogue::preparer(&d.join("occupee")).unwrap();
+        let verrou = crate::catalogue::verrou(&registre, "ecriture").unwrap();
+        let sauver = || versions::sauver(&c, "g".into(), None, "N".into(), &etapes, None, false);
+        let ecrite = sauver();
+        assert_eq!(versions::catalogue(&c).unwrap().len(), 1);
+        let liens = |nom: &str| -> usize {
+            let r = crate::catalogue::lire(&d.join(nom)).unwrap();
+            r.fiches.values().map(|s| s.usages.len()).sum()
+        };
+        assert_eq!(ecrite.as_ref().err(), None, "la version est écrite");
+        assert_eq!([liens("occupee"), liens("libre")], [0, 1]);
+        // Le registre se libère : les essais suivants posent le lien, et rien ne manque plus.
+        let attendue = ecrite.unwrap();
+        assert_eq!(attendue.liens.len(), 1, "le refus se compte");
+        let libere = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(80));
+            drop(verrou);
+        });
+        assert!(attendue.relier().liens.is_empty());
+        libere.join().unwrap();
+        assert_eq!([liens("occupee"), liens("libre")], [1, 1]);
         let _ = fs::remove_dir_all(&d);
     }
 

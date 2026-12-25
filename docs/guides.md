@@ -232,9 +232,15 @@ regroupement, **Changer d’image** alterne entre les deux prises. **Séparer**
 retrouve les gestes initiaux. **Annuler le retrait** restaure une étape supprimée.
 
 Les prises n’existent qu’en mémoire jusqu’à la création des étapes. Si tu fermes la
-bibliothèque ou quittes Capture-Craft avant, la fenêtre reste ouverte une fois et le dit ;
-une seconde fermeture les abandonne. **Abandonner la procédure** demande confirmation.
-Une série d’actualisation suspendue prévient de même pour la prise que tu n’as pas acceptée.
+bibliothèque ou quittes Capture-Craft avant, la fenêtre reste ouverte et pose la question ;
+fermer de nouveau pendant qu’elle est à l’écran les abandonne. **Abandonner la procédure**
+demande confirmation. Une série d’actualisation suspendue prévient de même pour la prise que
+tu n’as pas acceptée.
+
+Un guide prévient aussi des changements qu’aucune version ne porte : titre, légendes, ordre,
+parcours et étapes validées. **Garder un brouillon** les enregistre, et la fermeture demandée
+reprend ensuite. Une correction ou une série d’illustrations en cours retient de même : elle
+se garde dans sa propre fenêtre.
 
 **Créer les étapes** écrit le brouillon privé avec ses originaux. **Annoter** ouvre
 une copie pour déplacer la flèche, changer le numéro ou poser un masque opaque.

@@ -14,7 +14,7 @@ et les détails. **Charte** rassemble fonds, palette, typographie et espacements
 - Une capture collée, ou annotée sans être enregistrée, n’existe qu’en mémoire.
   La composition ne peut pas la lier. **Enregistrer la capture**, au bas du
   Studio, l’enregistre comme l’éditeur le ferait, puis la lie.
-- Une composition modifiée retient une fois la fermeture de sa fenêtre et
+- Une composition modifiée retient la fermeture de sa fenêtre et
   l’ouverture d’une autre capture. L’enregistrer, ou abandonner les
   modifications, reprend ce qui attendait.
 - Le décor n’identifie pas la plateforme de provenance. Le navigateur

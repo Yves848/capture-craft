@@ -255,10 +255,19 @@ pub(super) struct Session {
     vue: Option<(Arc<ImageRvba>, Tuiles)>,
     message: Option<String>,
     index: usize,
-    /// Ce qu'une fermeture aurait perdu, quand elle a été retenue.
-    retenue: Option<usize>,
     /// On a demandé d'abandonner ces prises : la question est posée.
     a_confirmer: bool,
+    /// C'est la fenêtre qu'on fermait, et ce qu'elle aurait perdu alors.
+    retenue: Option<Contenu>,
+}
+
+/// Les gestes tels qu'ils sont : une consigne retouchée ou une image fournie comptent autant
+/// qu'un geste de plus.
+#[derive(PartialEq)]
+struct Contenu {
+    /// Pour chaque étape : sa consigne, l'image montrée, et l'image de chacun de ses gestes.
+    groupes: Vec<(String, usize, Vec<Option<usize>>)>,
+    manuelle: bool,
 }
 
 /// Les prises se suivent, même quand les gestes se pressent : les captures ciblées des
@@ -278,9 +287,17 @@ fn photographier(cible: Cible, attendue: Weak<()>) -> Receiver<Result<ImageRvba,
 }
 
 impl Session {
+    /// Les gestes finis restent, à reprendre quand leur image n'est pas arrivée : l'auteur les a
+    /// faits. Seul un appui encore en cours s'oublie.
     fn interrompre(&mut self, phase: Phase) {
-        // Fermer le récepteur invalide aussi une prise encore dans le système.
-        self.en_cours.clear();
+        // Lâcher le récepteur invalide aussi une prise encore dans le système.
+        for e in std::mem::take(&mut self.en_cours) {
+            let Some(vers) = e.arrivee else { continue };
+            self.ajouter(match e.pixels.try_recv() {
+                Ok(Ok(image)) => Geste::nouveau(Arc::new(image), e.de, vers, e.serie),
+                _ => Geste::a_reprendre(&e),
+            });
+        }
         self.dernier_id = None;
         self.presse = true;
         self.phase = phase;
@@ -304,14 +321,25 @@ impl Session {
         gestes + self.en_cours.len() + usize::from(self.manuelle.is_some())
     }
 
+    fn contenu(&self) -> Contenu {
+        let image = |g: &Geste| g.image.as_ref().map(|i| Arc::as_ptr(i) as usize);
+        let groupe = |g: &Groupe| {
+            let images = g.gestes.iter().map(image).collect();
+            (g.legende.clone(), g.image, images)
+        };
+        Contenu {
+            groupes: self.groupes.iter().map(groupe).collect(),
+            manuelle: self.manuelle.is_some(),
+        }
+    }
+
     /// Vrai, une fois pour ce qui est là, si fermer le perdrait : le dialogue dit comment le
-    /// garder, et la redemande l'abandonne.
+    /// garder et pose la question. Redemander pendant qu'elle est à l'écran l'abandonne.
     pub(super) fn retenir(&mut self) -> bool {
-        let n = self.a_perdre();
-        if n == 0 || self.retenue == Some(n) {
+        let redemande = self.a_confirmer && self.retenue.as_ref() == Some(&self.contenu());
+        if self.a_perdre() == 0 || redemande {
             return false;
         }
-        self.retenue = Some(n);
         let dit = tr().procedure.a_la_fermeture.to_owned();
         if matches!(self.phase, Phase::Active | Phase::Pause) {
             // Le panneau flottant n'a pas la place de le dire : on relit, et on le dit là.
@@ -319,20 +347,35 @@ impl Session {
         } else {
             self.message = Some(dit);
         }
+        self.a_confirmer = true;
+        self.retenue = Some(self.contenu());
         true
+    }
+
+    /// Ces prises sont abandonnées alors que la fenêtre se fermait : elle se ferme.
+    pub(super) fn ferme_la_fenetre(&self) -> bool {
+        self.retenue.is_some()
     }
 
     /// « Abandonner la procédure » : aussitôt s'il n'y a rien à perdre, sinon la question.
     fn abandonner(&mut self) -> Action {
-        if self.a_perdre() == 0 {
-            return Action::Abandonner;
-        }
         if self.phase != Phase::Choix {
             self.interrompre(Phase::Relecture);
         }
+        if self.a_perdre() == 0 {
+            return Action::Abandonner;
+        }
         self.message = None;
         self.a_confirmer = true;
+        self.retenue = None;
         Action::Attendre
+    }
+
+    /// La réponse est de garder les prises : la fermeture demandée ne tient plus.
+    fn garder(&mut self) {
+        self.a_confirmer = false;
+        self.retenue = None;
+        self.message = None;
     }
 
     fn ajouter(&mut self, g: Geste) {
@@ -819,6 +862,9 @@ impl Session {
         let t = &tr().procedure;
         let mut action = Action::Attendre;
         ui.heading(t.titre);
+        if self.a_confirmer && self.a_perdre() == 0 {
+            self.garder();
+        }
         if let Some(e) = &self.message {
             ui.colored_label(apparence::jetons().erreur, e);
         }
@@ -826,7 +872,7 @@ impl Session {
             composants::echec(ui, t.a_confirmer);
             ui.horizontal_wrapped(|ui| {
                 if ui.button(t.garder).clicked() {
-                    self.a_confirmer = false;
+                    self.garder();
                 }
                 if ui.button(t.abandonner).clicked() {
                     action = Action::Abandonner;
@@ -950,7 +996,11 @@ impl Dialogue {
             });
         }
         match action {
-            Action::Abandonner => {}
+            Action::Abandonner => {
+                if s.ferme_la_fenetre() {
+                    self.reprendre_la_fermeture();
+                }
+            }
             Action::Creer => match s.convertir(self.etapes.len(), c) {
                 Ok(etapes) => {
                     self.etapes.extend(etapes);
@@ -1486,6 +1536,70 @@ mod tests {
         assert_eq!((s.groupes.len(), s.a_reprendre()), (1, 0));
         assert_eq!(s.groupes[0].legende, "Ouvre Format.");
         assert_eq!(s.convertir(0, &c).unwrap().len(), 1);
+    }
+
+    /// Pause, Arrêter, fermer le panneau, abandonner : les gestes finis dont l'image tardait
+    /// encore disparaissaient, sans « ! » ni message.
+    #[test]
+    fn interrompre_garde_les_gestes_finis_que_leur_image_attend() {
+        type Interruption = (&'static str, fn(&mut Session));
+        let interruptions: [Interruption; 3] = [
+            ("pause", |s| s.interrompre(Phase::Pause)),
+            ("arrêt", |s| s.interrompre(Phase::Relecture)),
+            ("abandon", |s| assert!(s.abandonner() == Action::Attendre)),
+        ];
+        let mut perdus = vec![];
+        for (nom, interrompre) in interruptions {
+            let mut s = active();
+            let _premier = cliquer(&mut s, [60., 60.]).unwrap();
+            let _second = cliquer(&mut s, [120., 20.]).unwrap();
+            // Le bouton encore enfoncé n'a rien montré.
+            let (_tx, rx) = mpsc::channel();
+            s.pointer([20., 20.], true, |_, _| rx).unwrap();
+            interrompre(&mut s);
+            let etat: Vec<_> = (s.groupes.iter())
+                .map(|g| (g.choix().de[0], g.a_reprendre()))
+                .collect();
+            if etat != [(0.3, true), (0.6, true)] {
+                perdus.push((nom, etat));
+            }
+            assert!(s.en_cours.is_empty(), "{nom}");
+        }
+        assert!(perdus.is_empty(), "gestes perdus : {perdus:?}");
+    }
+
+    /// Un appui en cours n'est pas encore un geste : il n'y a rien à confirmer.
+    #[test]
+    fn abandonner_sur_un_appui_seul_ne_demande_rien() {
+        let mut s = active();
+        let (_tx, rx) = mpsc::channel();
+        s.pointer([20., 20.], true, |_, _| rx).unwrap();
+        assert!(s.abandonner() == Action::Abandonner);
+        assert!(!s.a_confirmer);
+    }
+
+    /// La question ne se posait qu'une fois : des consignes tapées ensuite, ou « Garder les
+    /// prises », et la fermeture suivante emportait tout sans un mot.
+    #[test]
+    fn la_question_de_la_fermeture_se_repose_apres_un_changement_ou_une_reponse() {
+        let mut s = Session::avec_une_prise();
+        assert!(s.retenir());
+        assert!(!s.retenir(), "rien n'a changé : la redemande abandonne");
+        let mut s = Session::avec_une_prise();
+        assert!(s.retenir());
+        s.groupes[0].legende = "Ouvre Format.".into();
+        assert!(s.retenir(), "une consigne tapée depuis part sans un mot");
+        let c = Partage::depuis(Err("sans configuration".into()));
+        let inventaire = Inventaire::default();
+        let mut f = crate::composants::banc::Fenetre::nouvelle();
+        let mut panneau = |ui: &mut egui::Ui| {
+            s.panneau(ui, &inventaire, &c);
+        };
+        f.passe(vec![], &mut panneau);
+        assert!(f.affiche(tr().procedure.a_la_fermeture));
+        f.cliquer(tr().procedure.garder, &mut panneau);
+        assert!(!f.affiche(tr().procedure.a_la_fermeture));
+        assert!(s.retenir(), "les prises gardées partent sans un mot");
     }
 
     /// 110.2 : un menu courant et son option se proposent ensemble, dans la même suite.

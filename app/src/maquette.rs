@@ -211,11 +211,33 @@ impl Atelier {
         self.message = None;
         self.selection = self.selection.filter(|&i| i < self.etat().operations.len());
     }
+    fn toucher(&mut self) {
+        self.modifie = true;
+        // La question portait sur ce qu'il y avait avant : elle se repose.
+        self.sortir = false;
+    }
+    /// Quitter perdrait la maquette, ou les retours de sa relecture.
+    pub fn a_perdre(&self) -> bool {
+        self.modifie || self.relecture.as_ref().is_some_and(|r| r.a_perdre())
+    }
+    /// La question de quitter est à l'écran.
+    pub fn en_question(&self) -> bool {
+        let relecture = self.relecture.as_ref();
+        relecture.map_or(self.sortir, |r| r.en_question())
+    }
+    /// La relecture couvre la maquette : elle répond d'abord, la maquette ensuite.
+    pub fn demander_a_quitter(&mut self) {
+        self.sortir = self.modifie;
+        match &mut self.relecture {
+            Some(r) if r.a_perdre() => r.demander_a_quitter(),
+            _ => self.relecture = None,
+        }
+    }
     fn modifier(&mut self, mut e: EtatPrive) {
         e.suivre(self.etat(), en());
         if *self.etat() != e {
             self.projet.variantes[self.active].modifier(e);
-            self.modifie = true;
+            self.toucher();
             self.vue = Vue::Proposee;
             self.invalider();
         }
@@ -236,7 +258,7 @@ impl Atelier {
         });
         self.active = 0;
         self.reference = 0;
-        self.modifie = true;
+        self.toucher();
         self.invalider();
         self.message = Some(message);
     }
@@ -277,7 +299,7 @@ impl Atelier {
             && let Some(v) = self.projet.variantes.iter_mut().find(|v| v.id == id)
         {
             v.historique[v.position].accord = None;
-            self.modifie = true;
+            self.toucher();
         }
         r
     }
@@ -334,6 +356,20 @@ impl Atelier {
                 ctx.request_repaint_of(hote);
             });
     }
+    /// La question de quitter, si elle est posée. Vrai quand on abandonne la maquette.
+    fn question(&mut self, ui: &mut egui::Ui) -> bool {
+        let t = &tr().maquette;
+        let mut abandon = false;
+        if self.sortir {
+            ui.horizontal_wrapped(|ui| {
+                abandon = ui.button(t.abandonner).clicked();
+                if ui.button(t.annuler).clicked() {
+                    self.sortir = false
+                }
+            });
+        }
+        abandon
+    }
     fn entete(&mut self, ui: &mut egui::Ui, c: &Partage) -> bool {
         let t = &tr().maquette;
         let mut ouvert = true;
@@ -360,7 +396,7 @@ impl Atelier {
             {
                 self.reference = self.active;
                 self.active = i;
-                self.modifie = true;
+                self.toucher();
             }
             if ancien != self.active {
                 self.selection = None;
@@ -383,16 +419,7 @@ impl Atelier {
                 }
             }
         });
-        if self.sortir {
-            ui.horizontal_wrapped(|ui| {
-                if ui.button(t.abandonner).clicked() {
-                    ouvert = false
-                }
-                if ui.button(t.annuler).clicked() {
-                    self.sortir = false
-                }
-            });
-        }
+        ouvert &= !self.question(ui);
         ui.horizontal_wrapped(|ui| {
             for (vue, label) in [
                 (Vue::Observee, t.observer),
@@ -446,7 +473,7 @@ impl Atelier {
                         self.projet.variantes[self.active].retablir()
                     }
                     self.invalider();
-                    self.modifie = true;
+                    self.toucher();
                 }
             }
             ui.add(
@@ -464,10 +491,18 @@ impl Atelier {
         if let Some(a) = &mut self.relecture {
             if !a.afficher(ui, c) {
                 self.relecture = None
+            } else if !a.en_question() {
+                self.sortir = false
             }
             return true;
         }
         self.suivre_dialogue(ui, c);
+        // Une fermeture demandée pendant qu'autre chose couvre la maquette : la question se voit.
+        let couverte =
+            self.comparaison.is_some() || self.reprise.is_some() || self.apercu.is_some();
+        if couverte && self.question(ui) {
+            return false;
+        }
         if let Some(comp) = &mut self.comparaison {
             if !comp.afficher(ui, c) {
                 self.comparaison = None
@@ -557,7 +592,7 @@ impl Atelier {
             {
                 r = self.projet.valider(self.active, &self.scene);
                 if r.is_ok() {
-                    self.modifie = true;
+                    self.toucher();
                     self.message = None;
                 }
             }
@@ -626,6 +661,18 @@ impl Atelier {
             ui.colored_label(couleur, texte);
         }
         true
+    }
+}
+
+#[cfg(test)]
+impl Atelier {
+    pub fn changer_pour_l_essai(&mut self) {
+        let mut e = self.etat().clone();
+        e.titre.push('x');
+        self.modifier(e);
+    }
+    pub fn relire_pour_l_essai(&mut self, r: Box<crate::relecture::Atelier>) {
+        self.relecture = Some(r);
     }
 }
 

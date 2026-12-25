@@ -18,6 +18,10 @@ pub(super) struct Correction {
 }
 
 impl Correction {
+    /// Des annotations que l'étape n'a pas encore.
+    pub(super) fn modifiee(&self) -> bool {
+        self.edition.est_modifie()
+    }
     fn afficher(&mut self, ui: &mut egui::Ui) -> Result<Option<bool>, String> {
         let mut reponse = None;
         let ed = &mut self.edition;
@@ -149,6 +153,17 @@ impl Correction {
             }
         }
         Ok(reponse)
+    }
+}
+#[cfg(test)]
+impl Correction {
+    pub(super) fn encadrer(&mut self) {
+        let r = Reglages::default();
+        let ed = &mut self.edition;
+        ed.appuyer_avec(Outil::Rectangle, Point::new(5., 5.), 1., &r, false);
+        ed.glisser(Point::new(40., 40.));
+        ed.relacher(&r);
+        assert!(ed.est_modifie());
     }
 }
 impl Dialogue {

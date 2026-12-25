@@ -122,6 +122,17 @@ impl Atelier {
             etat: Interface::default(),
         })
     }
+    /// Quitter perdrait des retours, ou leurs réponses.
+    pub fn a_perdre(&self) -> bool {
+        self.etat.modifie
+    }
+    /// La question de quitter est à l'écran, à la place du reste.
+    pub fn en_question(&self) -> bool {
+        self.etat.fermer
+    }
+    pub fn demander_a_quitter(&mut self) {
+        self.etat.fermer = true;
+    }
     pub fn afficher(&mut self, ui: &mut egui::Ui, c: &Partage) -> bool {
         let t = &tr().relecture;
         ui.visuals_mut().selection.stroke.color = crate::apparence::jetons().sur_accent;
@@ -398,5 +409,18 @@ impl Interface {
     }
 }
 
+#[cfg(test)]
+impl Atelier {
+    pub fn changer_pour_l_essai(&mut self) {
+        let d = self
+            .dossier
+            .as_ref()
+            .unwrap_or_else(|| panic!("{}", self.etat.message));
+        self.etat.modifier(d);
+    }
+    pub fn lu(&self) -> bool {
+        self.dossier.is_some()
+    }
+}
 #[cfg(test)]
 mod tests;

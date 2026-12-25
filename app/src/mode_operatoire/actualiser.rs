@@ -15,8 +15,6 @@ pub(super) struct Serie {
     lot: bool,
     /// Des étapes sautées, que le brouillon ne dit pas encore à vérifier.
     a_ecrire: bool,
-    /// L'étape dont la prise a déjà retenu la fermeture.
-    retenue: Option<String>,
 }
 impl Serie {
     /// Les sauts déjà faits s'écrivent ensuite, en une seule version.
@@ -33,17 +31,13 @@ impl Serie {
     pub(super) fn prise_recue(&self) -> bool {
         self.en_cours.as_ref().is_some_and(|(_, a)| a.prise_recue())
     }
-    /// Vrai, une fois pour cette prise, si fermer la perdrait. Sa fenêtre le dit aussi.
-    pub(super) fn retenir(&mut self) -> bool {
-        let Some((id, a)) = &mut self.en_cours else {
-            return false;
-        };
-        if !a.prise_recue() || self.retenue.as_ref() == Some(id) {
-            return false;
+    /// La fermeture a été retenue pour cette prise : sa fenêtre dit aussi comment la garder.
+    pub(super) fn prevenir(&mut self) {
+        if let Some((_, a)) = &mut self.en_cours
+            && a.prise_recue()
+        {
+            a.avertir(tr().actualisation.a_la_fermeture);
         }
-        a.avertir(tr().actualisation.a_la_fermeture);
-        self.retenue = Some(id.clone());
-        true
     }
     #[cfg(test)]
     pub(super) fn suspendre(&mut self) {

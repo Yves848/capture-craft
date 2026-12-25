@@ -456,7 +456,11 @@ pub(super) mod tests {
         let dossier = version.dossier.clone();
         fs::remove_file(dossier.join(&d.etapes[0].id).join("de/rendu.png")).unwrap();
         let guide = version.guide.clone();
-        let relue = versions::Version { dossier, guide };
+        let relue = versions::Version {
+            dossier,
+            guide,
+            liens: vec![],
+        };
         b.dialogue.ouvrir_version(relue, &b.inventaire);
         let suivi = b.dialogue.etapes[0].suivi.as_ref().unwrap();
         assert_eq!(

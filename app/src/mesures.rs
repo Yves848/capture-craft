@@ -166,6 +166,21 @@ fn cote_initiale(z: RectPx) -> Cote {
     }
 }
 impl Inspecteur {
+    /// Quitter perdrait des cotes ou des règles.
+    pub fn a_perdre(&self) -> bool {
+        self.modifie || self.cotes != self.vue.doc.cotes
+    }
+    /// La question de quitter est à l'écran.
+    pub fn en_question(&self) -> bool {
+        self.sortir
+    }
+    pub fn demander_a_quitter(&mut self) {
+        self.sortir = true;
+    }
+    #[cfg(test)]
+    pub fn changer_pour_l_essai(&mut self) {
+        self.cotes.push(self.selection.clone());
+    }
     pub fn nouveau(
         d: &Document,
         o: &OrigineChargee,
@@ -577,6 +592,7 @@ impl Inspecteur {
         self.suivre(ui, c);
         let t = &tr().mesures;
         let mut fin = None;
+        let demandees = self.sortir.then(|| self.cotes.clone());
         ui.horizontal_wrapped(|ui| {
             ui.heading(t.titre);
             for (vue, nom) in [
@@ -631,6 +647,10 @@ impl Inspecteur {
                 },
             );
         });
+        // La question portait sur d'autres cotes : elle se repose.
+        if demandees.is_some_and(|c| c != self.cotes) {
+            self.sortir = false;
+        }
         ui.separator();
         ui.horizontal_wrapped(|ui| {
             if crate::composants::bouton_principal(
@@ -658,7 +678,7 @@ impl Inspecteur {
                 },
                 self.dialogue.is_none(),
             ) {
-                if !self.sortir && (self.modifie || self.cotes != self.vue.doc.cotes) {
+                if !self.sortir && self.a_perdre() {
                     self.sortir = true
                 } else {
                     fin = Some(None)

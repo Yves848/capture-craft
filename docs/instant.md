@@ -29,9 +29,10 @@ le témoin et les réglages temporaires. Pendant l’acquisition, **Échap** dan
 le panneau de capture a le même effet. En relecture, utilise **Tout effacer**.
 Fermer le panneau flottant arrête les prises et laisse la série à relire.
 Fermer la bibliothèque ou quitter l’application arrête aussi les prises. Si
-rien n’est sorti de la série, la fenêtre reste et te le dit une fois. Exporte
-ce que tu veux garder, ou ferme de nouveau pour abandonner la série. Les
-copies et fichiers que tu as déjà créés restent à leur destination.
+rien n’est sorti de la série, la fenêtre reste et te le demande. **Continuer**
+te laisse exporter ce que tu veux garder. **Fermer et effacer**, ou fermer
+de nouveau pendant la question, abandonne la série. Les copies et fichiers que tu
+as déjà créés restent à leur destination.
 
 ## Planifier des prises
 

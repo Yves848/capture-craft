@@ -179,6 +179,15 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - **Montrer en direct**, **Démo courte** et **Saisir l’instant** : fermer la bibliothèque ou
   quitter arrête la diffusion et prévient avant de perdre les étapes, la démo ou la série. La
   croix de la palette ne ferme que la palette (#228, #237).
+- **Fermer, quitter ou ouvrir une autre capture** ne jette plus un travail en cours sans le
+  demander : les vues d’une capture en défilant, un guide modifié, **Mesurer**, **Extraire**,
+  **Synthèse**, **Retoucher une copie**, **Relecture** et **Illustration**. Un guide propose
+  **Garder un brouillon**, et la fermeture attend la fin de l’enregistrement. Après
+  **Continuer**, la question se repose à la fermeture suivante.
+- **Enregistreur de procédure** : la pause et l’arrêt gardent les gestes dont l’image n’était
+  pas encore arrivée.
+- Un guide ou une composition bien enregistrés ne s’affichent plus en échec quand la
+  bibliothèque n’a pas pu noter leurs liens.
 - Sous Hyprland, Capture-Craft ouvert deux fois ne perd plus ses raccourcis : la première
   instance les garde, la seconde le dit. `Ctrl+Maj+F8` amène la bibliothèque où tu es (#228).
 - Sous Hyprland, la palette du direct, la fenêtre du public, la barre d’une épingle et le panneau

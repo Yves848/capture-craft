@@ -335,7 +335,7 @@ impl Atelier {
                     && ui.input(|i| i.key_pressed(egui::Key::Escape))
                     && self.dialogue.is_none())
             {
-                self.fermer = self.serie.fiches.iter().any(|f| f.modifie);
+                self.fermer = self.modifiee();
                 ouvert = self.fermer
             }
             ui.heading(t.titre);
@@ -390,13 +390,13 @@ impl Atelier {
                 && self.serie.projet.peut_annuler()
             {
                 self.serie.projet.annuler();
-                self.serie.fiches[self.serie.actif].modifie = true
+                self.toucher()
             }
             if (bouton(ui, t.retablir, self.serie.projet.peut_retablir()) || refaire)
                 && self.serie.projet.peut_retablir()
             {
                 self.serie.projet.retablir();
-                self.serie.fiches[self.serie.actif].modifie = true
+                self.toucher()
             }
             ui.separator();
             ui.selectable_value(&mut self.vue.apercu, false, t.source);
@@ -496,6 +496,8 @@ impl Atelier {
         if let Some(a) = &mut self.studio {
             if !a.afficher(ui, c) {
                 self.studio = None
+            } else if !a.retenu() {
+                self.fermer = false
             }
             return true;
         }

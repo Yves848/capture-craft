@@ -258,7 +258,7 @@ impl Atelier {
                 )
                 .changed()
             {
-                self.modifie = true
+                self.toucher()
             }
             if ui.button(t.comparer).clicked() {
                 let r = self.comparer(c, false);

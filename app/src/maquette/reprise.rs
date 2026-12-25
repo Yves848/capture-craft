@@ -128,7 +128,7 @@ impl Atelier {
         self.a_revoir.clear();
         self.detecter = None;
         self.invalider();
-        self.modifie = true;
+        self.toucher();
     }
     fn mettre_de_cote(&mut self, nouvelle: bool) -> Precedent {
         Precedent {
