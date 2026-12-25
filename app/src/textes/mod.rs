@@ -1882,6 +1882,9 @@ pub struct Actualisation {
     pub reprendre: S,
     pub passer: S,
     pub arreter: S,
+    pub abandonner_la_prise: S,
+    pub abandonner: S,
+    pub a_la_fermeture: S,
     pub masque: S,
     pub lentille: S,
     /// Pourquoi « Créer la révision » attend.
@@ -3078,8 +3081,13 @@ pub struct Procedure {
     pub reprendre: S,
     pub retirer: S,
     pub abandonner: S,
+    pub a_confirmer: S,
+    pub garder: S,
+    pub a_la_fermeture: S,
     pub hors_perimetre: S,
     pub indisponible: S,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub sans_reponse: S,
     pub manuel: S,
     pub geste: S,
     pub groupes: S,

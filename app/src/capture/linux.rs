@@ -4,8 +4,10 @@
 //! dans ses pixels. Hors de Hyprland, rien ne se capture, et l'autorisation le dit : la capture
 //! factice, à sa place, rangerait une mire dans la bibliothèque comme si c'était l'écran.
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
+use std::time::Duration;
 
 use ccraft_coeur::ImageRvba;
 
@@ -13,6 +15,7 @@ use super::nos_fenetres::se_choisit;
 use super::{Autorisation, Capteur, Ecran, Fenetre, Placement, Prise};
 use crate::langue::tr;
 use crate::linux::hyprland::{self, Moniteur};
+use crate::linux::programme;
 
 pub struct Hyprland;
 
@@ -115,16 +118,23 @@ fn ecran(rang: usize, moniteur: &Moniteur) -> Ecran {
     }
 }
 
+/// Ce qu'on laisse à `grim` pour rendre une image. Il attend la prochaine que Hyprland dessine :
+/// il n'en vient pas d'un écran éteint, ni d'une fenêtre affichée hors de l'écran de son espace.
+const DELAI_DE_GRIM: Duration = Duration::from_secs(5);
+/// Une fenêtre se prend depuis le fil de l'interface, qui ne répond plus en attendant.
+const DELAI_D_UNE_FENETRE: Duration = Duration::from_secs(3);
+
 /// L'image d'un écran, par `grim` : en PPM, sans la compression du PNG, qu'il faudrait défaire.
 fn capturer(ecran: &str) -> Result<ImageRvba, String> {
-    let sortie = Command::new("grim")
-        .args(["-t", "ppm", "-o", ecran, "-"])
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| match e.kind() {
-            std::io::ErrorKind::NotFound => tr().capture.grim_introuvable.to_owned(),
-            _ => (tr().capture.grim_en_echec)(&e.to_string()),
-        })?;
+    let mut grim = Command::new("grim");
+    grim.args(["-t", "ppm", "-o", ecran, "-"]);
+    let sortie = programme::attendre(&mut grim, DELAI_DE_GRIM).map_err(|e| match e.kind() {
+        ErrorKind::NotFound => tr().capture.grim_introuvable.to_owned(),
+        ErrorKind::TimedOut => {
+            (tr().capture.grim_en_echec)(&(tr().capture.aucune_image_en)(DELAI_DE_GRIM.as_secs()))
+        }
+        _ => (tr().capture.grim_en_echec)(&e.to_string()),
+    })?;
     if !sortie.status.success() {
         let erreur = String::from_utf8_lossy(&sortie.stderr);
         return Err((tr().capture.grim_en_echec)(erreur.trim()));
@@ -255,6 +265,18 @@ mod tests {
         std::fs::remove_dir_all(&dossier).unwrap();
     }
 
+    /// Une fenêtre affichée hors de l'écran de son espace n'est jamais dessinée : `grim` attend
+    /// son image sans fin, et figeait l'application (critère 108.3).
+    #[test]
+    fn une_fenetre_que_hyprland_ne_dessine_pas_se_refuse() {
+        let mut muet = Command::new("sh");
+        muet.args(["-c", "exec sleep 5"]);
+        assert_eq!(
+            image_d_une_fenetre(&mut muet, Duration::from_millis(200)),
+            Err(tr().procedure.sans_reponse.to_owned())
+        );
+    }
+
     /// Sous test, aucune session n'est lue : rien ne s'y capture, et la raison se dit.
     #[test]
     fn hors_de_hyprland_rien_ne_se_capture() {
@@ -316,11 +338,16 @@ pub(super) fn isoler(cible: &super::ciblee::Cible) -> Result<ImageRvba, String> 
     if cible.id.is_empty() || cible.id.starts_with('-') {
         return Err(tr().procedure.hors_perimetre.into());
     }
-    let sortie = Command::new("grim")
-        .args(["-t", "ppm", "-T", &cible.id, "-"])
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|_| tr().procedure.indisponible)?;
+    let mut grim = Command::new("grim");
+    grim.args(["-t", "ppm", "-T", &cible.id, "-"]);
+    image_d_une_fenetre(&mut grim, DELAI_D_UNE_FENETRE)
+}
+
+fn image_d_une_fenetre(grim: &mut Command, delai: Duration) -> Result<ImageRvba, String> {
+    let sortie = programme::attendre(grim, delai).map_err(|e| match e.kind() {
+        ErrorKind::TimedOut => tr().procedure.sans_reponse,
+        _ => tr().procedure.indisponible,
+    })?;
     if !sortie.status.success() {
         return Err(tr().procedure.indisponible.into());
     }

@@ -11,7 +11,7 @@ use crate::{
     langue::tr,
     modele,
     plateforme::{self, PPP_DE_BASE},
-    selection::DerniereZone,
+    selection::{DerniereZone, Reprise},
     volante::Volante,
 };
 use ccraft_coeur::{
@@ -42,6 +42,9 @@ impl Prise {
             zone,
             prive: false,
         }
+    }
+    fn reprise(&self) -> Reprise {
+        Reprise::de(self.zone.clone(), &self.document.origine)
     }
     pub fn origine(&self) -> Result<OrigineChargee, String> {
         OrigineChargee::charger(&self.document.origine, &self.png).map_err(|e| e.to_string())
@@ -277,7 +280,7 @@ pub struct Actualisation {
     tiree: Option<usize>,
     vues: [Vue; 2],
     fichier: Option<Dialogue<()>>,
-    recapturer: Option<Option<DerniereZone>>,
+    recapturer: Option<Reprise>,
     lecture: Option<mpsc::Receiver<Result<Analyse, String>>>,
     analyse: Option<Analyse>,
     echelle: Echelle,
@@ -297,6 +300,7 @@ pub struct Actualisation {
     /// La forme survolée dans la liste, à sa place d'avant et à celle d'après.
     montree: Option<[Option<Point>; 2]>,
     erreur: Option<String>,
+    avis: Option<&'static str>,
 }
 
 impl Actualisation {
@@ -328,16 +332,34 @@ impl Actualisation {
             usages: vec![],
             montree: None,
             erreur: None,
+            avis: None,
         }
     }
 
-    pub fn demande_de_prise(&mut self) -> Option<Option<DerniereZone>> {
+    pub fn demande_de_prise(&mut self) -> Option<Reprise> {
         self.recapturer.take()
+    }
+
+    #[cfg(test)]
+    pub fn acceptable(&self) -> bool {
+        self.apres.is_some() && self.attente().is_none()
+    }
+
+    /// Dit pourquoi la fenêtre ne s'est pas fermée. Pas une erreur : elle interdirait
+    /// d'accepter la prise, ce que l'avis demande.
+    pub fn avertir(&mut self, avis: &'static str) {
+        self.avis = Some(avis);
+    }
+
+    /// Une nouvelle prise est là, que rien n'a encore écrite.
+    pub fn prise_recue(&self) -> bool {
+        self.apres.is_some()
     }
 
     pub fn recevoir(&mut self, prise: Result<Prise, String>, c: &Partage, ctx: &egui::Context) {
         self.apres = None;
         self.erreur = None;
+        self.avis = None;
         self.lecture = None;
         self.analyse = None;
         self.vues[1] = Vue::default();
@@ -634,11 +656,14 @@ impl Actualisation {
                 })
                 .clicked()
             {
-                self.recapturer = Some(self.avant.zone.clone());
+                self.recapturer = Some(self.avant.reprise());
                 ctx.request_repaint_of(egui::ViewportId::ROOT);
             }
             if self.avant.zone.is_some() && ui.button(t.choix_zone).clicked() {
-                self.recapturer = Some(None);
+                self.recapturer = Some(Reprise {
+                    zone: None,
+                    ..self.avant.reprise()
+                });
                 ctx.request_repaint_of(egui::ViewportId::ROOT);
             }
             if self.lot {
@@ -653,8 +678,8 @@ impl Actualisation {
                 }
             }
         });
-        if let Some(e) = &self.erreur {
-            ui.colored_label(crate::apparence::jetons().erreur, e);
+        for texte in self.erreur.as_deref().into_iter().chain(self.avis) {
+            ui.colored_label(crate::apparence::jetons().erreur, texte);
         }
         if self.avant.document.annotations.is_empty() {
             ui.label(t.original_seul);

@@ -1,9 +1,15 @@
 # Comparer deux captures
 
 Sélectionne deux captures dans la bibliothèque, puis **Comparer**. Dans l’éditeur,
-le menu de **Copier** propose aussi un fichier, le presse-papiers et une sélection
-à l’écran. Le premier rendu tient compte du document en cours. Les masques de gauche
+le menu de **Copier** propose aussi un fichier, le presse-papiers et une nouvelle
+capture. Le premier rendu tient compte du document en cours. Les masques de gauche
 ne protègent pas l’image de droite. Vérifie les deux avant de les partager.
+
+La fenêtre d’où tu demandes une nouvelle capture s’écarte pendant la prise, puis revient
+à sa place, même si tu annules. Une capture faite depuis le lancement de Capture-Craft est
+reprise au même endroit, sans rien sélectionner. Cet emplacement reste en mémoire : après
+un redémarrage, trace la zone toi-même. Un tracé qui s’approche à 10 pixels de la taille de
+la première image prend cette taille. **L** propose la dernière zone capturée.
 
 La molette zoome autour du pointeur. Glisse pour déplacer les deux images ensemble.
 En mode volet, déplace la séparation à la souris ou avec ← et →. Tiens Espace pour

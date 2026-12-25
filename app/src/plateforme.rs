@@ -401,6 +401,19 @@ pub fn preparer_la_selection<'a>(
     Ok(())
 }
 
+/// Les fenêtres de sélection sont ouvertes : elles se voient, et le clavier est à celle de
+/// `ecran`, celui du pointeur, ou à celle d'un autre écran. Rend vrai si le système peut encore y
+/// toucher, et qu'il faut le redire à la passe suivante.
+pub fn tenir_la_selection(ecran: &crate::capture::Ecran) -> bool {
+    #[cfg(target_os = "linux")]
+    return crate::linux::hyprland::tenir_la_selection(ecran.rang);
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = ecran;
+        false
+    }
+}
+
 /// La sélection est finie : rend le bureau comme il était, avant qu'une autre fenêtre s'ouvre.
 pub fn fermer_la_selection() {
     #[cfg(target_os = "linux")]
@@ -441,6 +454,48 @@ pub fn montrer_l_accueil(oui: bool) -> bool {
         let _ = oui;
         false
     }
+}
+
+/// Écarte notre fenêtre `id` avant une prise demandée depuis elle, et dit combien de temps
+/// attendre de plus que ce qu'on laisse à toute fenêtre pour disparaître. À défaire par
+/// [`ramener`], quoi qu'il arrive de la prise.
+pub fn ecarter(ctx: &eframe::egui::Context, id: eframe::egui::ViewportId) -> std::time::Duration {
+    // Wayland ne cache pas une fenêtre : la prise montrait la nôtre.
+    #[cfg(target_os = "linux")]
+    if let Some(attente) = ctx
+        .input(|i| i.raw.viewports.get(&id).and_then(|v| v.title.clone()))
+        .and_then(|titre: String| crate::linux::hyprland::ecarter(&titre))
+    {
+        return attente;
+    }
+    ctx.send_viewport_cmd_to(id, eframe::egui::ViewportCommand::Visible(false));
+    std::time::Duration::ZERO
+}
+
+/// Remontre la fenêtre écartée, là où elle était.
+pub fn ramener(ctx: &eframe::egui::Context, id: eframe::egui::ViewportId) {
+    #[cfg(target_os = "linux")]
+    crate::linux::hyprland::ramener();
+    ctx.send_viewport_cmd_to(id, eframe::egui::ViewportCommand::Visible(true));
+}
+
+/// Un panneau flottant titré `titre`, à demander à chaque passe où il se montre. Sous Wayland, une
+/// fenêtre ne peut demander ni à flotter ni à rester `devant` : c'est annoncé à Hyprland, qui ne
+/// reconnaît les nôtres qu'au nom de l'application.
+pub fn panneau(titre: &str, devant: bool) -> eframe::egui::ViewportBuilder {
+    use eframe::egui::{ViewportBuilder, WindowLevel};
+    #[cfg(target_os = "linux")]
+    if crate::linux::hyprland::present() {
+        crate::linux::hyprland::tenir_un_panneau(titre, devant);
+    }
+    ViewportBuilder::default()
+        .with_title(titre)
+        .with_app_id(APPLICATION)
+        .with_window_level(if devant {
+            WindowLevel::AlwaysOnTop
+        } else {
+            WindowLevel::Normal
+        })
 }
 
 /// Montre ou cache la fenêtre d'une épingle, là où egui n'y peut rien. Rend faux s'il faut y
@@ -515,8 +570,46 @@ pub fn montrer_le_menu(ctx: &eframe::egui::Context) {
 pub fn completer_l_entree(ctx: &eframe::egui::Context, entree: &mut eframe::egui::RawInput) {
     #[cfg(target_os = "linux")]
     crate::linux::glisser::completer_l_entree(ctx, entree);
-    #[cfg(not(target_os = "linux"))]
-    let _ = (ctx, entree);
+    rendre_le_relache(ctx, entree);
+}
+
+/// La clef d'un glisser parti d'une fenêtre, dans la mémoire d'egui.
+fn glisser_parti(fenetre: eframe::egui::ViewportId) -> eframe::egui::Id {
+    eframe::egui::Id::unique(("glisser-parti", fenetre))
+}
+
+/// Un glisser vient de partir de la fenêtre de `ctx`. Le système garde le bouton jusqu'au
+/// dépôt et n'en dit pas le relâché à la fenêtre : egui croirait la carte toujours tenue, et le
+/// geste suivant sur elle n'en commencerait pas un — un glisser sur deux restait sans effet,
+/// sans un mot. [`rendre_le_relache`] le lui dit à la passe suivante.
+fn attendre_le_relache(ctx: &eframe::egui::Context) {
+    let clef = glisser_parti(ctx.viewport_id());
+    ctx.data_mut(|d| d.insert_temp(clef, true));
+    ctx.request_repaint();
+}
+
+/// Le relâché d'un glisser parti de cette fenêtre, avant ce qui vient d'arriver. S'il finit par
+/// venir du système aussi, il ne change plus rien.
+fn rendre_le_relache(ctx: &eframe::egui::Context, entree: &mut eframe::egui::RawInput) {
+    use eframe::egui::{Event, Modifiers, PointerButton};
+    let clef = glisser_parti(entree.viewport_id);
+    if ctx.data_mut(|d| d.remove_temp::<bool>(clef)).is_none() {
+        return;
+    }
+    let (la, place) = ctx.input_for(entree.viewport_id, |i| {
+        (i.pointer.has_pointer(), i.pointer.interact_pos())
+    });
+    let relache = Event::PointerButton {
+        pos: place.unwrap_or_default(),
+        button: PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    };
+    // Relâcher pose le pointeur à cet endroit : parti, il doit le rester.
+    let parti = (!la).then_some(Event::PointerGone);
+    entree
+        .events
+        .splice(0..0, std::iter::once(relache).chain(parti));
 }
 
 /// Le rayon des coins des fenêtres qu'on capture, en points.
@@ -1317,6 +1410,20 @@ fn est_un_depot(resultat: &drag::DragResult) -> bool {
     matches!(resultat, drag::DragResult::Dropped)
 }
 
+/// Lance le glisser-déposer d'un fichier depuis la fenêtre titrée `titre`, celle de
+/// `interface` : voir [`lancer_le_glisser`].
+pub fn glisser_depuis(
+    titre: &str,
+    fichier: std::path::PathBuf,
+    apercu: Vec<u8>,
+    interface: eframe::egui::Context,
+    deposee: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+) -> Result<(), String> {
+    lancer_le_glisser(titre, fichier, apercu, interface.clone(), deposee)?;
+    attendre_le_relache(&interface);
+    Ok(())
+}
+
 /// Lance le glisser-déposer d'un fichier depuis une fenêtre fille, retrouvée par son
 /// `titre` : eframe ne donne la fenêtre du système que pour la fenêtre principale, et la
 /// bibliothèque comme chaque carte de la pile sont des fenêtres à elles (issues #10, #40).
@@ -1327,7 +1434,7 @@ fn est_un_depot(resultat: &drag::DragResult) -> bool {
 /// quand le fichier est déposé quelque part — pas quand le geste est abandonné. Sous Windows,
 /// ne rend la main qu'une fois le fichier déposé ou le geste abandonné ; sous macOS, aussitôt.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-pub fn glisser_depuis(
+fn lancer_le_glisser(
     titre: &str,
     fichier: std::path::PathBuf,
     apercu: Vec<u8>,
@@ -1359,7 +1466,7 @@ pub fn glisser_depuis(
 
 /// Sous Wayland, le glisser part de la fenêtre où le bouton est tenu : celle-ci.
 #[cfg(target_os = "linux")]
-pub fn glisser_depuis(
+fn lancer_le_glisser(
     _titre: &str,
     fichier: std::path::PathBuf,
     apercu: Vec<u8>,
@@ -1919,6 +2026,73 @@ pub fn pictogramme(cote: u32, modele: bool) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Critère 113.6 : sans le nom de l'application, aucune règle de Hyprland ne le reconnaît, et
+    /// il s'ouvre en grande fenêtre rangée.
+    #[test]
+    fn un_panneau_porte_le_nom_de_l_application() {
+        use eframe::egui::WindowLevel;
+        for (devant, niveau) in [
+            (true, WindowLevel::AlwaysOnTop),
+            (false, WindowLevel::Normal),
+        ] {
+            let fenetre = panneau("Suivre le guide", devant);
+            assert_eq!(fenetre.app_id.as_deref(), Some(APPLICATION));
+            assert_eq!(fenetre.title.as_deref(), Some("Suivre le guide"));
+            assert_eq!(fenetre.window_level, Some(niveau));
+        }
+    }
+
+    /// Issue #152 : le système garde le bouton pendant un glisser vers une autre application,
+    /// et ne dit pas à la fenêtre qu'il est relâché. Pour egui, la carte restait donc tenue, et
+    /// le geste suivant sur elle ne commençait rien : un glisser sur deux ne partait pas.
+    #[test]
+    fn un_glisser_parti_laisse_le_suivant_partir_de_la_meme_carte() {
+        use eframe::egui::{self, Event, Pos2, pos2};
+        let ctx = egui::Context::default();
+        let partis = std::cell::Cell::new(0);
+        let passe = |evenements: Vec<Event>| {
+            let mut entree = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    Pos2::ZERO,
+                    egui::vec2(400.0, 300.0),
+                )),
+                events: evenements,
+                ..Default::default()
+            };
+            completer_l_entree(&ctx, &mut entree);
+            let mut sortie = ctx.run_ui(entree, |ui| {
+                let carte = egui::Rect::from_min_size(pos2(50.0, 50.0), egui::vec2(200.0, 150.0));
+                let reponse = ui.interact(
+                    carte,
+                    egui::Id::unique("carte"),
+                    egui::Sense::click_and_drag(),
+                );
+                if reponse.drag_started() {
+                    partis.set(partis.get() + 1);
+                    attendre_le_relache(ui.ctx());
+                }
+            });
+            sortie.textures_delta.clear();
+        };
+        let bouton = |pressed| Event::PointerButton {
+            pos: pos2(100.0, 100.0),
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        passe(vec![]);
+        for geste in 1..=4 {
+            passe(vec![Event::PointerMoved(pos2(100.0, 100.0))]);
+            passe(vec![bouton(true)]);
+            passe(vec![Event::PointerMoved(pos2(130.0, 120.0))]);
+            // Le système a pris le geste : le pointeur quitte la fenêtre, le relâché se perd.
+            passe(vec![Event::PointerGone]);
+            passe(vec![]);
+            assert_eq!(partis.get(), geste, "geste {geste}");
+        }
+        assert!(!ctx.input(|i| i.pointer.any_down()));
+    }
 
     /// Issue #61 : le nom d'un préréglage ou d'une application s'affiche tel quel dans le
     /// menu, `&` compris — muda ne doit pas y voir une lettre mnémonique.

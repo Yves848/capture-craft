@@ -14,7 +14,7 @@ use eframe::egui::{self, Pos2, ViewportCommand, ViewportId};
 
 use super::{
     Chaine, Etat, Preparation, Rangee, Suite, ce_qui_detoure, fenetre_de_la_zone, provenance_de,
-    zone_en_points,
+    retenir_la_zone, zone_en_points,
 };
 use crate::appli::Appli;
 use crate::appli::sur_l_ecran::{Depart, Encadrement, Issue};
@@ -105,6 +105,7 @@ impl APrendre {
         volante.document.annotations = annotations;
         volante.document.reperes = reperes;
         volante.document.valider().map_err(|e| e.to_string())?;
+        retenir_la_zone(&self.preparation, 0, zone, choisie, &volante.document);
         Ok(volante)
     }
 }
@@ -438,8 +439,9 @@ mod tests {
     use super::*;
     use crate::bibliotheque::Bibliotheque;
     use crate::capture::factice::Factice;
-    use crate::chaine::{preparer, ranger_la_zone, rogner};
+    use crate::chaine::{preparer, ranger_la_zone, rogner, toute_l_image};
     use crate::configuration::Tampon;
+    use crate::selection::DerniereZone;
 
     /// Sur l'écran B : 1 600 × 1 200 pixels, deux par point, à 1 280 points du premier.
     const B: usize = 1;
@@ -478,6 +480,25 @@ mod tests {
         document.rognage = Some(zone);
         document.annotations = dessins;
         (chargee.detacher(&document).unwrap(), zone)
+    }
+
+    /// 97.2 : annotée sur l'écran, une capture se reprend elle aussi au même endroit — celui
+    /// qu'elle a gardé, si l'on a changé sa zone.
+    #[test]
+    fn une_capture_annotee_sur_l_ecran_sait_d_ou_elle_vient() {
+        let zone = RectPx {
+            x: 33,
+            y: 21,
+            largeur: 87,
+            hauteur: 59,
+        };
+        let entier = toute_l_image(&preparation().ecrans[0]);
+        let prise = prendre(0, entier, None);
+        let volante = prise.volante(detacher(&prise, zone, Vec::new())).unwrap();
+        assert_eq!(
+            DerniereZone::connue(&volante.document.origine),
+            Some(DerniereZone::de(prise.fige(), zone))
+        );
     }
 
     /// Tous les fichiers sous `racine`.

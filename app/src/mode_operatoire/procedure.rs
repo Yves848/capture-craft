@@ -255,6 +255,10 @@ pub(super) struct Session {
     vue: Option<(Arc<ImageRvba>, Tuiles)>,
     message: Option<String>,
     index: usize,
+    /// Ce qu'une fermeture aurait perdu, quand elle a été retenue.
+    retenue: Option<usize>,
+    /// On a demandé d'abandonner ces prises : la question est posée.
+    a_confirmer: bool,
 }
 
 /// Les prises se suivent, même quand les gestes se pressent : les captures ciblées des
@@ -291,6 +295,44 @@ impl Session {
         }
         self.interrompre(Phase::Relecture);
         self.message = Some(e);
+    }
+
+    /// Ce que rien n'a encore écrit : les gestes, ceux dont l'image arrive, et l'image prise qui
+    /// attend le sien.
+    fn a_perdre(&self) -> usize {
+        let gestes: usize = self.groupes.iter().map(|g| g.gestes.len()).sum();
+        gestes + self.en_cours.len() + usize::from(self.manuelle.is_some())
+    }
+
+    /// Vrai, une fois pour ce qui est là, si fermer le perdrait : le dialogue dit comment le
+    /// garder, et la redemande l'abandonne.
+    pub(super) fn retenir(&mut self) -> bool {
+        let n = self.a_perdre();
+        if n == 0 || self.retenue == Some(n) {
+            return false;
+        }
+        self.retenue = Some(n);
+        let dit = tr().procedure.a_la_fermeture.to_owned();
+        if matches!(self.phase, Phase::Active | Phase::Pause) {
+            // Le panneau flottant n'a pas la place de le dire : on relit, et on le dit là.
+            self.echouer(dit);
+        } else {
+            self.message = Some(dit);
+        }
+        true
+    }
+
+    /// « Abandonner la procédure » : aussitôt s'il n'y a rien à perdre, sinon la question.
+    fn abandonner(&mut self) -> Action {
+        if self.a_perdre() == 0 {
+            return Action::Abandonner;
+        }
+        if self.phase != Phase::Choix {
+            self.interrompre(Phase::Relecture);
+        }
+        self.message = None;
+        self.a_confirmer = true;
+        Action::Attendre
     }
 
     fn ajouter(&mut self, g: Geste) {
@@ -516,8 +558,7 @@ impl Session {
                 self.restaurer()
             }
             if ui.button(t.abandonner).clicked() {
-                action = Action::Abandonner;
-                self.interrompre(Phase::Relecture);
+                action = self.abandonner();
             }
         });
         ui.separator();
@@ -600,10 +641,11 @@ impl Session {
 
     fn selection(&mut self, ui: &mut egui::Ui) {
         let t = &tr().procedure;
-        ui.label(t.autorisation);
-        if cfg!(target_os = "linux") {
-            ui.label(t.sans_suivi);
-        }
+        ui.label(if cfg!(target_os = "linux") {
+            t.sans_suivi
+        } else {
+            t.autorisation
+        });
         if ui.button(t.choisir).clicked() {
             self.fenetres = ciblee::lister();
             self.permises.clear();
@@ -780,6 +822,20 @@ impl Session {
         if let Some(e) = &self.message {
             ui.colored_label(apparence::jetons().erreur, e);
         }
+        if self.a_confirmer {
+            composants::echec(ui, t.a_confirmer);
+            ui.horizontal_wrapped(|ui| {
+                if ui.button(t.garder).clicked() {
+                    self.a_confirmer = false;
+                }
+                if ui.button(t.abandonner).clicked() {
+                    action = Action::Abandonner;
+                }
+            });
+            ui.separator();
+            self.relire(ui, inv, c);
+            return action;
+        }
         if let Some(image) = &self.manuelle {
             ui.label(t.cible);
             self.montrer(ui, image.clone(), None);
@@ -819,7 +875,7 @@ impl Session {
                 self.interrompre(Phase::Relecture)
             }
             if ui.button(t.abandonner).clicked() {
-                action = Action::Abandonner;
+                action = self.abandonner();
             }
             let manquantes = self.a_reprendre();
             let pret = !self.groupes.is_empty() && manquantes == 0;
@@ -857,9 +913,7 @@ impl Dialogue {
         if matches!(s.phase, Phase::Active | Phase::Pause) {
             action = ctx.show_viewport_immediate(
                 egui::ViewportId::from_hash_of("procedure-active"),
-                egui::ViewportBuilder::default()
-                    .with_title(tr().procedure.titre)
-                    .with_always_on_top()
+                crate::plateforme::panneau(tr().procedure.titre, true)
                     .with_inner_size([410., 236.])
                     .with_min_inner_size([328., 184.]),
                 |ui, _| {
@@ -910,6 +964,19 @@ impl Dialogue {
             Action::Attendre => self.atelier.procedure = Some(s),
         }
         true
+    }
+}
+
+#[cfg(test)]
+impl Session {
+    pub(super) fn avec_une_prise() -> Self {
+        let image = ImageRvba::new(200, 100, vec![255; 80000]).unwrap();
+        let mut s = Session {
+            phase: Phase::Relecture,
+            ..Default::default()
+        };
+        s.ajouter(Geste::nouveau(Arc::new(image), [0.3; 2], [0.3; 2], 1));
+        s
     }
 }
 
@@ -1216,6 +1283,66 @@ mod tests {
             fils.into_iter().flat_map(|f| f.join().unwrap()).collect()
         });
         assert!(defauts.is_empty(), "{defauts:#?}");
+    }
+
+    /// 108.3 : fermer pendant l'enregistrement perdait les prises et les gestes dont l'image
+    /// n'est pas encore là.
+    #[test]
+    fn la_fermeture_retient_les_gestes_en_cours_et_les_montre() {
+        let mut s = active();
+        assert!(!s.retenir(), "rien n'est encore pris");
+        assert!(s.phase == Phase::Active);
+        cliquer(&mut s, [60., 60.]).unwrap().send(image()).unwrap();
+        s.pointer([0., 0.], false, |_, _| unreachable!()).unwrap();
+        let _attendue = cliquer(&mut s, [120., 20.]).unwrap();
+        assert!(s.retenir());
+        assert!(
+            s.phase == Phase::Relecture,
+            "le panneau rend la main au dialogue"
+        );
+        assert_eq!((s.groupes.len(), s.a_reprendre()), (2, 1));
+        assert_eq!(s.message.as_deref(), Some(tr().procedure.a_la_fermeture));
+        assert!(!s.retenir());
+        // Une prise de plus se redit.
+        s.ajouter(clic(3));
+        assert!(s.retenir());
+        // L'image prise sans son geste compte aussi.
+        let mut s = Session {
+            manuelle: clic(1).image,
+            ..Default::default()
+        };
+        assert!(s.retenir());
+        assert!(s.phase == Phase::Choix, "la liste des fenêtres reste");
+    }
+
+    /// 108.2 : sous Linux, l'enregistreur disait que les clics étaient retenus, puis qu'ils ne
+    /// l'étaient pas.
+    #[test]
+    fn l_enregistreur_ne_dit_que_ce_que_ce_systeme_fait() {
+        let ctx = egui::Context::default();
+        crate::apparence::installer(&ctx);
+        let mut sortie = ctx.run_ui(Default::default(), |ui| Session::default().selection(ui));
+        sortie.textures_delta.clear();
+        let dit = |texte: &str| {
+            sortie.shapes.iter().any(|s| match &s.shape {
+                egui::Shape::Text(t) => t.galley.text() == texte,
+                _ => false,
+            })
+        };
+        let t = &tr().procedure;
+        assert_ne!(dit(t.autorisation), dit(t.sans_suivi));
+        assert_eq!(dit(t.sans_suivi), cfg!(target_os = "linux"));
+    }
+
+    /// 108.3 : « Abandonner la procédure » effaçait tout en un clic.
+    #[test]
+    fn abandonner_des_prises_se_confirme() {
+        let mut vide = Session::default();
+        assert!(vide.abandonner() == Action::Abandonner, "rien à perdre");
+        let mut s = Session::avec_une_prise();
+        assert!(s.abandonner() == Action::Attendre);
+        assert!(s.a_confirmer);
+        assert_eq!(s.groupes.len(), 1);
     }
 
     #[test]

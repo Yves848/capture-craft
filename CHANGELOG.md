@@ -132,7 +132,16 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   contrôle incomplet dit pourquoi (#139, #141).
 - Chaque revue de **Mesurer** nomme sa capture et ne se dessine que sur elle. Les mesures
   s’affichent avec une virgule en français, sauf dans l’image annotée (#141).
-- Sous Sway, une capture glissée vers une autre application y arrive (#152).
+- Sous Sway, une capture glissée vers une autre application y arrive. Plusieurs glissers de
+  suite partent tous (#152).
+- Une comparaison, un test visuel ou une étape de guide se reprend au même endroit, sans
+  photographier la fenêtre de Capture-Craft d’où tu la demandes. Un tracé proche de la taille
+  d’origine prend cette taille (#97, #100, #103).
+- Fermer la bibliothèque ou quitter pendant l’enregistrement d’une procédure prévient avant de
+  perdre les prises, et l’abandonner se confirme (#108).
+- Sous Hyprland, **Suivre le guide**, **Saisir l’instant** et la palette du direct flottent et
+  restent devant. La sélection a le clavier dès son ouverture, et une fenêtre qui ne rend pas
+  son image est refusée au lieu de figer l’application (#108, #113).
 - **Simplifier la capture** repère boutons, icônes et images sur un écran sombre comme sur
   un clair, à 1× et à 2×. Les colonnes d’un tableau restent séparées (#116, #123).
 - Une forme désignée par une flèche, un encadrement ou un numéro reste visible. Dans un

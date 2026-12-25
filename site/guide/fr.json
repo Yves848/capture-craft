@@ -615,7 +615,7 @@
       "etapes": [
         "Dans **Guides et versions**, choisissez **Enregistrer une procédure**. Autorisez uniquement la fenêtre voulue ou partez d’images de la bibliothèque et indiquez les gestes manuellement.",
         "Effectuez un clic puis un glissement. Suspendez avant un formulaire sensible. Si la fenêtre est recouverte, déplacée ou change d’échelle, vérifiez la cible avant de reprendre.",
-        "Arrêtez la prise. Chaque geste a son numéro et sa flèche à côté de la cible. Donnez une image aux gestes dont la prise a manqué. Corrigez les gestes et les légendes, créez un brouillon puis choisissez **Annoter** pour déplacer un numéro ou masquer une valeur."
+        "Arrêtez la prise. Créez les étapes avant de fermer la bibliothèque : les prises n’existent qu’en mémoire jusque-là. Chaque geste a son numéro et sa flèche à côté de la cible. Donnez une image aux gestes dont la prise a manqué. Corrigez les gestes et les légendes, créez un brouillon puis choisissez **Annoter** pour déplacer un numéro ou masquer une valeur."
       ],
       "note": "Les possibilités de prise dépendent des permissions. Sur Hyprland, utilisez la prise à la demande si elle est proposée ou fournissez les images vous-même."
     },
@@ -733,7 +733,7 @@
       "titre": "Comparer deux captures",
       "intro": "Localisez un changement entre deux rendus annotés.",
       "etapes": [
-        "Dans la bibliothèque, choisissez deux images avec **⌘** ou **Ctrl** et un clic puis **Comparer**. Vérifiez l’ordre des côtés et les masques de chaque image. Entre un écran à 1× et un autre à 2×, choisissez l’alignement automatique.",
+        "Dans la bibliothèque, choisissez deux images avec **⌘** ou **Ctrl** et un clic puis **Comparer**. Dans l’éditeur, le menu de **Copier** compare aussi avec une nouvelle capture, au même endroit si la première date de cette session. Vérifiez l’ordre des côtés et les masques de chaque image. Entre un écran à 1× et un autre à 2×, choisissez l’alignement automatique.",
         "Déplacez le volet avec les flèches gauche et droite. Essayez la superposition, zoomez à la molette puis parcourez les régions modifiées avec haut et bas.",
         "Définissez une zone stricte pour le bouton et une exclusion pour l’heure. Retirez les chevauchements avant de conclure puis exportez le rapport sous un nom neuf."
       ],

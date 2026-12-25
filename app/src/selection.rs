@@ -67,10 +67,11 @@
 
 mod multizone;
 
+use std::collections::{BTreeMap, btree_map::Entry};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ccraft_coeur::{Couleur, ImageRvba, RectPx};
+use ccraft_coeur::{Couleur, ImageRvba, Origine, RectPx};
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, FontId, Key, Pos2, Rect, Stroke, StrokeKind, TextureOptions,
     Vec2, ViewportBuilder, ViewportId,
@@ -375,7 +376,48 @@ pub struct DerniereZone {
     zone: RectPx,
 }
 
+/// D'où viennent les captures de la session, par l'empreinte de leur image d'origine. En
+/// mémoire seulement : aucun document ne le garde. `None` : la même image est venue de deux
+/// endroits, et rien ne dit duquel vient celle qu'on a.
+static PRISES: Mutex<BTreeMap<String, Option<DerniereZone>>> = Mutex::new(BTreeMap::new());
+
+/// Une nouvelle prise demandée d'une capture qu'on a : où elle a été prise, si on le sait, et la
+/// taille de son image, qu'un tracé refait à la main rejoint.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Reprise {
+    pub zone: Option<DerniereZone>,
+    pub taille: Option<[u32; 2]>,
+}
+
+impl Reprise {
+    pub fn de(zone: Option<DerniereZone>, origine: &Origine) -> Reprise {
+        Reprise {
+            zone,
+            taille: Some([origine.largeur, origine.hauteur]),
+        }
+    }
+}
+
 impl DerniereZone {
+    /// Retient que la capture de cette image d'origine vient d'ici.
+    pub fn retenir(self, origine: &Origine) {
+        match verrou(&PRISES).entry(origine.sha256.clone()) {
+            Entry::Vacant(place) => {
+                place.insert(Some(self));
+            }
+            Entry::Occupied(mut place) => {
+                if place.get().as_ref() != Some(&self) {
+                    place.insert(None);
+                }
+            }
+        }
+    }
+
+    /// D'où vient la capture de cette image d'origine, si elle a été prise dans cette session.
+    pub fn connue(origine: &Origine) -> Option<DerniereZone> {
+        verrou(&PRISES).get(&origine.sha256).cloned().flatten()
+    }
+
     pub fn de(fige: &EcranFige, zone: RectPx) -> DerniereZone {
         DerniereZone {
             fenetre: None,
@@ -466,6 +508,8 @@ pub struct Commun {
     /// Ce qui contraint le tracé en mode zone ; la chaîne la reprend d'une sélection à
     /// l'autre.
     pub contrainte: Contrainte,
+    /// La taille de l'image qu'on reprend : un tracé qui en est tout près la rejoint.
+    pub taille_visee: Option<[u32; 2]>,
     /// La dernière zone capturée, sur l'écran de cet indice : ce que pose `L`.
     pub derniere: Option<(usize, RectPx)>,
     /// La zone posée au clavier, qui attend `Entrée` : sur quel écran, et où.
@@ -1122,9 +1166,13 @@ pub fn vue(
         (Mode::Zone, Contrainte::Taille(l, h)) => Some([l, h]),
         _ => None,
     };
+    let taille_visee = c.taille_visee;
     let zone_tracee = |debut: Pos2, fin: Pos2| match rapport {
         Some(r) => zone_au_rapport(vers_image(debut), vers_image(fin), r, taille_image),
-        None => en_pixels(debut, fin),
+        None => en_pixels(debut, fin).map(|z| match taille_visee {
+            Some(visee) => aimanter(z, visee, [fin.x < debut.x, fin.y < debut.y], taille_image),
+            None => z,
+        }),
     };
     // La zone posée, étirée par une poignée : un rapport imposé tient, depuis le coin d'en
     // face.
@@ -1558,6 +1606,38 @@ fn poignees(zone: Rect, cadre: Rect, mode: Mode, contrainte: Contrainte) -> Vec<
         _ => false,
     };
     flottant::ramener(flottant::poignees(zone, coins_seuls), cadre)
+}
+
+/// À combien de pixels de la taille visée un tracé la rejoint.
+const AIMANT: u32 = 10;
+
+/// Reprise à la main, une zone d'un pixel de trop ne se compare plus à la première : tout près
+/// de la taille visée, le tracé la prend. `vers` : il va vers la gauche, vers le haut ; le coin
+/// d'où il part ne bouge pas.
+fn aimanter(zone: RectPx, visee: [u32; 2], vers: [bool; 2], image: [u32; 2]) -> RectPx {
+    let coin = [zone.x, zone.y];
+    let cotes = [zone.largeur, zone.hauteur];
+    let mut place = coin;
+    for i in 0..2 {
+        if cotes[i].abs_diff(visee[i]) > AIMANT {
+            return zone;
+        }
+        if vers[i] {
+            let Some(debut) = (coin[i] + cotes[i]).checked_sub(visee[i]) else {
+                return zone;
+            };
+            place[i] = debut;
+        }
+        if place[i] + visee[i] > image[i] {
+            return zone;
+        }
+    }
+    RectPx {
+        x: place[0],
+        y: place[1],
+        largeur: visee[0],
+        hauteur: visee[1],
+    }
 }
 
 /// Une étiquette posée au-dessus du coin haut-gauche de `zone`, ou dedans s'il n'y a pas la
@@ -2654,6 +2734,62 @@ mod tests {
             "{:?}",
             banc.textes
         );
+    }
+
+    /// 97.2, 103.2 : reprendre à la main une capture de 200 × 100, à quelques pixels près, donne
+    /// une image de 200 × 100, depuis le coin d'où part le tracé. Plus loin, il reste libre.
+    #[test]
+    fn un_trace_proche_de_la_taille_visee_la_prend() {
+        let mut banc = Banc::new();
+        verrou(&banc.commun).taille_visee = Some([200, 100]);
+        let mut tracer = |de: [f32; 2], a: [f32; 2]| {
+            let [de, a] = [de, a].map(|[x, y]| Pos2::new(x, y));
+            banc.glisser(de, a, Modifiers::NONE)
+        };
+        assert_eq!(
+            tracer([300.0, 300.0], [503.0, 397.0]),
+            Action::Choisie(rect(300, 300, 200, 100))
+        );
+        assert_eq!(
+            tracer([300.0, 300.0], [97.0, 206.0]),
+            Action::Choisie(rect(100, 200, 200, 100))
+        );
+        assert_eq!(
+            tracer([300.0, 300.0], [503.0, 380.0]),
+            Action::Choisie(rect(300, 300, 203, 80))
+        );
+        // Contre le bord, elle n'en sort pas : la taille visée n'y tient plus.
+        assert_eq!(
+            tracer([1085.0, 300.0], [1280.0, 400.0]),
+            Action::Choisie(rect(1085, 300, 195, 100))
+        );
+    }
+
+    /// 97.2, 103.2 : la zone d'une capture se retrouve par son image, pas par la dernière
+    /// sélection ; la même image venue de deux endroits ne dit plus rien.
+    #[test]
+    fn une_capture_de_la_session_retrouve_sa_zone() {
+        let fige = Banc::new().fige;
+        let origine = |sha256: &str| Origine {
+            fichier: "a.png".into(),
+            sha256: sha256.into(),
+            largeur: 100,
+            hauteur: 50,
+        };
+        let zone = |x| DerniereZone::de(&fige, rect(x, 20, 100, 50));
+        let (a, b) = (origine("selection-a"), origine("selection-b"));
+        zone(10).retenir(&a);
+        zone(400).retenir(&b);
+        assert_eq!(DerniereZone::connue(&a), Some(zone(10)));
+        zone(10).retenir(&a);
+        assert_eq!(
+            DerniereZone::connue(&a),
+            Some(zone(10)),
+            "reprise au même endroit"
+        );
+        zone(30).retenir(&a);
+        assert_eq!(DerniereZone::connue(&a), None);
+        assert_eq!(DerniereZone::connue(&b), Some(zone(400)));
     }
 
     /// Une taille imposée plus grande que l'écran se rogne à lui ; l'étiquette le dit, au

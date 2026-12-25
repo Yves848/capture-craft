@@ -333,6 +333,12 @@ impl Capture {
         }
     }
 
+    /// D'où elle a été prise, si on le sait.
+    fn zone(&self) -> Option<crate::selection::DerniereZone> {
+        let origine = &self.edition.document().origine;
+        (self.prise.clone()).or_else(|| crate::selection::DerniereZone::connue(origine))
+    }
+
     /// Ce qu'on perdrait à la quitter : des modifications non enregistrées — ou, pour une
     /// capture faite pour le presse-papiers, une image annotée qui n'y est pas encore.
     fn a_perdre(&self) -> bool {
@@ -1831,7 +1837,7 @@ impl Appli {
         }
     }
 
-    pub(crate) fn demande_de_prise(&mut self) -> Option<Option<crate::selection::DerniereZone>> {
+    pub(crate) fn demande_de_prise(&mut self) -> Option<crate::selection::Reprise> {
         if let Some(a) = &mut self.recette {
             return a.demande_de_prise();
         }
@@ -1842,7 +1848,9 @@ impl Appli {
             return a.demande_de_prise();
         }
         if std::mem::take(&mut self.recapturer) {
-            return Some(self.capture.as_ref().and_then(|c| c.prise.clone()));
+            return Some(self.capture.as_ref().map_or_else(Default::default, |c| {
+                crate::selection::Reprise::de(c.zone(), &c.edition.document().origine)
+            }));
         }
         self.comparaison.as_mut()?.demande_de_prise()
     }
@@ -3208,7 +3216,7 @@ impl Appli {
                 let prise = self.capture.as_ref().map(|c| crate::actualisation::Prise {
                     document: c.edition.document().clone(),
                     png: c.ouvert.png.clone(),
-                    zone: c.prise.clone(),
+                    zone: c.zone(),
                     prive: c.confidentielle,
                 });
                 self.montage = Some(crate::montage::Atelier::nouveau(
@@ -3350,7 +3358,7 @@ impl Appli {
                         crate::actualisation::Prise {
                             document: c.edition.document().clone(),
                             png: c.ouvert.png.clone(),
-                            zone: c.prise.clone(),
+                            zone: c.zone(),
                             prive: self.confidentielle(),
                         },
                         &self.configuration,
@@ -3366,7 +3374,7 @@ impl Appli {
                         crate::actualisation::Prise {
                             document: c.edition.document().clone(),
                             png: c.ouvert.png.clone(),
-                            zone: c.prise.clone(),
+                            zone: c.zone(),
                             prive: c.confidentielle,
                         },
                     ));

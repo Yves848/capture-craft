@@ -31,8 +31,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ccraft_coeur::{
-    Actions, Configuration, Couleur, Horodatage, ImageRvba, ModeDeCapture, Prereglage, Provenance,
-    RectPx, SortieDeLImage,
+    Actions, Configuration, Couleur, Document, Horodatage, ImageRvba, ModeDeCapture, Prereglage,
+    Provenance, RectPx, SortieDeLImage,
 };
 use chrono::{DateTime, Datelike, Local, SecondsFormat, Timelike};
 use eframe::egui::{self, Vec2, ViewportCommand, ViewportId, WindowLevel};
@@ -62,7 +62,9 @@ use crate::pile::{self, Message, Pile, Vignette};
 use crate::plateforme::{self, BarreDesMenus, Pose};
 use crate::raccourci::{self, Declencheur, Raccourcis};
 use crate::reglages::{self, FenetreDesReglages};
-use crate::selection::{self, Action, Contrainte, DerniereZone, EcranFige, Mode, Partage, verrou};
+use crate::selection::{
+    self, Action, Contrainte, DerniereZone, EcranFige, Mode, Partage, Reprise, verrou,
+};
 use crate::textes;
 use crate::volante::Volante;
 
@@ -99,6 +101,9 @@ const DISPARITION: Duration = Duration::from_millis(250);
 /// Le nombre de passes pendant lesquelles on cherche à poser les fenêtres de sélection
 /// au-dessus de tout, avant de dire qu'on n'y est pas arrivé : une seconde environ.
 const LIMITE_DE_POSE: u32 = 60;
+/// Le temps qu'on veille au clavier de la sélection, une fois toutes ses fenêtres ouvertes : sous
+/// Hyprland, la dernière à s'ouvrir peut encore l'ôter à celle du pointeur.
+const TENUE_DU_CLAVIER: Duration = Duration::from_millis(400);
 
 /// Le temps qu'on laisse au menu de l'icône pour disparaître, un choix fait, avant de figer
 /// les écrans (issue #61) : macOS l'efface en fondu, et Windows aussi l'élément choisi —
@@ -320,6 +325,8 @@ pub struct Preparation {
     pub quand: Horodatage,
     pub date: String,
     pub avertissements: Vec<String>,
+    /// L'image est assemblée : elle n'est à aucun endroit de l'écran.
+    montage: bool,
 }
 
 impl Preparation {
@@ -333,6 +340,7 @@ impl Preparation {
         self.ecrans = vec![fige];
         self.ecran_du_pointeur = 0;
         self.fenetres.clear();
+        self.montage = true;
         zone
     }
 }
@@ -412,6 +420,7 @@ pub fn preparer(capteur: &dyn Capteur, maintenant: DateTime<Local>) -> Result<Pr
         quand,
         date,
         avertissements,
+        montage: false,
     })
 }
 
@@ -433,7 +442,48 @@ pub fn ranger_la_zone(
 ) -> Result<Entree, String> {
     let (image, provenance, cadre) =
         decouper_la_zone(preparation, indice, zone, choisie, habillage)?;
-    bibliotheque.ranger_encadree(&image, preparation.quand, provenance, tampon, cadre)
+    let entree =
+        bibliotheque.ranger_encadree(&image, preparation.quand, provenance, tampon, cadre)?;
+    // Illisible, son document le dira à qui l'ouvre ; la zone sera seulement à refaire.
+    if let Ok(texte) = std::fs::read_to_string(&entree.document)
+        && let Ok(document) = Document::lire(&texte)
+    {
+        retenir_la_zone(preparation, indice, zone, choisie, &document);
+    }
+    Ok(entree)
+}
+
+/// Retient d'où vient cette capture, pour la reprendre au même endroit tant que vit
+/// l'application. Un montage ne vient d'aucun endroit de l'écran.
+fn retenir_la_zone(
+    preparation: &Preparation,
+    indice: usize,
+    zone: RectPx,
+    choisie: Option<usize>,
+    document: &Document,
+) {
+    if let Some(d) = zone_de_la_prise(preparation, indice, zone, choisie) {
+        d.retenir(&document.origine);
+    }
+}
+
+/// Où reprendre cette prise : sa place sur son écran, ou la fenêtre `choisie`, qui se suit par son
+/// titre. `None` si rien ne la désigne.
+fn zone_de_la_prise(
+    preparation: &Preparation,
+    indice: usize,
+    zone: RectPx,
+    choisie: Option<usize>,
+) -> Option<DerniereZone> {
+    if preparation.montage {
+        return None;
+    }
+    let mut reference = DerniereZone::de(preparation.ecrans.get(indice)?, zone);
+    if let Some(rang) = choisie {
+        let f = preparation.fenetres.get(rang)?;
+        reference.fenetre = Some(f.application.clone().zip(f.titre.clone())?);
+    }
+    Some(reference)
 }
 
 /// Comme [`ranger_la_zone`], sans rien ranger : la capture faite pour le presse-papiers
@@ -447,7 +497,9 @@ pub fn prendre_la_zone(
 ) -> Result<Volante, String> {
     let (image, provenance, cadre) =
         decouper_la_zone(preparation, indice, zone, choisie, habillage)?;
-    Volante::nouvelle(&image, preparation.quand, provenance, cadre)
+    let volante = Volante::nouvelle(&image, preparation.quand, provenance, cadre)?;
+    retenir_la_zone(preparation, indice, zone, choisie, &volante.document);
+    Ok(volante)
 }
 
 fn prise_a_comparer(
@@ -464,14 +516,7 @@ fn prise_a_comparer(
         fenetre,
         &configuration.habillage(),
     )?;
-    let mut reference = DerniereZone::de(&preparation.ecrans[indice], zone);
-    let zone = if let Some(rang) = fenetre {
-        let f = &preparation.fenetres[rang];
-        reference.fenetre = f.application.clone().zip(f.titre.clone());
-        reference.fenetre.is_some().then_some(reference)
-    } else {
-        Some(reference)
-    };
+    let zone = zone_de_la_prise(preparation, indice, zone, fenetre);
     Ok(crate::actualisation::Prise::de(v, zone))
 }
 
@@ -565,6 +610,8 @@ enum Etat {
         /// Ce que le système a fait de chaque fenêtre de sélection qu'on pose au-dessus de
         /// tout : on y revient à chaque passe jusqu'à ce qu'elles le soient toutes.
         poses: Vec<Pose>,
+        /// Depuis quand elles le sont : voir [`TENUE_DU_CLAVIER`].
+        toutes_posees: Option<Instant>,
         depuis_l_accueil: bool,
         /// Ce qui suivra la capture.
         suite: Suite,
@@ -767,7 +814,10 @@ pub struct Chaine {
     /// La dernière zone capturée, que `L` repose dans la sélection (issue #59). Elle vit le
     /// temps de l'application, comme la contrainte qui suit.
     derniere_zone: Option<DerniereZone>,
-    zone_de_comparaison: Option<DerniereZone>,
+    /// Ce que reprend la prise demandée depuis l'éditeur ou la bibliothèque.
+    reprise: Reprise,
+    /// Le temps que la fenêtre d'où on la demande laisse la place.
+    ecart: Duration,
     /// Le rapport ou la taille fixés dans la barre de la sélection, repris d'une sélection
     /// à l'autre.
     contrainte: Contrainte,
@@ -864,7 +914,8 @@ impl Chaine {
             hauteur_en_plus: 0.0,
             suivi_de_l_accueil: plateforme::Suivi::default(),
             derniere_zone: None,
-            zone_de_comparaison: None,
+            reprise: Reprise::default(),
+            ecart: Duration::ZERO,
             contrainte: Contrainte::Libre,
             lecture_du_texte: None,
             textes_relus: (0, None),
@@ -1285,7 +1336,7 @@ impl Chaine {
         // L'accueil, la pile et les épingles disparaissent avant que les écrans soient figés,
         // et le menu de l'icône aussi.
         let a_cacher = self.racine_visible() || !self.pile.est_vide() || self.epingles.a_l_ecran();
-        let attente = attente_avant_de_figer(a_cacher, depuis_le_menu);
+        let attente = attente_avant_de_figer(a_cacher, depuis_le_menu).max(self.ecart);
         if a_cacher {
             Chaine::montrer_la_racine(ctx, false);
         }
@@ -1372,10 +1423,10 @@ impl Chaine {
         match preparer(self.capteur.as_ref(), Local::now()) {
             Ok(mut preparation) => {
                 if suite.cible.comparaison().is_some()
-                    && let Some((indice, zone, fenetre)) = self
-                        .zone_de_comparaison
-                        .take()
-                        .and_then(|z| z.retrouver_prise(&preparation.ecrans, &preparation.fenetres))
+                    && let Some((indice, zone, fenetre)) =
+                        self.reprise.zone.take().and_then(|z| {
+                            z.retrouver_prise(&preparation.ecrans, &preparation.fenetres)
+                        })
                 {
                     let prise =
                         prise_a_comparer(&preparation, indice, zone, fenetre, &self.configuration);
@@ -1414,11 +1465,12 @@ impl Chaine {
                     }
                     // Ce que la sélection d'avant avait fixé, et sa zone, que `L` repose.
                     c.contrainte = self.contrainte;
-                    if suite.cible.comparaison().is_none() {
-                        c.derniere = self
-                            .derniere_zone
-                            .as_ref()
-                            .and_then(|d| d.retrouver(&preparation.ecrans));
+                    c.derniere = self
+                        .derniere_zone
+                        .as_ref()
+                        .and_then(|d| d.retrouver(&preparation.ecrans));
+                    if suite.cible.comparaison().is_some() {
+                        c.taille_visee = self.reprise.taille;
                     }
                 }
                 self.etat = Etat::Selection {
@@ -1427,6 +1479,7 @@ impl Chaine {
                     commun,
                     passes: 0,
                     poses,
+                    toutes_posees: None,
                     depuis_l_accueil,
                     suite,
                 };
@@ -1434,31 +1487,30 @@ impl Chaine {
                 Chaine::racine(ctx, ViewportCommand::RequestPaintWhileHidden);
                 ctx.request_repaint();
             }
-            Err(e) => {
-                if suite.cible.comparaison().is_some() {
-                    self.rendre_la_comparaison(ctx, suite, Some(Err(e)));
-                    return;
-                }
-                self.signaler(e);
-                self.montrer_l_accueil(ctx);
-            }
+            Err(e) => self.sans_selection(ctx, suite, e),
         }
     }
 
-    fn reprendre_pour_comparer(
-        &mut self,
-        ctx: &egui::Context,
-        cible: Cible,
-        zone: Option<DerniereZone>,
-    ) {
+    /// La sélection n'a pas pu s'ouvrir, ou n'a rien donné. La fenêtre d'où l'on demandait la
+    /// prise le dit, et revient ; sinon, c'est l'accueil.
+    fn sans_selection(&mut self, ctx: &egui::Context, suite: Suite, erreur: impl Into<String>) {
+        if suite.cible.comparaison().is_some() {
+            self.rendre_la_comparaison(ctx, suite, Some(Err(erreur.into())));
+            return;
+        }
+        self.signaler(erreur);
+        self.montrer_l_accueil(ctx);
+    }
+
+    fn reprendre_pour_comparer(&mut self, ctx: &egui::Context, cible: Cible, reprise: Reprise) {
         let Some(id) = cible.comparaison() else {
             return;
         };
         if self.etat.ecran_fige() || self.capture_differee.is_some() {
             return;
         }
-        self.zone_de_comparaison = zone;
-        ctx.send_viewport_cmd_to(id, ViewportCommand::Visible(false));
+        self.reprise = reprise;
+        self.ecart = plateforme::ecarter(ctx, id);
         self.demander_la_capture(
             ctx,
             Suite {
@@ -1477,7 +1529,8 @@ impl Chaine {
         resultat: Option<Result<crate::actualisation::Prise, String>>,
     ) {
         self.etat = Etat::Repos;
-        self.zone_de_comparaison = None;
+        self.reprise = Reprise::default();
+        self.ecart = Duration::ZERO;
         let Some(id) = suite.cible.comparaison() else {
             return;
         };
@@ -1530,7 +1583,7 @@ impl Chaine {
             }
             self.focaliser_l_editeur = 3;
         }
-        ctx.send_viewport_cmd_to(id, ViewportCommand::Visible(true));
+        plateforme::ramener(ctx, id);
         ctx.request_repaint_of(id);
         ctx.request_repaint();
     }
@@ -1542,6 +1595,7 @@ impl Chaine {
             commun,
             passes,
             poses,
+            toutes_posees,
             suite,
             ..
         } = &mut self.etat
@@ -1572,8 +1626,8 @@ impl Chaine {
                 // Rien à l'écran où presser Échap : sans ceci, la sélection attendrait pour
                 // toujours, et le raccourci avec elle (issue #85).
                 plateforme::fermer_la_selection();
-                self.signaler(tr().accueil.selection_jamais_ouverte);
-                self.montrer_l_accueil(ctx);
+                let suite = *suite;
+                self.sans_selection(ctx, suite, tr().accueil.selection_jamais_ouverte);
                 return;
             }
             if a_poser && *passes == LIMITE_DE_POSE {
@@ -1596,7 +1650,15 @@ impl Chaine {
                 }
             }
         }
-        if *passes <= 6 || (a_poser && *passes < LIMITE_DE_POSE) {
+        let mut au_clavier = false;
+        if !a_poser {
+            let depuis = *toutes_posees.get_or_insert_with(Instant::now);
+            au_clavier = depuis.elapsed() < TENUE_DU_CLAVIER
+                && fenetres
+                    .get(preparation.ecran_du_pointeur)
+                    .is_some_and(|f| plateforme::tenir_la_selection(&verrou(f).ecran));
+        }
+        if *passes <= 6 || au_clavier || (a_poser && *passes < LIMITE_DE_POSE) {
             // Fenêtre principale cachée, sa passe complète ne tourne que si on la demande,
             // ou qu'une fenêtre fille est visible — ce que les fenêtres de sélection ne sont
             // pas encore. Ensuite, c'est leur visibilité qui la fait tourner : la demander
@@ -1649,8 +1711,8 @@ impl Chaine {
                 return;
             }
             let Some(image) = verrou(commun).montage() else {
-                self.signaler(tr().multizone.erreur);
-                self.montrer_l_accueil(ctx);
+                let suite = *suite;
+                self.sans_selection(ctx, suite, tr().multizone.erreur);
                 return;
             };
             let zone = preparation.detacher_montage(indice, image);
@@ -2848,7 +2910,11 @@ impl Chaine {
         if self.en_tache_de_fond() {
             Chaine::racine(ctx, ViewportCommand::CancelClose);
             self.au_repos(ctx);
-        } else if self.editeur.is_some() || matches!(self.etat, Etat::SurLEcran(_)) {
+        } else if self.editeur.is_some()
+            || (self.rayons.as_ref()).is_some_and(|r| verrou(r).ouvert)
+            || matches!(self.etat, Etat::SurLEcran(_))
+        {
+            // La bibliothèque ouverte a peut-être, elle aussi, de quoi retenir.
             Chaine::racine(ctx, ViewportCommand::CancelClose);
             self.quitter(ctx);
         }
@@ -3464,6 +3530,11 @@ mod tests {
         assert!(la_bibliotheque_retient(&rayons));
         // Dite une fois, elle ne retient plus personne.
         assert!(!la_bibliotheque_retient(&rayons));
+        // 108.3 : les prises d'une procédure disparaissaient de même.
+        verrou(&rayons).gestionnaire = neuve();
+        verrou(&rayons).gestionnaire.enregistrer_une_procedure();
+        assert!(la_bibliotheque_retient(&rayons));
+        assert!(!la_bibliotheque_retient(&rayons));
         // Une fenêtre déjà fermée n'a plus rien à dire.
         verrou(&rayons).gestionnaire = neuve();
         verrou(&rayons).gestionnaire.taper_une_note();
@@ -3600,6 +3671,46 @@ mod tests {
         assert!(attente_avant_de_figer(false, true) >= DISPARITION_DU_MENU);
         assert!(attente_avant_de_figer(true, true) >= DISPARITION);
         assert!(attente_avant_de_figer(true, true) >= DISPARITION_DU_MENU);
+    }
+
+    /// 97.2, 103.2 : une capture rangée, rouverte depuis la bibliothèque, sait encore d'où elle
+    /// vient, dans l'éditeur et dans la comparaison.
+    #[test]
+    fn une_capture_rangee_se_reprend_au_meme_endroit() {
+        let racine = dossier("meme-zone");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let preparation = preparer(&Factice::accordee(), maintenant()).unwrap();
+        let zone = RectPx {
+            x: 7,
+            y: 9,
+            largeur: 61,
+            hauteur: 43,
+        };
+        let entree = ranger_la_zone(
+            &preparation,
+            0,
+            zone,
+            None,
+            &Habillage::detoure(),
+            &bibliotheque,
+            &Tampon::AUCUN,
+        )
+        .unwrap();
+        let attendue = Some(DerniereZone::de(&preparation.ecrans[0], zone));
+        let reglages = configuration::Partage::depuis(Err("vierge".into()));
+        let mut appli = Appli::new(
+            &egui::Context::default(),
+            Some(entree.visible.clone()),
+            Ok(racine.clone()),
+            reglages.clone(),
+        );
+        appli.recapturer = true;
+        let demandee = appli.demande_de_prise().unwrap();
+        assert_eq!(demandee.zone, attendue);
+        assert_eq!(demandee.taille, Some([61, 43]));
+        let source = crate::comparaison::Source::fichier(&entree.visible, &reglages).unwrap();
+        assert_eq!(source.prise, attendue);
+        let _ = std::fs::remove_dir_all(&racine);
     }
 
     /// L'écran entier (issue #61) : celui du pointeur, tout entier — l'image rangée est celle

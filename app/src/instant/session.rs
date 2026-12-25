@@ -494,9 +494,7 @@ impl Atelier {
         panneau(ui, &mut arreter, &mut effacer);
         ctx.show_viewport_immediate(
             egui::ViewportId::from_hash_of("instant-actif"),
-            egui::ViewportBuilder::default()
-                .with_title(t.titre)
-                .with_always_on_top()
+            crate::plateforme::panneau(t.titre, true)
                 .with_inner_size([430., if est_demo { 162. } else { 126. }])
                 .with_min_inner_size([340., if est_demo { 155. } else { 116. }]),
             |ui, _| {

@@ -26,6 +26,7 @@ mod parcours;
 mod placement;
 mod procedure;
 mod restants;
+mod retenue;
 mod revision;
 mod verification;
 mod versions;
@@ -403,7 +404,9 @@ impl Dialogue {
                         self.inserer(rang + 1, e);
                     }
                     Some((rang, 3)) => self.examiner(rang, configuration),
-                    Some((rang, 4)) => self.actualiser(Some(rang)),
+                    Some((rang, 4)) => {
+                        self.abandonner(retenue::Abandon::Etape(rang));
+                    }
                     Some((rang, 5)) => self.corriger(rang),
                     Some((rang, -1)) => self.monter(rang),
                     Some((rang, 1)) => self.descendre(rang),
@@ -413,6 +416,9 @@ impl Dialogue {
                 if let Some(echec) = &self.echec {
                     ui.add_space(10.0);
                     composants::echec(ui, echec);
+                }
+                if let Some(i) = self.question_d_abandon(ui) {
+                    issue = Some(i);
                 }
                 ui.add_space(16.0);
                 ui.horizontal(|ui| {
@@ -448,7 +454,7 @@ impl Dialogue {
                                         .clicked()
                                         && !en_cours
                                     {
-                                        issue = Some(Issue::Annuler);
+                                        issue = self.abandonner(retenue::Abandon::Guide);
                                     }
                                 }
                                 Reponse::Autre => {}
@@ -884,6 +890,41 @@ mod tests {
         assert_eq!(ordre(&dialogue), ["c", "b"]);
         let _ = fs::remove_dir_all(&d);
     }
+    /// 103.2 : une étape faite d'une capture de la bibliothèque se reprend au même endroit, et la
+    /// révision le garde. Celle dont on ignore la zone n'en invente pas.
+    #[test]
+    fn une_etape_de_la_bibliotheque_sait_ou_sa_capture_a_ete_prise() {
+        use crate::selection::DerniereZone;
+        let d = dossier("zone-connue");
+        let b = Bibliotheque::a(d.join("images"));
+        let c = Partage::depuis(Ok(d.join("prive/configuration.json")));
+        let connue = ranger(&b, 1, 31, false);
+        ranger(&b, 2, 32, false);
+        let zone: DerniereZone = serde_json::from_value(serde_json::json!({
+            "nom": "Écran", "cadre": [0.0, 0.0, 100.0, 80.0], "image": [100, 80],
+            "zone": {"x": 5, "y": 6, "largeur": 12, "hauteur": 8},
+        }))
+        .unwrap();
+        let document = Document::lire(&fs::read_to_string(&connue.document).unwrap()).unwrap();
+        zone.clone().retenir(&document.origine);
+        let mut fiches = b.inventaire().captures;
+        fiches.sort_by_key(|f| f.visible != connue.visible);
+        let etapes: Vec<_> = (fiches.into_iter())
+            .map(|f| Etape::nouvelle(f, "Étape".into()))
+            .collect();
+        let attendues = [Some(zone), None];
+        let zones = |etapes: &[Etape]| -> Vec<_> {
+            etapes.iter().map(|e| e.prise().unwrap().zone).collect()
+        };
+        assert_eq!(zones(&etapes), attendues);
+        let v = versions::sauver(&c, "g".into(), None, "N".into(), &etapes, None, false).unwrap();
+        let gardees: Vec<Option<DerniereZone>> = (v.guide.etapes.iter())
+            .map(|e| e.zone.clone().map(|z| serde_json::from_value(z).unwrap()))
+            .collect();
+        assert_eq!(gardees, attendues);
+        let _ = fs::remove_dir_all(&d);
+    }
+
     #[test]
     fn revisions_privees_et_rattachement_sans_ambiguite() {
         let d = dossier("revisions");

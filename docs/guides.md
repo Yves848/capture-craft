@@ -128,7 +128,10 @@ actualisation.
 Une prise acceptée dans l’éditeur ouvre un document distinct en mémoire. Dans un
 guide, `source` vaut alors `@revision` et les pixels de l’étape appartiennent
 à cette révision. La vérification porte sur son original, son document et son
-rendu. Le champ `zone` permet de reprendre la même sélection si l’écran convient.
+rendu. Le champ `zone` permet de reprendre la même sélection si l’écran convient. Une
+capture prise depuis le lancement de Capture-Craft l’apporte quand tu l’ajoutes au guide.
+Plus ancienne, elle n’en a pas : sélectionne la zone à la première actualisation, et la
+révision la retient. L’export ne contient jamais cet emplacement.
 
 ## Simplifier les captures d’un guide
 
@@ -209,7 +212,8 @@ image et remplace au besoin celle de l’étape.
 | Linux avec Hyprland | Uniquement si Wayland fournit une identité unique à `grim -T` et que les fenêtres et couches visibles peuvent être vérifiées | Prise à la demande puis geste indiqué sur l’image |
 
 Une erreur d’identification, une superposition détectée ou un refus du système
-interrompt la prise. Le geste reste dans la liste, sans image. Choisis
+interrompt la prise. Sous Linux, une fenêtre qui ne rend pas son image en trois secondes
+est refusée : place-la en entier sur un seul écran, puis réessaie. Le geste reste dans la liste, sans image. Choisis
 **Fournir une image** ou retire-le avant de créer les étapes. Un second appui
 pendant une prise attend son tour. Le logiciel n’essaie jamais de photographier un écran entier
 pour en extraire la fenêtre. La liste de fenêtres et les gestes servent uniquement
@@ -226,6 +230,11 @@ l’option choisie. Clique sur la suggestion pour l’insérer ou saisis
 ta propre consigne. Les regroupements et doublons restent à décider. Après un
 regroupement, **Changer d’image** alterne entre les deux prises. **Séparer**
 retrouve les gestes initiaux. **Annuler le retrait** restaure une étape supprimée.
+
+Les prises n’existent qu’en mémoire jusqu’à la création des étapes. Si tu fermes la
+bibliothèque ou quittes Capture-Craft avant, la fenêtre reste ouverte une fois et le dit ;
+une seconde fermeture les abandonne. **Abandonner la procédure** demande confirmation.
+Une série d’actualisation suspendue prévient de même pour la prise que tu n’as pas acceptée.
 
 **Créer les étapes** écrit le brouillon privé avec ses originaux. **Annoter** ouvre
 une copie pour déplacer la flèche, changer le numéro ou poser un masque opaque.

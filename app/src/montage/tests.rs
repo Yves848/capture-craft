@@ -29,7 +29,7 @@ fn dossier(nom: &str) -> std::path::PathBuf {
 fn ajout_groupe_et_annulation_de_la_selection() {
     let mut a = projet();
     a.demande = true;
-    assert_eq!(a.demande_de_prise(), Some(None));
+    assert_eq!(a.demande_de_prise(), Some(Default::default()));
     assert_eq!(a.demande_de_prise(), None);
     a.recevoir(None, &configuration(), &egui::Context::default());
     a.ajouter(Err("incomplet".into()));

@@ -1,7 +1,10 @@
 //! Chaque exécution explicitement conservée est un dossier immuable. On
 //! rouvrira les deux PNG et on vérifiera leur identité avant tout recalcul.
 use super::*;
-use crate::{disque, selection::DerniereZone};
+use crate::{
+    disque,
+    selection::{DerniereZone, Reprise},
+};
 use ccraft_coeur::comparaison::Reference;
 use std::fs;
 use std::path::PathBuf;
@@ -362,12 +365,13 @@ impl Comparaison {
         }
     }
 
-    pub fn demande_de_prise(&mut self) -> Option<Option<DerniereZone>> {
+    pub fn demande_de_prise(&mut self) -> Option<Reprise> {
         std::mem::take(&mut self.essais.recapturer).then(|| {
-            self.sources[1]
-                .prise
-                .clone()
-                .or_else(|| self.sources[0].prise.clone())
+            let [avant, apres] = &self.sources;
+            Reprise {
+                zone: apres.prise.clone().or_else(|| avant.prise.clone()),
+                taille: Some([avant.image.largeur(), avant.image.hauteur()]),
+            }
         })
     }
 }

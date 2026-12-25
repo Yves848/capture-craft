@@ -603,16 +603,9 @@ impl Dialogue {
         if self.atelier.prive {
             return false;
         }
-        let niveau = if lecteur.devant {
-            egui::WindowLevel::AlwaysOnTop
-        } else {
-            egui::WindowLevel::Normal
-        };
         let continuer = ctx.show_viewport_immediate(
             egui::ViewportId::from_hash_of("lecture-guide"),
-            egui::ViewportBuilder::default()
-                .with_title(tr().lecture_guide.lire)
-                .with_window_level(niveau)
+            crate::plateforme::panneau(tr().lecture_guide.lire, lecteur.devant)
                 .with_inner_size([440., 670.])
                 .with_min_inner_size([300., 120.]),
             |ui, _| {

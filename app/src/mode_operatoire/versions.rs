@@ -85,6 +85,8 @@ pub(super) struct Atelier {
     pub procedure: Option<super::procedure::Session>,
     pub version: Option<Version>,
     pub serie: super::actualiser::Serie,
+    /// Ce qui perdrait la prise de la série, demandé et pas encore confirmé.
+    pub abandon: Option<super::retenue::Abandon>,
     pub fusion: Option<guide::fusion::Fusion>,
     pub comparer_texte: bool,
     pub dialogue_texte: Option<crate::dialogues::Dialogue<()>>,
@@ -489,11 +491,12 @@ pub(super) fn sauver(
                     conflit: false,
                     parcours: etape.parcours.clone(),
                     ajout: None,
-                    zone: etape
-                        .variante
-                        .as_ref()
-                        .and_then(|p| p.zone.as_ref())
-                        .and_then(|z| serde_json::to_value(z).ok()),
+                    zone: match (&etape.variante, &images.doc) {
+                        (Some(p), _) => p.zone.clone(),
+                        (None, Some(d)) => crate::selection::DerniereZone::connue(&d.origine),
+                        (None, None) => None,
+                    }
+                    .and_then(|z| serde_json::to_value(z).ok()),
                 }
             };
             info.nom = etape.nom.clone();

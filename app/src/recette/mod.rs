@@ -15,7 +15,7 @@ use crate::{
     formulaire::{Decimales, a_la_virgule},
     langue::tr,
     plateforme,
-    selection::{DerniereZone, verrou},
+    selection::{DerniereZone, Reprise, verrou},
 };
 use ccraft_coeur::{
     ImageRvba, RectPx, diffusion::Cible as Destination, empreinte_sha256, recette::*,
@@ -193,8 +193,11 @@ impl Atelier {
         self.cible_demandee = cible;
         ctx.request_repaint_of(egui::ViewportId::ROOT);
     }
-    pub fn demande_de_prise(&mut self) -> Option<Option<DerniereZone>> {
-        std::mem::take(&mut self.demande).then(|| self.derniere.clone())
+    pub fn demande_de_prise(&mut self) -> Option<Reprise> {
+        std::mem::take(&mut self.demande).then(|| Reprise {
+            zone: self.derniere.clone(),
+            taille: Some([self.a.image.largeur(), self.a.image.hauteur()]),
+        })
     }
     pub fn recevoir(&mut self, r: Option<Result<Prise, String>>, c: &Partage, ctx: &egui::Context) {
         self.cible_demandee = None;

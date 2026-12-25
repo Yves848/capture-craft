@@ -68,9 +68,7 @@ impl Presentation {
         let w = if self.reduite { 400. } else { 635. };
         ctx.show_viewport_immediate(
             egui::ViewportId::from_hash_of("palette-direct"),
-            egui::ViewportBuilder::default()
-                .with_title(t.titre)
-                .with_always_on_top()
+            crate::plateforme::panneau(t.titre, true)
                 .with_inner_size([w, h])
                 .with_min_inner_size([320., 50.]),
             |ui, _| {

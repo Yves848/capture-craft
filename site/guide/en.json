@@ -615,7 +615,7 @@
       "etapes": [
         "In guides and versions, choose to record a procedure. Authorise only the intended window, or start with library images and mark gestures manually.",
         "Click, then drag. Pause before sensitive forms. If the window is covered, moved or changes scale, check the target before resuming.",
-        "Stop recording. Each gesture has its number and arrow next to the target. Supply an image for any gesture whose capture failed. Correct gestures and captions, create a draft and choose **Annotate** to move a number or redact a value."
+        "Stop recording. Create the steps before closing the library: until then, captures exist only in memory. Each gesture has its number and arrow next to the target. Supply an image for any gesture whose capture failed. Correct gestures and captions, create a draft and choose **Annotate** to move a number or redact a value."
       ],
       "note": "Capture options depend on permissions. On Hyprland, use on-demand capture when offered or provide the images yourself."
     },
@@ -733,7 +733,7 @@
       "titre": "Compare two captures",
       "intro": "Locate a change between two annotated renders.",
       "etapes": [
-        "In the library, select two images with **⌘** or **Ctrl** and click, then choose **Compare**. Check the side order and masks on each image. Between a 1× and a 2× screen, choose automatic alignment.",
+        "In the library, select two images with **⌘** or **Ctrl** and click, then choose **Compare**. In the editor, the **Copy** menu also compares with a new capture, in the same place if the first one was taken in this session. Check the side order and masks on each image. Between a 1× and a 2× screen, choose automatic alignment.",
         "Move the divider with left and right arrows. Try the overlay, zoom with the wheel and navigate changed regions with up and down.",
         "Set a strict region for a button and exclude the clock. Remove overlaps before drawing a conclusion, then export the report under a new name."
       ],

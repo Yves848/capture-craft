@@ -15,10 +15,12 @@ pub(super) struct Serie {
     lot: bool,
     /// Des étapes sautées, que le brouillon ne dit pas encore à vérifier.
     a_ecrire: bool,
+    /// L'étape dont la prise a déjà retenu la fermeture.
+    retenue: Option<String>,
 }
 impl Serie {
     /// Les sauts déjà faits s'écrivent ensuite, en une seule version.
-    fn arreter(&mut self) {
+    pub(super) fn arreter(&mut self) {
         *self = Self {
             a_ecrire: self.a_ecrire,
             ..Default::default()
@@ -26,6 +28,29 @@ impl Serie {
     }
     fn finie(&self) -> bool {
         self.en_cours.is_none() && self.file.is_empty()
+    }
+    /// Une nouvelle prise attend d'être acceptée : rien ne l'a encore écrite.
+    pub(super) fn prise_recue(&self) -> bool {
+        self.en_cours.as_ref().is_some_and(|(_, a)| a.prise_recue())
+    }
+    /// Vrai, une fois pour cette prise, si fermer la perdrait. Sa fenêtre le dit aussi.
+    pub(super) fn retenir(&mut self) -> bool {
+        let Some((id, a)) = &mut self.en_cours else {
+            return false;
+        };
+        if !a.prise_recue() || self.retenue.as_ref() == Some(id) {
+            return false;
+        }
+        a.avertir(tr().actualisation.a_la_fermeture);
+        self.retenue = Some(id.clone());
+        true
+    }
+    #[cfg(test)]
+    pub(super) fn suspendre(&mut self) {
+        self.pause = true;
+    }
+    pub(super) fn reprendre(&mut self) {
+        self.pause = false;
     }
 }
 impl Dialogue {
@@ -54,10 +79,11 @@ impl Dialogue {
         let t = &tr().actualisation;
         if self.atelier.serie.pause {
             if ui.button(t.reprendre).clicked() {
-                self.atelier.serie.pause = false;
+                self.atelier.abandon = None;
+                self.atelier.serie.reprendre();
             }
             if ui.button(t.arreter).clicked() {
-                self.atelier.serie.arreter();
+                self.abandonner(super::retenue::Abandon::Serie);
                 ui.ctx().request_repaint();
             }
         } else if ui.button(t.lot).clicked() {
@@ -265,14 +291,15 @@ impl Etape {
             };
             let o = fichiers::ouvrir(chemin)?;
             Prise {
-                document: o.document,
-                png: o.png,
-                prive: false,
                 zone: e
                     .suivi
                     .as_ref()
                     .and_then(|s| s.info.zone.as_ref())
-                    .and_then(|z| serde_json::from_value(z.clone()).ok()),
+                    .and_then(|z| serde_json::from_value(z.clone()).ok())
+                    .or_else(|| crate::selection::DerniereZone::connue(&o.document.origine)),
+                document: o.document,
+                png: o.png,
+                prive: false,
             }
         };
         Ok(prise)

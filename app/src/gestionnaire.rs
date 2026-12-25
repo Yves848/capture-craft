@@ -464,7 +464,13 @@ impl Gestionnaire {
         self.mode_operatoire.as_mut()?.actualisation()
     }
 
-    pub(crate) fn demande_de_prise(&mut self) -> Option<Option<crate::selection::DerniereZone>> {
+    /// Une procédure en cours d'enregistrement, pour un essai mené d'ailleurs.
+    #[cfg(test)]
+    pub(crate) fn enregistrer_une_procedure(&mut self) {
+        self.mode_operatoire = Some(crate::mode_operatoire::Dialogue::avec_une_procedure());
+    }
+
+    pub(crate) fn demande_de_prise(&mut self) -> Option<crate::selection::Reprise> {
         if let Some(a) = &mut self.recette {
             return a.demande_de_prise();
         }
@@ -2124,7 +2130,9 @@ impl Gestionnaire {
     /// Vrai, une seule fois, si se fermer perdrait un travail : la fenêtre dit lequel, et
     /// comment le garder.
     pub fn retient_la_fermeture(&mut self) -> bool {
-        self.saisie_retient_la_fermeture() || self.studio.as_mut().is_some_and(|a| a.retenir())
+        self.saisie_retient_la_fermeture()
+            || self.studio.as_mut().is_some_and(|a| a.retenir())
+            || self.mode_operatoire.as_mut().is_some_and(|g| g.retenir())
     }
 
     /// Dessine la fenêtre. Rend faux quand elle doit se fermer.

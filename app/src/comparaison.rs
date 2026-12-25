@@ -60,7 +60,8 @@ impl Source {
             tuiles: Vec::new(),
             nom,
             chemin: None,
-            prise: None,
+            prise: (document.as_ref())
+                .and_then(|d| crate::selection::DerniereZone::connue(&d.origine)),
             document,
         }
     }
