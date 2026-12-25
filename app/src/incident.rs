@@ -158,6 +158,8 @@ pub fn message_de_l_accueil() -> Option<String> {
 }
 
 /// L'erreur qui a arrêté la boucle d'événements, si elle ne s'est pas fermée d'elle-même.
+/// Ailleurs que sous Linux, eframe la rend à qui l'a lancé.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn erreur_de_la_boucle() -> Option<&'static str> {
     ERREUR_DE_LA_BOUCLE.get().map(String::as_str)
 }
