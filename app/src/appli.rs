@@ -5294,15 +5294,12 @@ impl Appli {
 }
 
 impl Appli {
-    /// Dessine l'éditeur dans sa fenêtre. Rend faux quand elle doit se fermer.
-    pub fn afficher(&mut self, ui: &mut egui::Ui) -> bool {
+    /// Dessine la page ouverte à la place de l'éditeur, et rend ce que rend [`Self::afficher`].
+    /// Rien, s'il n'y en a pas.
+    fn page(&mut self, ui: &mut egui::Ui) -> Option<bool> {
         let ctx = ui.ctx().clone();
-        self.reglages.echelle = ctx.pixels_per_point();
-        self.suivre_les_themes();
-        self.recevoir_le_rendu(&ctx);
-        self.fermeture(&ctx);
         if self.montrer_apercu(ui) {
-            return !self.fermer;
+            return Some(!self.fermer);
         }
         if self.confidentielle() {
             self.recette = None;
@@ -5315,7 +5312,7 @@ impl Appli {
                 self.recette = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return Some(!self.fermer);
         }
         if self.confidentielle() {
             self.relecture = None;
@@ -5329,7 +5326,7 @@ impl Appli {
                 self.relecture = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return Some(!self.fermer);
         }
         if let Some(a) = &mut self.diffusion {
             if !egui::CentralPanel::default()
@@ -5339,7 +5336,7 @@ impl Appli {
                 self.diffusion = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return Some(!self.fermer);
         }
         if self.confidentielle() {
             self.synthese = None;
@@ -5352,7 +5349,7 @@ impl Appli {
                 self.synthese = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return Some(!self.fermer);
         }
         if self.extraction.is_some() && self.confidentielle() {
             self.extraction = None;
@@ -5368,7 +5365,7 @@ impl Appli {
                 self.extraction = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return Some(!self.fermer);
         }
         if self.en_attente.is_none()
             && let Some(a) = &mut self.montage
@@ -5380,7 +5377,7 @@ impl Appli {
                 self.montage = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return Some(!self.fermer);
         }
         if self.en_attente.is_none()
             && let Some(a) = &mut self.studio
@@ -5392,7 +5389,7 @@ impl Appli {
                 self.studio = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return Some(!self.fermer);
         }
         if self.en_attente.is_none()
             && let Some(a) = &mut self.mesures
@@ -5409,7 +5406,7 @@ impl Appli {
                 self.mesures = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return Some(!self.fermer);
         }
         if self.en_attente.is_none()
             && let Some(a) = &mut self.pagination
@@ -5421,7 +5418,7 @@ impl Appli {
                 self.pagination = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return Some(!self.fermer);
         }
         if self.en_attente.is_none()
             && let Some(a) = &mut self.maquette
@@ -5433,7 +5430,7 @@ impl Appli {
                 self.maquette = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return Some(!self.fermer);
         }
         if self.en_attente.is_none()
             && let Some(a) = &mut self.illustration
@@ -5450,7 +5447,7 @@ impl Appli {
                 self.illustration = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return Some(!self.fermer);
         }
         if self.en_attente.is_none()
             && let Some(a) = &mut self.actualisation
@@ -5465,7 +5462,7 @@ impl Appli {
                 }
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return Some(!self.fermer);
         }
         let prive = self.confidentielle();
         if self.en_attente.is_none()
@@ -5478,7 +5475,20 @@ impl Appli {
                 self.comparaison = None;
                 ctx.request_repaint();
             }
-            return !self.fermer;
+            return Some(!self.fermer);
+        }
+        None
+    }
+
+    /// Dessine l'éditeur dans sa fenêtre. Rend faux quand elle doit se fermer.
+    pub fn afficher(&mut self, ui: &mut egui::Ui) -> bool {
+        let ctx = ui.ctx().clone();
+        self.reglages.echelle = ctx.pixels_per_point();
+        self.suivre_les_themes();
+        self.recevoir_le_rendu(&ctx);
+        self.fermeture(&ctx);
+        if let Some(ouverte) = chrome::page(ui, |ui| self.page(ui)) {
+            return ouverte;
         }
         self.fichiers_deposes(&ctx);
         // Le nom d'un thème se tape sans prendre d'outil ni toucher au document.
@@ -7752,6 +7762,67 @@ mod tests {
             pressed,
             repeat: false,
             modifiers,
+        }
+    }
+
+    /// Sous macOS, les boutons de la fenêtre sont dans sa tête (ADR 0021) : aucune page ouverte à
+    /// la place de l'éditeur n'écrit dessous (issue #308). Chaque page s'ouvre comme on l'ouvre,
+    /// par son geste.
+    #[test]
+    fn aucune_page_n_ecrit_sous_les_boutons_de_la_fenetre() {
+        if !chrome::sous_l_allure_de_macos(
+            "appli::tests::aucune_page_n_ecrit_sous_les_boutons_de_la_fenetre",
+        ) {
+            return;
+        }
+        let mut b = Banc::ouvrir("pages-sous-les-boutons");
+        b.fenetre = vec2(1280.0, 820.0);
+        // L'aperçu, puis tout ce que déroule le menu des sorties, de l'actualisation au montage.
+        for index in std::iter::once(2).chain(6..=17) {
+            let ctx = b.ctx.clone();
+            b.appli.appliquer(
+                &ctx,
+                vec![Evenement::Clic {
+                    cle: super::AUTRES_SORTIES,
+                    index,
+                }],
+            );
+            b.verifier_la_page(&format!("sortie {index}"));
+        }
+        let autre = ImageRvba::new(40, 30, [9u8, 120, 200, 255].repeat(1200)).unwrap();
+        b.appli.comparer_a(crate::comparaison::Source::nouvelle(
+            autre,
+            "autre".into(),
+            None,
+        ));
+        b.verifier_la_page("comparaison");
+    }
+
+    impl Banc {
+        /// Vérifie la page ouverte, puis la ferme.
+        fn verifier_la_page(&mut self, nom: &str) {
+            self.passe(vec![]);
+            self.passe(vec![]);
+            let a = &mut self.appli;
+            let ouvertes = [
+                a.apercu_partage.take().is_some(),
+                a.recette.take().is_some(),
+                a.relecture.take().is_some(),
+                a.diffusion.take().is_some(),
+                a.synthese.take().is_some(),
+                a.extraction.take().is_some(),
+                a.montage.take().is_some(),
+                a.studio.take().is_some(),
+                a.mesures.take().is_some(),
+                a.pagination.take().is_some(),
+                a.maquette.take().is_some(),
+                a.illustration.take().is_some(),
+                a.actualisation.take().is_some(),
+                a.comparaison.take().is_some(),
+            ];
+            let combien = ouvertes.iter().filter(|o| **o).count();
+            assert_eq!(combien, 1, "{nom} : une page, et une seule, est ouverte");
+            chrome::rien_sous_les_boutons(nom, &self.formes);
         }
     }
 

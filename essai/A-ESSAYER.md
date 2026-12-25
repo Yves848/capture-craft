@@ -6,6 +6,15 @@
 Une version à essayer sur ta machine, pas une version à distribuer : les exécutables ne sont
 pas signés pour être distribués.
 
+## Boutons de la fenêtre sur Mac · #308
+
+1. Sur Mac, ouvre `essai/capture.json`, puis **Studio de présentation** avec ⌘ K.
+   Le titre et **Ouvrir** se lisent en entier, sous les boutons rouge, jaune et vert.
+2. Glisse la bande qui porte ces boutons : la fenêtre se déplace. Un double-clic
+   dessus l’agrandit, selon ton réglage du Dock.
+3. Dans la bibliothèque, choisis deux captures et lance **Comparer**. **Fermer** se
+   lit et se clique. À la fermeture, la recherche reprend sa place à côté des boutons.
+
 ## Montage évolutif · #291 à #302
 
 1. Ouvre `essai/capture.json` sur Mac, Windows ou Linux. Avec ⌘ K ou Ctrl K,

@@ -932,6 +932,31 @@ fn debut_de_tete(marge: f32) -> f32 {
     }
 }
 
+/// Ouvre la page qui remplace le contenu d'une fenêtre — le Studio, une comparaison, l'aperçu —,
+/// si `dessiner` en a une : il rend alors ce qu'elle a donné. Sous macOS, elle se dessine sous la
+/// barre de titre, dont les boutons couvriraient sinon ses premiers mots (issue #308) ; la bande
+/// qui les porte déplace la fenêtre. Une page ouverte d'ici n'a pas à le savoir.
+pub fn page<R>(ui: &mut Ui, dessiner: impl FnOnce(&mut Ui) -> Option<R>) -> Option<R> {
+    if !apparence::mesures().barre_fondue {
+        return dessiner(ui);
+    }
+    let fenetre = ui.max_rect();
+    let haut = fenetre.top() + HAUTEUR_DE_TETE;
+    let mut dessous = ui.new_child(
+        UiBuilder::new()
+            .id_salt("page")
+            .max_rect(fenetre.with_min_y(haut)),
+    );
+    // Sans page, rien n'a été dessiné : la fenêtre garde sa propre tête.
+    let rendu = dessiner(&mut dessous)?;
+    plateforme::fondre_les_barres_de_titre();
+    let bande = fenetre.with_max_y(haut);
+    ui.painter()
+        .rect_filled(bande, 0, apparence::jetons().chrome);
+    composants::barre_de_titre(ui, bande);
+    Some(rendu)
+}
+
 /// Ce que la tête garde à la recherche, au moins, avant que l'action principale perde son nom.
 const RECHERCHE_MIN: f32 = 170.0;
 
@@ -1546,6 +1571,70 @@ fn ligne_egui(ui: &mut Ui, ligne: &Ligne, evenements: &mut Vec<Evenement>) {
             }
         });
     });
+}
+
+/// Relance l'essai `nom` sous l'allure de macOS, qui se fixe au démarrage, dans un dossier
+/// personnel vide. Vrai dans l'essai relancé : c'est à lui de vérifier.
+#[cfg(test)]
+pub fn sous_l_allure_de_macos(nom: &str) -> bool {
+    const VARIABLE: &str = "CAPTURE_CRAFT_ESSAI_SOUS_MACOS";
+    if std::env::var_os(VARIABLE).is_some() {
+        println!("essai relancé");
+        return true;
+    }
+    let maison = std::env::temp_dir().join(format!(
+        "capture-craft-maison-{}-{}",
+        std::process::id(),
+        nom.replace("::", "-")
+    ));
+    std::fs::create_dir_all(&maison).unwrap();
+    let sortie = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", nom, "--nocapture"])
+        .env(VARIABLE, "1")
+        .env("CAPTURE_CRAFT_SYSTEME", "macos")
+        .env("HOME", &maison)
+        .env("XDG_CONFIG_HOME", maison.join(".config"))
+        .output()
+        .unwrap();
+    let _ = std::fs::remove_dir_all(&maison);
+    let texte = format!(
+        "{}{}",
+        String::from_utf8_lossy(&sortie.stdout),
+        String::from_utf8_lossy(&sortie.stderr)
+    );
+    // Un nom d'essai qui n'existe plus réussirait sans rien vérifier.
+    assert!(
+        sortie.status.success() && texte.contains("essai relancé"),
+        "sous l'allure de macOS :\n{texte}"
+    );
+    false
+}
+
+/// Refuse un texte peint là où macOS pose les boutons de la fenêtre, et une page sans texte, qui
+/// n'aurait rien prouvé.
+#[cfg(test)]
+pub fn rien_sous_les_boutons(page: &str, formes: &[egui::Shape]) {
+    fn textes(forme: &egui::Shape, vers: &mut Vec<(String, Rect)>) {
+        match forme {
+            egui::Shape::Vec(formes) => formes.iter().for_each(|f| textes(f, vers)),
+            egui::Shape::Text(t) if !t.galley.text().trim().is_empty() => {
+                vers.push((t.galley.text().to_owned(), t.visual_bounding_rect()));
+            }
+            _ => {}
+        }
+    }
+    let mut ecrits = Vec::new();
+    formes.iter().for_each(|f| textes(f, &mut ecrits));
+    assert!(!ecrits.is_empty(), "{page} : rien n'est écrit");
+    let boutons = Rect::from_min_size(
+        egui::Pos2::ZERO,
+        Vec2::new(plateforme::retrait_des_feux(), HAUTEUR_DE_TETE),
+    );
+    let dessous: Vec<_> = ecrits.iter().filter(|t| t.1.intersects(boutons)).collect();
+    assert!(
+        dessous.is_empty(),
+        "{page} : sous les boutons de la fenêtre, {dessous:?}"
+    );
 }
 
 #[cfg(test)]

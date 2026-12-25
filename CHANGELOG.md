@@ -15,6 +15,10 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - Le classement de la bibliothèque n’est plus refusé par moments quand
   Capture-Craft lance un autre programme, comme la lecture du texte, pendant
   une écriture (#270).
+- Sur Mac, les boutons rouge, jaune et vert ne recouvrent plus le titre ni les
+  premières commandes des pages ouvertes à la place de l’éditeur ou de la
+  bibliothèque : Studio de présentation, comparaison, montage, aperçu de sortie
+  et les autres. La bande qui porte ces boutons déplace la fenêtre (#308).
 
 ## [1.0.2] — 2026-12-23
 
