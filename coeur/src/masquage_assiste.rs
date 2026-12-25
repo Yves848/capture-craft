@@ -1279,9 +1279,11 @@ mod tests {
             lu("jeton ghp_aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3z0"),
             un(Genre::Jeton, "ghp_aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3z0")
         );
+        // En deux morceaux : d'une pièce, GitHub le prend pour un vrai et refuse tout l'envoi.
+        let gitlab = concat!("glpat-", "x8Yz2Wq4Rt6Uv8Kp0Ls1");
         assert_eq!(
-            lu("export GITLAB_TOKEN=glpat-x8Yz2Wq4Rt6Uv8Kp0Ls1"),
-            un(Genre::Jeton, "glpat-x8Yz2Wq4Rt6Uv8Kp0Ls1")
+            lu(&format!("export GITLAB_TOKEN={gitlab}")),
+            un(Genre::Jeton, gitlab)
         );
         assert_eq!(
             lu("clé AKIAIOSFODNN7EXAMPLE."),

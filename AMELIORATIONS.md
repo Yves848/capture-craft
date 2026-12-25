@@ -53,23 +53,6 @@ recommandation : ne pas construire l'interface sur `craft-ui` (D1) ; corriger le
 et l'écriture dans l'application, sur le principe de `craft-dialogs` et de `craft-atomic`,
 sans en dépendre (D2 : A-23, A-24) ; garder les forks en réserve pour les accents (D3 : A-16).
 
-### A-26 — Publier aussi sur GitHub, au format du lanceur d'ArtCraft
-
-**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #25, issue #13
-
-Le lanceur d'ArtCraft ne télécharge que des *releases* GitHub, et n'y lit que des noms de
-la forme `<app>-<version>-<os>-<arch>[-portable].<ext>` : un DMG sous macOS, `windows-x64`
-et non `windows-x86_64`, `SHA256SUMS.txt`. Il écarte tout autre fichier sans un mot : aucun
-paquet de la 0.2.0 n'y serait lu ([analyse](docs/analyse/artcraft.md#ce-quil-lit-au-fichier-près)).
-GitLab reste la source. Les paquets à son format sont prêts : `scripts/lanceur/` les refait de ceux
-de GitLab, dont les noms ne changent pas, et ses essais les lisent comme lui
-([ADR 0081](docs/adr/0081-le-lanceur-d-artcraft-recoit-ses-paquets-refaits-de-gitlab.md)). Yves a créé
-le dépôt GitHub et le jeton du pipeline le 2026-12-25 : `main` et les étiquettes publiées partent vers
-le miroir, et chaque version y aura sa release
-([publier une version](docs/publier-une-version.md#le-miroir-github-et-le-lanceur-dartcraft)). **Reste à
-voir** : le DMG signé et notarisé sur le Mac, essayé jusqu'ici sans signature, et la première release
-GitHub, au prochain tag.
-
 ## En cours
 
 **Les essais, système par système.** Une entrée en attente d'essai en sort quand Yves l'a vue sur le
@@ -621,8 +604,9 @@ seul un mainteneur peut accepter — voir l'[analyse](docs/analyse/artcraft.md).
 d'Yves du 2026-11-20 : le nom est gardé, et chaque message signale l'homonyme ; un miroir
 GitHub aux *releases* lisibles par le lanceur (A-26) ; l'anglais avant la demande au lanceur
 (A-27) ; la signature macOS est déjà faite (A-7). Le premier message est parti le 2026-11-20
-([plan de diffusion](docs/plan-de-diffusion.md)). Reste, A-26 et A-27 faites, la demande sur
-le lanceur, dont le brouillon est dans l'analyse.
+([plan de diffusion](docs/plan-de-diffusion.md)). La première
+release GitHub est là (A-26) et l'anglais livré (A-27) : reste la demande sur le lanceur, prête dans
+l'analyse, qui part du compte d'Yves.
 
 ### A-21 — Le cadre d'une capture
 
@@ -748,6 +732,26 @@ Le runner pourrait aussi construire les versions d'essai ; ce n'est pas décidé
 
 
 ## Fait
+
+### A-26 — Publier aussi sur GitHub, au format du lanceur d'ArtCraft
+
+**Type :** Tâche · **Priorité :** Haute · **Provenance :** issue #25, issue #13
+
+Le lanceur d'ArtCraft ne télécharge que des *releases* GitHub, et n'y lit que des noms de
+la forme `<app>-<version>-<os>-<arch>[-portable].<ext>` : un DMG sous macOS, `windows-x64`
+et non `windows-x86_64`, `SHA256SUMS.txt`. Il écarte tout autre fichier sans un mot : aucun
+paquet de la 0.2.0 n'y serait lu ([analyse](docs/analyse/artcraft.md#ce-quil-lit-au-fichier-près)).
+GitLab reste la source. `scripts/lanceur/` refait les paquets de ceux de GitLab, dont les noms ne
+changent pas, et ses essais les lisent comme lui
+([ADR 0081](docs/adr/0081-le-lanceur-d-artcraft-recoit-ses-paquets-refaits-de-gitlab.md)). `main` et
+les étiquettes publiées partent vers le [miroir](https://github.com/Yves848/capture-craft), où chaque
+version a sa release
+([publier une version](docs/publier-une-version.md#le-miroir-github-et-le-lanceur-dartcraft)).
+
+**Vu marcher** le 2026-12-25 : la 1.1.0 y est, téléchargée sans compte. Ses empreintes concordent, les
+exécutables Linux et Windows sont ceux de GitLab, et les règles du lanceur trouvent un paquet pour
+chaque système. Sur le Mac, le DMG et l'application sont acceptés comme notarisés. **Jamais vu** : le
+lanceur lui-même, qui n'a pas encore Capture-Craft à son catalogue (A-25).
 
 ### A-11 — Finir les annotations du cœur
 

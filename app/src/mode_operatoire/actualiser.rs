@@ -431,13 +431,14 @@ mod tests {
         let ctx = egui::Context::default();
         apparence::installer(&ctx);
         let mut visible = false;
+        let mut analyse = None;
         for passe in 0..8 {
             if passe == 3 {
                 let prise = Prise::image(&image).unwrap();
-                dialogue
-                    .actualisation()
-                    .unwrap()
-                    .recevoir(Ok(prise), &c, &ctx);
+                let a = dialogue.actualisation().unwrap();
+                a.recevoir(Ok(prise), &c, &ctx);
+                // Finie, elle met son bilan au-dessus de la liste.
+                analyse = Some(a.retenir_l_analyse());
             }
             let entree = egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(
@@ -454,5 +455,6 @@ mod tests {
             visible = sortie.shapes.iter().any(|f| dessine(&f.shape, titre));
         }
         assert!(visible);
+        drop(analyse);
     }
 }

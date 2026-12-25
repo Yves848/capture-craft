@@ -287,7 +287,11 @@ lanceur : `scripts/lanceur/paquets.py` en porte une copie.
 - **`miroir-github` échoue** : la release de GitLab n'en dépend pas. « HTTP 401 », « Authentication
   failed » ou « denied » : le jeton est échu, ou n'a plus le droit *Contents*. « que GitLab n'a pas » :
   quelqu'un a poussé sur GitHub ; reprendre ce commit dans GitLab par une demande de fusion, ou le
-  retirer de GitHub, puis relancer le job.
+  retirer de GitHub, puis relancer le job. « Push cannot contain
+  secrets » : GitHub a reconnu la forme d'un jeton dans un commit. Si c'est un vrai, le révoquer d'abord.
+  S'il ne sert qu'à un essai, Yves ouvre l'adresse que donne le journal, connecté au compte du miroir,
+  l'autorise, et le job se relance dans les trois heures. `essais_github.py` refuse les faux jetons
+  écrits d'une pièce, pour que cela n'arrive plus après une fusion.
 - **`publier-github` échoue** : son brouillon est retiré, le job se relance. S'il dit qu'un brouillon
   existe déjà, le supprimer sur GitHub d'abord. **`dmg-macos`** se relance de même.
 - **Une release publiée est fausse** : elle ne se remplace pas. On publie la version
