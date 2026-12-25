@@ -355,6 +355,14 @@ impl Actualisation {
         self.apres.is_some()
     }
 
+    /// L'analyse des cibles reste en cours tant que l'essai garde ce qui est rendu : sans cela,
+    /// ce que montre l'écran dépend de la vitesse de la machine.
+    #[cfg(test)]
+    pub(crate) fn retenir_l_analyse(&mut self) -> impl Sized + use<> {
+        let (envoi, recu) = mpsc::channel();
+        self.lecture = Some(recu);
+        envoi
+    }
     pub fn recevoir(&mut self, prise: Result<Prise, String>, c: &Partage, ctx: &egui::Context) {
         self.apres = None;
         self.erreur = None;
