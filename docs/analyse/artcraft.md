@@ -5,15 +5,15 @@
 - **Relevé :** le 2026-11-19, revu le 2026-11-20, sur les dépôts publics de l'organisation
   GitHub `storytold`, par leur API et leurs fichiers. Les chiffres et les états de demandes
   changent vite : ils valent pour ces jours-là.
-- **Statut au 2026-12-24 :** le premier message est parti le 2026-11-20, du compte GitHub
+- **Statut au 2026-12-25 :** le premier message est parti le 2026-11-20, du compte GitHub
   d'Yves ([plan de diffusion](../plan-de-diffusion.md)). L'interface en anglais est livrée
   ([ADR 0025](../adr/0025-l-interface-parle-par-des-catalogues-types-et-sa-langue-se-d.md)). La
-  demande d'entrée au lanceur n'attend plus que la première *release* GitHub à son format (#25) :
-  le dépôt et le jeton du pipeline sont là depuis le 2026-12-25, elle viendra au prochain tag.
+  première *release* GitHub à son format est la 1.1.0 (#25). La demande d'entrée au lanceur est prête,
+  plus bas : elle part du compte d'Yves.
 - **Ce que le relevé ci-dessous ne dit plus :** la capture se fait aussi sous Linux, avec Hyprland
   ([ADR 0057](../adr/0057-la-capture-sous-linux-se-fait-sous-hyprland-qui-mene-nos-fen.md)), et une
   démo courte sort en GIF ou en MP4 muet ([manuel](../demo-courte.md)) ; le montage vidéo reste hors
-  du périmètre. Le brouillon de la demande au lanceur, plus bas, est à jour de la 1.0.2.
+  du périmètre. Le texte de la demande au lanceur, plus bas, est à jour de la 1.1.0.
 
 ## En bref
 
@@ -26,9 +26,9 @@
 3. **Le nom est pris, et gardé.** Un projet `CaptureCraft` existe déjà sur GitHub, dans le même
    créneau, un mois plus tôt. Yves garde Capture-Craft (2026-11-20) ; chaque message signale
    l'homonyme d'emblée.
-4. **Capture-Craft est à moitié recevable.** Fait : deux versions publiques, téléchargeables
+4. **Capture-Craft est recevable.** Fait : des versions publiques, téléchargeables
    sans compte, la version macOS signée Developer ID et notarisée, l'interface en anglais (#26),
-   et des paquets que le lanceur sait lire. Manque la première *release* GitHub, au prochain tag (#25).
+   et une *release* GitHub aux paquets que le lanceur sait lire (#25). Reste l'accord d'un mainteneur.
 
 ## La suite ArtCraft
 
@@ -167,13 +167,13 @@ portent déjà. Le risque reste — un relecteur qui regarde l'âge et l'histori
 homonyme plus ancien —, et la parade est de le nommer avant qu'on le découvre : chaque message
 le signale. Dans le lanceur, l'identifiant serait `capture-craft`, celui des noms de paquets.
 
-**2. Les binaires publics — faits sur GitLab, à refaire pour GitHub.** La 0.1.0 (2026-11-19)
+**2. Les binaires publics — faits, sur GitLab et sur GitHub.** La 0.1.0 (2026-11-19)
 et la 0.2.0 (2026-11-20) sont publiques, téléchargeables sans compte, avec leurs empreintes
 ([ADR 0015](../adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md)).
 Elles ont figé les versions 1 et 2 du format ; l'ADR 0017 dit comment il continue — un ajout
-ouvre la version suivante. Reste ce
-que lit le lanceur, [au fichier près](#ce-quil-lit-au-fichier-près) : une *release* GitHub — **#25**. Ses
-trois paquets, DMG compris, sont prêts depuis le 2026-12-24
+ouvre la version suivante. Depuis
+la 1.1.0, chaque version a aussi sa *release* GitHub, aux noms que lit le lanceur,
+[au fichier près](#ce-quil-lit-au-fichier-près) — **#25**
 ([ADR 0081](../adr/0081-le-lanceur-d-artcraft-recoit-ses-paquets-refaits-de-gitlab.md)).
 
 **3. La signature macOS — faite.** La version publiée est signée Developer ID et notarisée par
@@ -185,7 +185,7 @@ traduction partagés ([craft-i18n](https://github.com/storytold/craft-i18n)). Au
 écrite n'y oblige une application tierce ; une interface que les relecteurs ne lisent pas ne
 passera pas : c'est ce qui avait fait passer #26 avant la demande.
 
-**5. La maturité.** La 1.0.2 (2026-12-23) capture sous macOS, Windows et Linux. Sous Linux, la
+**5. La maturité.** La 1.1.0 (2026-12-25) capture sous macOS, Windows et Linux. Sous Linux, la
 capture demande Hyprland : la demande le dit. Plusieurs pans attendent encore les essais d'Yves
 sur son Mac et son PC (`AMELIORATIONS.md`). MailCraft est entré en bêta publique, v0.11 : le
 numéro de version n'est pas un obstacle.
@@ -208,11 +208,11 @@ Prises par Yves le 2026-11-20.
    [artcraft#2148](https://github.com/storytold/artcraft/issues/2148)**, du compte GitHub
    d'Yves, le 2026-11-20.
 2. **Fait : l'interface en anglais** (#26), et **les paquets au format du lanceur** (ADR 0081).
-3. **Fait : le dépôt GitHub et son jeton** (#25), créés par Yves le 2026-12-25. Une première
-   *release* y suit au prochain tag, que le lanceur doit lire avant la demande.
+3. **Fait : le miroir GitHub et sa première *release***, la 1.1.0, le 2026-12-25 (#25). Les règles du
+   lanceur, recopiées dans `scripts/lanceur/paquets.py`, y trouvent un paquet pour chaque système.
 4. **La demande sur le lanceur**, comme celles de SolidCraft et MailCraft, en offrant la PR.
-   Elle part du compte d'Yves : une session ne parle pas en son nom. Brouillon ci-dessous,
-   `<OWNER>`, `<VERSION>` et `<TEAM_ID>` à remplir le jour de l'envoi.
+   Elle part du compte d'Yves : une session ne parle pas en son nom. Son texte est
+   ci-dessous, prêt à copier.
 5. **La PR**, calquée sur [#1360](https://github.com/storytold/craft-launcher/pull/1360) :
    ligne de catalogue, page de détails, icône et licences, description traduite, tests du
    catalogue. Si un membre la reprend, le laisser faire.
@@ -220,7 +220,7 @@ Prises par Yves le 2026-11-20.
 ## Brouillons
 
 En anglais, la langue des dépôts d'ArtCraft. Ils n'annoncent que ce que l'outil fait dans sa
-version publiée : la 0.2.0 pour le premier, la 1.0.2 pour la demande.
+version publiée : la 0.2.0 pour le premier, la 1.1.0 pour la demande.
 
 ### Commentaire sur artcraft#2148, envoyé le 2026-11-20
 
@@ -252,12 +252,9 @@ and a GitHub mirror whose releases follow the launcher's asset names. Then I'll 
 request on storytold/craft-launcher, and I can prepare the PR.
 ```
 
-### Demande sur storytold/craft-launcher, après #25
+### Demande sur storytold/craft-launcher
 
 Titre : `[feature request] Add Capture-Craft (screenshots and markup) as a community app`
-
-`<OWNER>` est `Yves848`, `<VERSION>` la première release du miroir (#25), `<TEAM_ID>`
-l'identifiant d'équipe de l'identité Developer ID.
 
 ```markdown
 Capture-Craft is an open-source screenshot and markup tool in Rust, and the screenshot half
@@ -265,12 +262,12 @@ of storytold/artcraft#2148. (Not related to TSA3000/capturecraft, which shares t
 
 | | |
 |---|---|
-| Repository | https://github.com/<OWNER>/capture-craft |
+| Repository | https://github.com/Yves848/capture-craft |
 | License | MIT OR Apache-2.0 |
 | UI | egui / eframe, English and French |
 | Platforms | macOS 14+ (Apple silicon), Windows 11 x64, Linux x86_64 (editor, library and CLI everywhere; screen capture under Hyprland) |
-| Release assets | `capture-craft-<VERSION>-macos-arm64.dmg`, `…-windows-x64-portable.zip`, `…-linux-x86_64.tar.gz`, with `SHA256SUMS.txt` |
-| macOS signing | Developer ID, app and DMG notarized (team <TEAM_ID>) |
+| Release assets | [v1.1.0](https://github.com/Yves848/capture-craft/releases/tag/v1.1.0): `capture-craft-1.1.0-macos-arm64.dmg`, `…-windows-x64-portable.zip`, `…-linux-x86_64.tar.gz`, with `SHA256SUMS.txt` |
+| macOS signing | Developer ID, app and DMG notarized (team P56474C46Z) |
 | Windows signing | none; the launcher checks the SHA-256 |
 | Bundle id | com.yg-devworks.capture-craft |
 
@@ -289,23 +286,23 @@ autres restent à `None` ou vides.
 | `id` · `name` | `capture-craft` · `Capture-Craft` |
 | `tagline` | `Screenshots and markup` |
 | `color` · `ink_light` · `ink_dark` | le bleu de l'application, `0x1679f6`, et ses deux variantes lisibles |
-| `repo` | `<OWNER>/capture-craft` |
+| `repo` | `Yves848/capture-craft` |
 | `kind` · `publisher` | `Community` · `yg-devworks` |
 | `bundle` | `com.yg-devworks.capture-craft` |
 | `site` | `https://capture-craft.yg-devworks.com/en/` |
-| `mac_team` | `<TEAM_ID>`, que donne `codesign -dv` sur l'application publiée |
+| `mac_team` | `P56474C46Z`, que donne `codesign -dv` sur l'application publiée |
 
 S'y ajoutent l'icône de 128 px, ses licences, et la ligne `tagline` traduite dans chaque catalogue
 complet du lanceur.
 
 ## Ce que cette recherche n'a pas fait
 
-- **La demande au lanceur n'est pas envoyée** : elle part du compte d'Yves, après #25.
+- **La demande au lanceur n'est pas envoyée** : elle part du compte d'Yves.
 - **Les registres de marques n'ont pas été consultés** pour « Capture-Craft » ; seuls GitHub et
   une recherche web l'ont été. Le nom étant gardé, c'est le seul contrôle qui reste à faire
   avant que le lanceur ne l'affiche.
 - **La qualité du code de `TSA3000/capturecraft` n'a pas été jugée** : seuls son dépôt, ses
   versions et sa description ont été lus.
 - **Le nom du fondateur** vient de la presse, pas d'une source d'ArtCraft.
-- **Le format du lanceur a été relu dans son code, pas essayé avec lui** : aucune release GitHub
-  n'existe encore. `scripts/lanceur/essais.py` applique ses règles à nos paquets.
+- **Le format du lanceur a été relu dans son code, pas essayé avec lui** : il ne connaît pas encore
+  Capture-Craft. Ses règles, recopiées dans `scripts/lanceur/paquets.py`, lisent la 1.1.0 publiée.

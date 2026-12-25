@@ -27,16 +27,16 @@
 
 | Canal | Décision | Ce qu'il porte | État au 2026-12-13 |
 |---|---|---|---|
-| [Le site](https://capture-craft.yg-devworks.com/) | Retenu | L'entrée des inconnus : télécharger sans compte, le guide, en deux langues | En ligne, 0.14.0 |
+| [Le site](https://capture-craft.yg-devworks.com/) | Retenu | L'entrée des inconnus : télécharger sans compte, le guide, en deux langues | En ligne, 1.1.0 |
 | Le dépôt public | Retenu | La référence : code, docs, issues, le fil des tags | Public depuis le 2026-11-18 ([issue #3](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/3)) |
 | [Le skill](../skills/capture-craft/SKILL.md) | Retenu | Le canal des agents : la méthode, la boucle, les masques de secrets | Dans chaque archive ; éprouvé par `cli/tests/skill.rs` |
-| Les tags de version | Retenu | Le seul canal qui pousse l'outil chez ceux qui l'ont installé | Jusqu'à la v0.14.0 ; installations cherchent chaque jour |
-| [ArtCraft](https://github.com/storytold/artcraft) | Retenu | Le lanceur de l'écosystème Craft et sa communauté | Premier message posté le 2026-11-20 ; lanceur en attente (A-26, A-27) |
+| Les tags de version | Retenu | Le seul canal qui pousse l'outil chez ceux qui l'ont installé | Jusqu'à la v1.1.0 ; les installations cherchent chaque jour |
+| [ArtCraft](https://github.com/storytold/artcraft) | Retenu | Le lanceur de l'écosystème Craft et sa communauté | Premier message posté le 2026-11-20 ; demande au lanceur prête, à envoyer (A-25) |
 | [L'article LinkedIn](article-linkedin/) | Retenu | Le public des profils et des pairs | Prêt, page à copier ; en attente d'Yves |
 | [La vidéo YouTube](presentation/youtube.md) | Retenu | Le geste en 49 secondes, le canal visuel | Kit champ par champ, en français et [en anglais](presentation/youtube.en.md) ; en attente d'Yves |
 | Serveur MCP | Écarté | — | [ADR 0027](adr/0027-les-agents-pilotent-capture-craft-par-un-skill-qui-appelle-c.md) : `ccraft` suffit |
 | Plugin Claude | Écarté | — | Le skill atteint déjà les agents ; pas de place de marché avant le miroir |
-| [Le miroir GitHub](https://github.com/Yves848/capture-craft) | Retenu | Les *releases* du lanceur, la place d'un plugin | Branché le 2026-12-25 (A-26) ; sa première *release* viendra au prochain tag |
+| [Le miroir GitHub](https://github.com/Yves848/capture-craft) | Retenu | Les *releases* du lanceur, la place d'un plugin | Branché le 2026-12-25 (A-26) ; première *release* le même jour, la 1.1.0 |
 
 ## Ce que chaque canal retenu porte
 
@@ -139,13 +139,13 @@ Un dépôt GitHub en miroir, avec les *releases* — le lanceur d'ArtCraft lit d
 des dépôts GitLab. Il conditionne trois canaux : l'entrée au lanceur, la place d'un plugin, et des
 *releases* lisibles par des outils que nous ne tenons pas. Yves a créé le dépôt et le jeton du pipeline
 le 2026-12-25 : `main` et les étiquettes publiées y partent
-([publier une version](publier-une-version.md#le-miroir-github-et-le-lanceur-dartcraft)). A-25 (ArtCraft)
-attend encore sa première *release*, au prochain tag.
+([publier une version](publier-une-version.md#le-miroir-github-et-le-lanceur-dartcraft)). Sa première
+*release* est la 1.1.0, au format du lanceur : la demande d'A-25 (ArtCraft) peut partir.
 
 ## Ce qui attend Yves
 
-1. **La prochaine version** — son tag donne au miroir GitHub sa première *release*. C'est la clé de
-   trois canaux.
+1. **La demande au lanceur d'ArtCraft** — son texte est prêt dans
+   l'[analyse](analyse/artcraft.md#demande-sur-storytoldcraft-launcher) ; elle part de son compte GitHub.
 2. **La publication LinkedIn** — la page à copier est prête ; son adresse rejoindra le site.
 3. **La publication YouTube** — le kit est prêt ; d'abord vérifier si la vidéo est en ligne en
    *Non répertoriée*, puis la passer publique ou la programmer.

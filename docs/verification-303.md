@@ -34,8 +34,8 @@ réparé ici. Un critère **ouvert** attend un geste, une machine ou une décisi
 | 21 · Répercuter une correction | 10 sur 11 | 28 | 4 | 0 | 1 |
 | Sujets techniques | 4 sur 7 | 0 | 14 | 0 | 7 |
 | Demandes antérieures | 17 sur 35 | 61 | 4 | 9 | 28 |
-| ArtCraft | 0 sur 2 | 2 | 2 | 1 | 3 |
-| **Total** | **137 sur 229** | **613** | **156** | **10** | **133** |
+| ArtCraft | 1 sur 2 | 2 | 4 | 1 | 1 |
+| **Total** | **138 sur 229** | **613** | **158** | **10** | **131** |
 
 ## Ce qui a changé
 
@@ -66,7 +66,7 @@ Le détail est dans le [journal des modifications](../CHANGELOG.md). Critères c
 | 21 · Répercuter une correction | [271](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/271) (1), [273](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/273) (2), [274](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/274) (1), [275](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/275) (1), [278](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/278) (2) |
 | Sujets techniques | [242](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/242) (1, 2), [85](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/85) (1, 3), [81](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/81) (1, 2), [22](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/22) (1, 2, 3), [57](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/57) (1, 2, 3, 4, 5) |
 | Demandes antérieures | [27](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/27) (2), [29](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/29) (2), [44](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/44) (3), [52](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/52) (1) |
-| ArtCraft | [25](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/25) (4, 5) |
+| ArtCraft | [25](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/25) (1, 2, 4, 5) |
 
 Un critère corrigé qui demande encore un essai figure aussi plus bas.
 
@@ -126,7 +126,6 @@ fenêtres passent par un code différent sur le PC et sur le Mac.
 | PC du réseau d’entreprise | [51](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/51) (1, 2) |
 | demande au lanceur | [13](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/13) (3) |
 | décision | [8](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/8) (10) |
-| miroir et première *release* GitHub | [25](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/25) (1, 2) |
 
 ## Contrôles automatiques
 
