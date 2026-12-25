@@ -1,8 +1,8 @@
 # Les captures d'écran de Capture-Craft
 
-De quoi montrer l'application elle-même : sur le site, dans un article, dans une annonce. Un
-script lance l'application telle que la construisent les sources, et capture ses fenêtres
-(issue #78).
+De quoi montrer l'application elle-même : dans le README, sur le site, dans un article, dans une
+annonce. Un script lance l'application telle que la construisent les sources, et capture ses
+fenêtres (issue #78).
 
 ## Refaire les captures
 
@@ -37,6 +37,24 @@ Ce sont des images à l'échelle 2 : sur une page, les afficher à la moitié de
 Sans changement de l'application, les images refaites sont identiques à l'octet : `git status`
 ne montre que ce qui a vraiment changé. **Les regarder avant de les commiter** : le script
 garantit qu'une fenêtre est dessinée, pas qu'elle est belle.
+
+## L'annotation à l'écran
+
+L'image qui ouvre le [README](../../README.md),
+[`annotate-in-place.png`](../../docs/images/annotate-in-place.png), se fait à part : sans Hyprland,
+l'application n'a qu'une mire à capturer. [`selection.py`](selection.py) passe par le
+[banc Linux](../banc-linux/banc.py), qui loge un Hyprland sans écran, à part de la session. Il y
+ouvre [`page.html`](page.html), une boutique inventée, puis trace la zone, pose les masques, la bulle
+et la flèche comme une personne le ferait.
+
+```sh
+cargo build --release -p ccraft-app && cargo build -p ccraft-app --example gestes_de_banc
+python3 scripts/captures/selection.py
+```
+
+Il faut une machine où Hyprland est installé, avec Chromium et ce que demande le banc. Sans
+changement, l'image refaite est identique à l'octet sur la même machine ; sur une autre, la police
+de la page peut différer.
 
 ## Pourquoi de l'extérieur
 

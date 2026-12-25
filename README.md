@@ -1,162 +1,183 @@
 # Capture-Craft
 
-Capture-Craft, édité par yg-devworks, permet de capturer, annoter et partager des images sur macOS,
-Windows et Linux avec Hyprland. Un raccourci fige les écrans. Trace une zone,
-annote-la et appuie sur Entrée pour la copier et la ranger dans la bibliothèque.
-Tu peux aussi passer par la vignette ou ouvrir l’éditeur pour poursuivre le travail.
+**English** · [Français](README.fr.md)
 
-[Télécharger Capture-Craft](https://capture-craft.yg-devworks.com/fr/telecharger/) ·
-[Guide utilisateur](https://capture-craft.yg-devworks.com/fr/guide/) ·
-[Notes de version](CHANGELOG.md)
+Take a screenshot, annotate it right where it is, hide what is private, and paste it.
+Capture-Craft is a free, open-source tool for macOS, Windows, and Linux with Hyprland.
 
-[Voir la démonstration vidéo en français (49 s)](docs/presentation/presentation.mp4) ·
-[Sous-titres français](docs/presentation/presentation.fr.srt) ·
-[Watch the demo in English (49 s)](docs/presentation/presentation.en.mp4) ·
-[English captions](docs/presentation/presentation.en.srt) ·
-[L'article de présentation pour LinkedIn](docs/article-linkedin/article.md)
+[Download](https://github.com/Yves848/capture-craft/releases/latest) ·
+[Full user guide](https://capture-craft.yg-devworks.com/en/guide/) ·
+[Watch the demo (49 s)](docs/presentation/presentation.en.mp4)
 
-## Par où commencer
+![A region of a frozen web page being annotated: two values are masked, an arrow points to an error, a bubble says “Check this card”, and the tools sit just below the region](docs/images/annotate-in-place.png)
 
-1. La [spécification](docs/specification.md) — ce que l'outil fait et ne fait pas.
-2. La [proposition](docs/proposition.md) — le raisonnement, et l'architecture recommandée.
-3. La [synthèse](docs/analyse/synthese.md) — CleanShot X et Snagit face à face, les questions
-   du brainstorming et leurs réponses.
-4. Les analyses détaillées : [CleanShot X](docs/analyse/cleanshot-x.md),
-   [Snagit](docs/analyse/snagit.md).
+- **Annotate in place.** The screen freezes, you draw a region, and the tools appear next to it.
+- **Hide for good.** Mosaic and solid masks remove the pixels from the image you share.
+- **Find it again.** Every capture goes to a folder on your machine, searchable by app, window,
+  date and the text inside the image.
+- **Change your mind.** Reopen a capture later: its annotations can still be edited.
+- **Copy text.** Draw around text, or a QR code, to get its content on the clipboard.
+- **Stay local.** No account and no cloud.
 
-Voir aussi la [description du projet](DESCRIPTION.md) et le
-[journal des décisions](docs/adr/README.md).
+## Install
 
-Pour [extraire du texte, des tableaux et des données](docs/extraction.md),
-ouvre **Extraire** depuis l’éditeur ou la bibliothèque. Deux commandes fictives
-et leur modèle permettent de tester le traitement par lots.
+Get the file for your system from the
+[latest release](https://github.com/Yves848/capture-craft/releases/latest).
 
-[Saisir l’instant](docs/instant.md) permet de retrouver une alerte
-dans les dernières secondes d’une session et d’en préparer un ticket illustré.
-Ouvre le viseur de la bibliothèque pour essayer une simulation locale.
+| System | File | First launch |
+|---|---|---|
+| macOS 14 or later, Apple silicon | `…-macos-arm64.dmg` | Drag the app to Applications, then open it. It is signed and notarized. |
+| Windows 11, x64 | `…-windows-x64-portable.zip` | Extract it and run `capture-craft.exe`. The app isn't signed, so Windows shows a warning: click **More info**, then **Run anyway**. |
+| Linux, x86_64 | `…-linux-x86_64.tar.gz` | Extract it and run `bin/capture-craft`. |
 
-Avec [Démo courte](docs/demo-courte.md), transforme la série en
-GIF ou MP4 silencieux. Le scénario E42 permet d’essayer le guidage, le suivi
-d’un nom masqué et l’export du dossier complet sans filmer le bureau.
+On Linux, screen capture needs Hyprland and `grim`, and reading text needs `tesseract`. On other
+desktops, the editor, the library and the command line still work.
 
-Pour expliquer une manipulation, ouvre [Montrer en direct](docs/montrer-en-direct.md)
-dans la bibliothèque. Cet atelier sépare ton aperçu de la fenêtre
-**Public** et permet de garder des étapes rééditables ou une démo annotée.
+Capture-Craft checks for a new version once a day and installs it. You can make it ask first, or
+turn this off, in **Settings**.
 
-Pour documenter des captures réelles, essaie [Données d’exemple](docs/donnees-exemple.md).
-Remplace les noms et coordonnées dans une sélection, un guide ou une
-démo enregistrée. Sans sélection, l’atelier ouvre un exemple avec deux
-personnes à distinguer et une notification à vérifier.
+## Quick guide
 
-Pour [faire relire](docs/relecture.md) tes images, prépare un lecteur hors ligne.
-Après validation, [répercute une correction](docs/diffusion.md) sur les articles
-Markdown de ton choix ou prépare un complément de ticket.
+### 1. Free the shortcut
 
-## Ligne de commande
+Capture-Craft stays in the menu bar or the notification area and waits for one shortcut:
+<kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>4</kbd> on macOS, <kbd>Print Screen</kbd> on Windows and Linux.
+Your system probably uses it already.
 
-```sh
-cargo run --release -p ccraft -- nouveau capture.png        # écrit capture.json, sans annotation
-cargo run --release -p ccraft -- rendre capture.json --sortie aplatie.png
-cargo run --release -p ccraft -- reperer capture.json --sortie grille.png   # où tombent les coordonnées
-cargo run --release -p ccraft -- aide document              # le format que lit ce ccraft
-```
+- **macOS:** in *System Settings › Keyboard › Keyboard Shortcuts… › Screenshots*, untick
+  “Save picture of selected area as a file”. On the first capture, macOS also asks for the
+  *Screen & System Audio Recording* permission. Grant it, then restart Capture-Craft.
+- **Windows:** in *Settings › Accessibility › Keyboard*, turn off “Use the Print screen key to
+  open screen capture”.
+- **Omarchy:** add `hl.unbind("PRINT")` at the end of `~/.config/hypr/bindings.lua`.
 
-`rendre` aplatit le document sur son image d'origine et écrit l'image obtenue — la seule
-forme sous laquelle une capture sort de l'outil. `--filigrane CONFIGURATION.json` y pose le
-filigrane d'une configuration : voir [le format de la configuration](docs/format-configuration.md). Les annotations s'écrivent à la main dans
-le document, en attendant l'éditeur : voir [le format du document](docs/format-document.md).
-Sur la sortie standard, une description en JSON de ce qui a été produit ; code de retour 0
-si réussi, 1 si refusé, 2 si mal appelée. [Comparer deux captures](docs/comparaison.md)
-rend aussi le code 3 pour une régression visuelle. Les commandes de
-[révision des guides](docs/guides.md) renvoient 3 quand une intervention est nécessaire.
+The welcome window tells you whether the shortcut is free.
 
-`reperer` écrit une image de travail quadrillée, chaque ligne marquée de sa coordonnée en
-pixels de l'image — `--zone X,Y,LARGEUR,HAUTEUR` en agrandit une région ; `aide document`
-et `aide configuration` rendent les deux formats, tels que cette version les lit.
+### 2. Take your first screenshot
 
-**Pour les agents.** [`skills/capture-craft`](skills/capture-craft/SKILL.md) apprend à un
-agent qui a un terminal — Claude Code — à annoter et masquer une capture avec `ccraft`, à
-vérifier ses masques, à monter un mode opératoire, à retrouver une capture dans la
-bibliothèque. Il s'installe en copiant le dossier dans `~/.claude/skills/` ; chaque archive le
-porte. `cli/tests/skill.rs` le tient contre `ccraft` : ses exemples se rendent, ses commandes
-existent — [ADR 0027](docs/adr/0027-les-agents-pilotent-capture-craft-par-un-skill-qui-appelle-c.md).
+1. Press the shortcut. Every screen freezes.
+2. Draw a region around what you want to show.
+3. Annotate it. Press <kbd>F</kbd> for an arrow, for example, and drag towards the detail.
+4. Press <kbd>Enter</kbd>. The image is copied and added to your library.
+5. Paste it into your message, ticket or document.
 
-| Dossier | Ce qu'il contient |
+<kbd>Esc</kbd> closes without keeping anything. <kbd>⌘</kbd> <kbd>S</kbd> or <kbd>Ctrl</kbd>
+<kbd>S</kbd> files the capture without copying it. <kbd>⌘</kbd> <kbd>P</kbd> or <kbd>Ctrl</kbd>
+<kbd>P</kbd> also pins it on the screen, above your other windows.
+
+### 3. Capture something other than a region
+
+Press one of these keys while the screen is frozen, before you draw:
+
+| Key | What it does |
 |---|---|
-| `coeur/` | `ccraft-coeur` : document, rendu, masques, filigrane, configuration. Aucune dépendance système — [ADR 0004](docs/adr/0004-un-coeur-sans-dependance-systeme-et-un-seul-rendu.md) |
-| `cli/` | `ccraft`, la ligne de commande |
-| `skills/` | `capture-craft`, le skill des agents qui pilotent `ccraft` |
-| `app/` | `capture-craft`, l'application : capture, sélection, bibliothèque, vignette, éditeur — [ADR 0010](docs/adr/0010-la-capture-se-fait-dans-l-application-par-screencapturekit-e.md), [ADR 0011](docs/adr/0011-la-bibliotheque-sur-disque-l-image-aplatie-a-la-vue-l-origin.md) |
+| <kbd>W</kbd> | Capture a window |
+| <kbd>F</kbd> | Capture a whole screen |
+| <kbd>T</kbd> | Copy the text or QR code in the region you draw |
+| <kbd>D</kbd> | Capture a scrolling page |
+| <kbd>Z</kbd> | Capture several regions at once |
+| <kbd>M</kbd> | Measure distances on the screen |
+| <kbd>L</kbd> | Reuse the last region |
+| <kbd>C</kbd> | Copy the colour under the pointer |
 
-## Télécharger
+### 4. Pick a tool
 
-Les versions publiées sont sur la page
-[Releases](https://gitlab.yg-devworks.com/yves/capture-craft/-/releases) du projet, une
-archive par système, chacune avec son `LISEZMOI.txt` :
+Once the region is drawn, and in the editor too, each tool has one letter:
 
-- **macOS** 14 ou plus récent, Mac à puce Apple — signé et notarisé par Apple ;
-- **Windows** 11 — les exécutables sont distribués sans signature numérique.
-  Windows peut afficher un avertissement au premier lancement
-  ([ADR 0054](docs/adr/0054-sans-certificat-payant-chaque-version-declare-ses-executable.md)).
-- **Linux** x86_64 — l'éditeur, la bibliothèque et la ligne de commande partout ; la capture de
-  l'écran sous Hyprland, avec `grim`, et `tesseract` pour lire le texte.
+| Key | Tool | Key | Tool |
+|---|---|---|---|
+| <kbd>V</kbd> | Select and move | <kbd>D</kbd> | Speech bubble |
+| <kbd>F</kbd> | Arrow | <kbd>N</kbd> | Numbered step |
+| <kbd>L</kbd> | Line | <kbd>M</kbd> | Mask |
+| <kbd>R</kbd> | Rectangle | <kbd>P</kbd> | Spotlight |
+| <kbd>E</kbd> | Ellipse | <kbd>G</kbd> | Magnifier |
+| <kbd>C</kbd> | Pencil | <kbd>I</kbd> | Stamp |
+| <kbd>S</kbd> | Highlighter | <kbd>B</kbd> | Frame |
+| <kbd>T</kbd> | Text | <kbd>X</kbd> | Crop |
 
-Une version se publie en posant un tag : voir [Publier une version](docs/publier-une-version.md).
+<kbd>⌘</kbd> <kbd>Z</kbd> or <kbd>Ctrl</kbd> <kbd>Z</kbd> undoes the last change.
 
-## Essayer une version
+### 5. Hide private information
 
-Chaque demande de fusion, et `main`, a sa **version testable** : l'éditeur, la ligne de
-commande, une capture d'essai annotée, et l'image qu'elle doit donner. `A-ESSAYER.md`, à
-l'intérieur, dit comment la lancer et quoi regarder. Ce n'est pas une version publiée : ses
-exécutables ne sont pas signés pour être distribués.
+Press <kbd>M</kbd> and cover the text you want to hide. Use **mosaic** or **solid fill**: the image
+you copy or share no longer contains what was underneath. **Pixelation** keeps the look of the
+area, and a short text can be recovered from it, so don't use it for a password or an address.
 
-- **Windows et Linux** — elle se télécharge depuis la demande de fusion : pipeline, job
-  `version-testable`, artefacts, réservés aux membres du projet. Elle se construit aussi à
-  la main, sous Linux : `sh scripts/version-testable.sh`, qui demande
-  [`cargo-zigbuild`](https://github.com/rust-cross/cargo-zigbuild) et zig.
-- **macOS** — l'éditeur lie les bibliothèques d'Apple et se construit sur un Mac :
-  `sh scripts/construire-sur-mac.sh HOTE`, depuis la machine de développement, le construit
-  sur le Mac joignable en SSH sous ce nom et l'y dépose dans Téléchargements. L'archive du
-  pipeline ne contient pour macOS que la ligne de commande.
+The original stays on your machine, unmasked, so that you can edit the capture later. Share the
+image, not the library folder.
 
-## Le site
+### 6. Edit a capture later
 
-Le site public de l'outil (présentation, guide, téléchargement, en français et en anglais)
-vit dans [`site/`](site/README.md). Il ne demande que node :
+![The Capture-Craft editor: the library on the left, the tools at the top, and a log annotated with numbered steps, bubbles and masks](site/actifs/images/captures/editeur-en.png)
 
-```sh
-node site/construire.mjs && node site/servir.mjs    # aperçu sur http://localhost:4600/
+Double-click a capture in the library to open it in the editor. Move, change or remove the
+annotations, then press <kbd>⌘</kbd> <kbd>C</kbd> or <kbd>Ctrl</kbd> <kbd>C</kbd> to copy the
+result, <kbd>⌘</kbd> <kbd>S</kbd> or <kbd>Ctrl</kbd> <kbd>S</kbd> to save it, and
+<kbd>⌘</kbd> <kbd>E</kbd> or <kbd>Ctrl</kbd> <kbd>E</kbd> to export it.
+
+### 7. Find a capture
+
+![The library: captures grouped by month, with projects on the left and a search field at the top](site/actifs/images/captures/bibliotheque-en.png)
+
+Open the library from the icon's menu and press <kbd>⌘</kbd> <kbd>F</kbd> or <kbd>Ctrl</kbd>
+<kbd>F</kbd> to search. Your captures are ordinary PNG files, one folder per month:
+
+```text
+Pictures/Capture-Craft/
+  2026-12/
+    2026-12-02 14.31.40 Firefox.png
+  .originaux/          originals and editable annotations (hidden)
 ```
 
-Il est en ligne sous <https://capture-craft.yg-devworks.com/>, et propose la dernière version
-publiée — [ADR 0016](docs/adr/0016-le-site-est-fait-de-pages-statiques-construites-sans-dependa.md).
+### Go further
 
-## Contrôle
+The [full user guide](https://capture-craft.yg-devworks.com/en/guide/) also covers step-by-step
+guides, short GIF and MP4 demos, live presentation, image comparison, watermarks and presets.
+
+## Command line
+
+`ccraft` renders annotated documents without a window, for scripts and continuous integration. It
+doesn't take screenshots. Its commands are French words:
 
 ```sh
-sh scripts/verifier.sh
+ccraft nouveau capture.png                             # create capture.json for an image
+ccraft rendre capture.json --sortie flattened.png      # render the annotated image
+ccraft aide document                                   # describe the document format
 ```
 
-Il vérifie les documents, et pour le code de l'outil : les tests, le contrôle de types pour
-Windows et macOS, les licences des dépendances. Il refuse aussi toute
-dépendance système dans le cœur. Quand node est présent, il lance aussi les contrôles du
-site ; sinon il dit que le site n'a pas été contrôlé.
+It prints a JSON description of the result. Coding agents can drive it with the
+[`capture-craft` skill](skills/capture-craft/SKILL.md): copy that folder to `~/.claude/skills/`
+for Claude Code.
+
+## Build from source
+
+You need git and a [Rust](https://rustup.rs) toolchain that supports the 2024 edition. On a Mac,
+you also need Xcode's command line tools.
+
+```sh
+git clone https://github.com/Yves848/capture-craft.git
+cd capture-craft
+cargo build --release -p ccraft-app    # the app: target/release/capture-craft
+cargo build --release -p ccraft        # the command line: target/release/ccraft
+```
+
+`sh scripts/verifier.sh` runs every check: tests, type checks for the other systems, and
+dependency licences. The [French README](README.fr.md) describes the code layout, and the
+[design decisions](docs/adr/README.md) are recorded in French too.
+
+## Contributing
+
+Capture-Craft is developed on [GitLab](https://gitlab.yg-devworks.com/yves/capture-craft), and the
+GitHub repository is an automatic copy. Report a problem or suggest a change in the
+[GitLab issues](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues). A pull request can't
+be merged on GitHub.
+
+Unless you explicitly state otherwise, any contribution you intentionally submit for inclusion in
+the project, as defined in the Apache 2.0 licence, is dual licensed as below, without any
+additional terms or conditions. Dependencies under the GPL, AGPL or LGPL can't be accepted.
 
 ## Licence
 
-Au choix, [MIT](LICENSE-MIT) ou [Apache 2.0](LICENSE-APACHE) — décision de
-l'[ADR 0003](docs/adr/0003-licence-mit-ou-apache-2-0-sans-dependance-a-copyleft-fort.md).
+Your choice of [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE).
 
-## Contribuer
-
-Le dépôt vit sur <https://gitlab.yg-devworks.com/yves/capture-craft> ; une contribution y
-passe par une issue, puis une demande de fusion. <https://github.com/Yves848/capture-craft> en est une
-copie.
-
-Sauf mention contraire explicite de ta part, toute contribution que tu soumets
-intentionnellement pour être incluse dans le projet, au sens de la licence Apache 2.0, est
-reçue sous la même double licence — MIT ou Apache 2.0, au choix de qui l'utilise —, sans
-autre condition.
-
-Une dépendance sous GPL, AGPL ou LGPL sans alternative permissive ne peut pas entrer :
-`scripts/verifier.sh` la refuse.
+The screenshots show fictional data. Capture-Craft is published by yg-devworks.

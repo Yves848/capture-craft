@@ -8,8 +8,12 @@ Les consignes des agents qui travaillent sur Capture-Craft. Profil Architecture 
 - Version testable : `sh scripts/version-testable.sh` — demande `cargo-zigbuild` et `zig`
 - Version testable macOS de l'éditeur : `sh scripts/construire-sur-mac.sh HOTE` — sur un Mac, par SSH
 - Publier une version : un tag `vX.Y.Z` sur `main` — [docs/publier-une-version.md](docs/publier-une-version.md)
-- Captures d'écran de l'application, pour le site et les articles :
-  `node scripts/captures/capturer.mjs` — voir [scripts/captures/README.md](scripts/captures/README.md)
+- Captures d'écran de l'application, pour le README, le site et les articles :
+  `node scripts/captures/capturer.mjs`, et `python3 scripts/captures/selection.py` sous Hyprland —
+  voir [scripts/captures/README.md](scripts/captures/README.md)
+- `README.md`, en anglais, est la première page de GitHub ; `README.fr.md` garde la présentation en
+  français et le plan du code. Un raccourci, un outil ou une exigence de système qui change se
+  corrige dans `README.md` et sur le site
 - Site : `node site/construire.mjs`, aperçu `node site/servir.mjs`, contrôles `node --test site/test/`,
   mise en ligne `bash site/deploy/mise-en-ligne.sh` — voir [site/README.md](site/README.md)
 
