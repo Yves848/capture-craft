@@ -1,5 +1,7 @@
 # Capture-Craft
 
+[English](README.md) · **Français**
+
 Capture-Craft, édité par yg-devworks, permet de capturer, annoter et partager des images sur macOS,
 Windows et Linux avec Hyprland. Un raccourci fige les écrans. Trace une zone,
 annote-la et appuie sur Entrée pour la copier et la ranger dans la bibliothèque.
