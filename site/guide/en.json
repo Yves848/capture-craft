@@ -603,7 +603,7 @@
       "titre": "Refresh images and Markdown",
       "intro": "Update a procedure after an interface change without losing text edits.",
       "etapes": [
-        "In the document, refresh the capture and supply the new image. Check masks first, then reposition each annotation. In an illustration, each shape is marked in place, moved, ambiguous or missing. A standalone PNG has no editable objects.",
+        "In the document, refresh the capture and supply the new image. Check masks first, then reposition each annotation. If a button named in the instruction has a new label, write the new one or keep the old one. In an illustration, each shape is marked in place, moved, ambiguous or missing. A standalone PNG has no editable objects.",
         "In the draft, refresh the series. Pause if needed and revisit skipped steps. Relink the source if its identity is uncertain.",
         "Reconcile the edited README with the new guide. Compare captions and manual additions. Links to a moved step follow it, and uncertain ones are flagged. Resolve conflicts before creating the revision."
       ],
@@ -633,7 +633,7 @@
       "titre": "Follow a guide step by step",
       "intro": "Read an approved version at your own pace and resume where you left off.",
       "etapes": [
-        "Open the approved revision in the reader. Navigate with the arrows, choose the branch matching your screen and skip optional steps if needed.",
+        "Choose the language, then open the approved revision in the reader. Navigate with the arrows, choose the branch matching your screen and skip optional steps if needed.",
         "Pause and reopen the same revision to resume. Reading alone requires no screen capture permission.",
         "To check an on-screen result, select the window and trigger a capture. If it moved, select it again."
       ],
@@ -644,17 +644,17 @@
       "intro": "Replace distracting details with shapes to highlight a button or route.",
       "etapes": [
         "In the simplification tool compare with the protected capture. Run detection and accept only useful shapes.",
-        "Group and move shapes, choose a palette and approve. In a guide, review the batch and exclude steps that need their own appearance. For a step that is already illustrated, choose between its settings and the batch settings.",
+        "Group and move shapes, choose a palette and approve. In a guide, review the batch and exclude steps that need their own appearance. For a step that is already illustrated, choose between its settings and the batch settings. **Reopen** brings back a processed step with its shapes.",
         "For a standalone SVG, use a plain background and verify element compatibility. Export and inspect the file in an SVG viewer."
       ],
-      "note": "A magnifier can prevent vector output. Keep masks in place and use raster output if the illustration relies on pixels."
+      "note": "A magnifier, an arrow or a dimension prevents vector output: the message names the elements involved. Keep masks in place and use raster output if the illustration relies on pixels."
     },
     "traduire": {
       "titre": "Translate a guide",
       "intro": "Localise a revision without overwriting captions in other languages.",
       "etapes": [
         "Save the revision and open language versions in the walkthrough. Choose the target language. Text still readable in the image is listed.",
-        "Enter translations. Inspect instructions, captions and images, especially phrases that wrap onto two lines.",
+        "Enter translations. Inspect instructions, captions and images, especially phrases that wrap onto two lines. If the screen differs in this language, give it its own with **Choose a capture…**.",
         "Approve each language and compare the exported folders. After an edit, revisit any approvals flagged for review."
       ],
       "note": "Editing a local caption affects only its variant. Changing a shared instruction can require review in several languages."

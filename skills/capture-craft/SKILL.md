@@ -371,7 +371,8 @@ jamais une traduction absente ou périmée par une autre version.
 
 Les guides linéaires de version 1 restent lisibles. En version 2, les
 alternatives suivent les identifiants des étapes et les images de résultat
-restent liées à leur empreinte. Un renvoi manquant, un parcours sans sortie ou
+restent liées à leur empreinte. En version 3, une langue peut montrer sa propre
+capture à la place de l’image de l’étape : `--langue` la sort seulement pour elle. Un renvoi manquant, un parcours sans sortie ou
 une référence périmée impose une nouvelle révision dans l’application. Ne
 transfère jamais la progression du lecteur dans le dossier publié.
 

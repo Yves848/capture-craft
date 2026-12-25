@@ -2289,12 +2289,23 @@ pub static TEXTES: Textes = Textes {
         chercher: "Recherche locale des cibles…",
         aucune_cible: "Aucune correspondance fiable. Vérifie la position.",
         renomme: "Le libellé a peut-être changé.",
+        position: "Position",
+        libelle_change: |ancien, nouveau| {
+            format!("Libellé changé : « {ancien} » est devenu « {nouveau} ».")
+        },
+        libelle_perdu: |ancien| format!("« {ancien} » ne se lit plus dans la nouvelle capture."),
+        ecrire_libelle: |nouveau| format!("Écrire « {nouveau} »"),
+        garder_libelle: |ancien| format!("Garder « {ancien} »"),
+        libelle_garde: |ancien| format!("« {ancien} » reste dans ce texte."),
+        revenir_au_choix: "Revoir ce choix",
+        libelle_a_decider: |ancien| {
+            format!("Décide d’abord pour « {ancien} », que tes textes citent encore.")
+        },
         coupure: "Objet coupé ou en dehors de la zone.",
         chevauche: "Chevauchement possible avec un autre objet.",
         original_seul: "Ce rendu aplati ne permet pas de retrouver les objets d’origine.",
         taille_change: "Les dimensions ont changé. Vérifie le cadrage et chaque objet.",
         prive: "La capture confidentielle reste en mémoire. Aucun guide ne peut la conserver.",
-        correction: "Corriger cette occurrence",
         consigne: "Consigne",
         echelle: "Échelle des annotations",
         lot: "Actualiser la série",
@@ -2341,7 +2352,15 @@ pub static TEXTES: Textes = Textes {
         instruction: "Consigne",
         sous_titre: "Légende de l’image",
         alternative_traduction: "Description pour un lecteur d’écran",
-        autre_image: "Disposition différente · utiliser une autre étape",
+        autre_image: "Autre image pour cette langue",
+        choisir_image: "Choisir une capture…",
+        autre_etape: "Étape montrée",
+        image_de_l_etape: "Image de l’étape",
+        image_propre: |nom| {
+            format!("Cette langue montre « {nom} ». Les autres gardent l’image de l’étape.")
+        },
+        image_commune: "Revenir à l’image de l’étape",
+        image_d_une_etape: "Cette langue montre l’image d’une autre étape.",
         neutre: "Vérifie les libellés, montants et dates encore visibles. Choisis une autre image si la disposition change.",
         lecture_en_cours: "Recherche des textes encore visibles…",
         sans_texte: "Aucun texte ne subsiste dans l’image. Elle convient à toutes les langues.",
@@ -2352,7 +2371,7 @@ pub static TEXTES: Textes = Textes {
                 r => format!(" et {r} de plus"),
             };
             format!(
-                "Textes encore lisibles dans l’image : « {} »{suite}. S’ils comptent pour le lecteur, choisis une autre image pour cette langue.",
+                "Textes encore lisibles dans l’image : « {} »{suite}. La lecture peut en manquer. S’ils comptent pour le lecteur, choisis une autre image pour cette langue.",
                 textes.join(" », « ")
             )
         },
@@ -2360,9 +2379,23 @@ pub static TEXTES: Textes = Textes {
         choisir_langue: "Langue de l’aperçu et de l’export",
         originale: "Texte initial",
         manque_traduction: "Choisis une version complète et relue pour exporter ce guide.",
+        langue_attend: |code, etapes| {
+            let noms: Vec<_> = etapes.iter().map(ToString::to_string).collect();
+            match noms.split_last() {
+                Some((n, [])) => format!("{code} attend l’étape {n}."),
+                Some((n, debut)) => {
+                    format!("{code} attend les étapes {} et {n}.", debut.join(", "))
+                }
+                None => String::new(),
+            }
+        },
+        langue_absente: "Il manque une traduction relue pour chaque étape.",
         relu: "Traduction validée",
         confirmer_traduction: "Valider les textes et l’image",
         enlever: "Retirer cette traduction",
+        enlever_question: "Effacer les textes de cette langue pour cette étape ?",
+        enlever_oui: "Effacer les textes",
+        enlever_non: "Garder les textes",
         sensible: "Donnée potentiellement sensible. Corrige le texte avant d’enregistrer.",
         revoir: "Traduction à compléter ou à revoir",
         brouillon: "Enregistre une révision avant de traduire cette étape.",
@@ -3528,6 +3561,60 @@ pub static TEXTES: Textes = Textes {
         lot_reglages: "Cette étape garde ses propres réglages. Ceux de la série n’y sont pas appliqués.",
         lot_appliquer: "Appliquer ceux de la série",
         lot_garder: "Garder ceux de l’étape",
+        lot_rouvrir: "Rouvrir",
+        lot_en_cours: "En cours",
+        lot_abandonner: "Abandonner la série",
+        lot_question: |n| match n {
+            0 => "Abandonner la série ? Les formes de l’étape ouverte seront perdues.".into(),
+            1 => "Abandonner la série ? Les formes de l’étape traitée seront perdues.".into(),
+            n => {
+                format!("Abandonner la série ? Les formes des {n} étapes traitées seront perdues.")
+            }
+        },
+        lot_oui: "Oui, tout abandonner",
+        lot_non: "Continuer la série",
+        source_absente: |etape| {
+            format!(
+                "{etape} : sa capture manque ou ne se lit plus. Remets le fichier à sa place, puis réessaie."
+            )
+        },
+        cibles_liberees: |n| {
+            match n {
+            1 => "Une forme que l’étape ne montre plus est de nouveau simplifiée. « Annuler » lui rend son détail.".into(),
+            n => format!("{n} formes que l’étape ne montre plus sont de nouveau simplifiées. « Annuler » leur rend leur détail."),
+        }
+        },
+        style_a_detecter: "Réglages repris. Lance « Détecter les éléments » pour poser des formes.",
+        style_sans_effet: "Les formes posées ne changent pas : ce préréglage ne diffère que par le détail ou les éléments à proposer, qui servent à la détection. Pour en profiter, retire les formes puis relance la détection. L’illustration est à valider de nouveau.",
+        style_dupliquer: "Dupliquer le préréglage",
+        style_supprimer: "Supprimer le préréglage",
+        style_question: |nom| {
+            format!(
+                "Supprimer le préréglage « {nom} » ? Les illustrations déjà faites gardent leurs formes."
+            )
+        },
+        style_oui: "Oui, supprimer",
+        style_non: "Le garder",
+        style_enregistrer: "Enregistrer le préréglage",
+        style_remplacer: "Remplacer par les réglages actuels",
+        style_enregistre: "Préréglage enregistré.",
+        svg_prive: "Une capture confidentielle reste en mémoire : elle ne s’exporte pas en SVG.",
+        svg_filigrane: "Le profil pose un filigrane, que le SVG ne sait pas dessiner. Le PNG reste disponible.",
+        svg_reduit: "Le profil ramène les images à 1×, ce que le SVG ne sait pas faire. Le PNG reste disponible.",
+        svg_papier: "Le SVG ne dessine que des formes sur papier uni. Coche « Papier uni sans capture », ou garde le PNG.",
+        svg_a_valider: "Valide l’illustration avant de l’exporter en SVG.",
+        svg_invalide: "Ce document ne se dessine pas en SVG. Le PNG reste disponible.",
+        svg_cote: "cote",
+        svg_masque: "masque qui n’est pas un rectangle opaque",
+        svg_elements: |noms| {
+            format!(
+                "Le SVG ne sait pas dessiner ces éléments : {noms}. Retire-les, ou garde le PNG."
+            )
+        },
+        quitter: "Quitter sans appliquer",
+        quitter_question: "Quitter sans appliquer ? Tes changements seront perdus.",
+        quitter_oui: "Oui, quitter",
+        quitter_non: "Rester",
         proposition: "Essayer cette position",
         trouver: "Retrouver les formes déplacées",
 
@@ -3578,7 +3665,6 @@ pub static TEXTES: Textes = Textes {
         svg: "Exporter le SVG…",
         pret: "Illustration validée",
         revoir: "Vérifie l’illustration avant sa diffusion.",
-        svg_refus: "Le SVG nécessite du papier uni, sans cadre, filigrane ni annotation autre qu’un masque rectangulaire opaque. Le PNG reste disponible.",
         termine: "SVG enregistré",
         echec: "Écriture impossible. Vérifie le dossier et choisis un nom disponible.",
         retour: "Appliquer dans l’éditeur",

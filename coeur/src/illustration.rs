@@ -9,9 +9,9 @@ mod elements;
 mod essais;
 mod visees;
 use crate::{Annotation, Couleur, Document, Point, RectPx, empreinte_sha256};
-pub use dessin::svg;
+pub use dessin::{RefusSvg, refus_svg, svg};
 pub(crate) use detection::image_protegee;
-pub use detection::{analyse, palette, propositions};
+pub use detection::{analyse, non_lus, palette, propositions, sans_annotations};
 pub(crate) use elements::pas;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -271,6 +271,18 @@ impl Illustration {
     fn signature(&self, d: &Document) -> String {
         let mut copie = self.clone();
         copie.approbation = None;
+        // Le papier uni ne montrait rien de ce que l'auteur gardait : un accord donné à cette
+        // image-là ne vaut pas pour celle qui le représente.
+        if self.autonome && self.objets.iter().any(|o| o.conserve) {
+            let mut gardees = vec![];
+            for o in copie.objets.iter_mut().filter(|o| o.conserve) {
+                o.conserve = false;
+                gardees.push(o.id);
+            }
+            return empreinte_sha256(
+                format!("gardées et représentées {gardees:?} {}", copie.signature(d)).as_bytes(),
+            );
+        }
         if !d.cotes.is_empty() {
             let mut sans = d.clone();
             sans.cotes.clear();

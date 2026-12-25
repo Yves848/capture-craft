@@ -1,8 +1,10 @@
 //! Propositions locales sur les pixels déjà protégés. Ce module n'a pas
 //! accès à l'original. Aucun déplacement n'est appliqué par le calcul.
 mod formes;
+mod libelles;
 use crate::{Annotation, Document, ImageRvba, LigneLue, Point, Rect, RectPx, Trace, ZoneMasque};
 pub use formes::{Etat, FormeSuivie, Suivi, suivre};
+pub use libelles::{Renomme, citation, renommes};
 
 pub fn cible(a: &Annotation) -> Option<Point> {
     match a {

@@ -8,6 +8,7 @@ use ccraft_coeur::{
     decoder_png, empreinte_sha256,
     guide::{
         Guide,
+        langues::ImageLue,
         parcours::{Choix, Observation, Parcours, Probleme, Reference},
     },
 };
@@ -15,7 +16,7 @@ use ccraft_coeur::{
 #[derive(Default)]
 pub(super) struct Auteur {
     rang: usize,
-    langue: usize,
+    langue: super::langues::Edition,
     examen: Option<Comparaison>,
     message: Option<String>,
     suggestion: Option<(Observation, String)>,
@@ -26,15 +27,12 @@ pub(super) fn rendu(dir: &Path, info: &ccraft_coeur::guide::Etape) -> Result<Ima
     if info.masque_a_controler() {
         return Err(tr().lecture_guide.masques.into());
     }
-    illustration(dir, info)
+    illustration(dir, &ImageLue::de(info))
 }
-pub(super) fn illustration(
-    dir: &Path,
-    info: &ccraft_coeur::guide::Etape,
-) -> Result<ImageRvba, String> {
+pub(super) fn illustration(dir: &Path, lue: &ImageLue) -> Result<ImageRvba, String> {
     let erreur = tr().mode_operatoire.guide_invalide;
-    let png = fs::read(dir.join(&info.id).join("rendu.png")).map_err(|_| erreur)?;
-    if empreinte_sha256(&png) != info.capture.rendu {
+    let png = fs::read(dir.join(&lue.dossier).join("rendu.png")).map_err(|_| erreur)?;
+    if empreinte_sha256(&png) != lue.capture.rendu {
         return Err(erreur.into());
     }
     decoder_png(&png)
@@ -69,16 +67,18 @@ fn intitule(i: usize, e: &Etape) -> String {
     format!("{} · {}", i + 1, label.chars().take(40).collect::<String>())
 }
 
+/// `aucune` : ce que montre l'absence de choix.
 pub(super) fn lien(
     ui: &mut egui::Ui,
     libelle: &str,
+    aucune: &str,
     choix: &mut Option<Reference>,
     etapes: &[Etape],
     rang: usize,
 ) {
     let t = &tr().lecture_guide;
     let nom = choix.as_ref().map_or_else(
-        || t.aucune.to_owned(),
+        || aucune.to_owned(),
         |r| {
             etapes
                 .iter()
@@ -96,7 +96,7 @@ pub(super) fn lien(
         .selected_text(nom)
         .width(265.)
         .show_ui(ui, |ui| {
-            ui.selectable_value(choix, None, t.aucune);
+            ui.selectable_value(choix, None, aucune);
             for (i, e) in etapes.iter().enumerate() {
                 if i != rang
                     && let Some(s) = &e.suivi
@@ -153,7 +153,7 @@ fn branches(ui: &mut egui::Ui, p: &mut Parcours, etapes: &[Etape], rang: usize) 
             });
             ui.horizontal_wrapped(|ui| {
                 ui.label(t.alternative);
-                lien(ui, t.alternative, &mut c.image, etapes, rang);
+                lien(ui, t.alternative, t.aucune, &mut c.image, etapes, rang);
             });
         });
     }
@@ -239,6 +239,7 @@ impl Auteur {
         &mut self,
         ui: &mut egui::Ui,
         d: &mut Dialogue,
+        inventaire: &Inventaire,
         c: &Partage,
     ) -> Result<bool, String> {
         let t = &tr().lecture_guide;
@@ -300,23 +301,26 @@ impl Auteur {
         ui.separator();
         ui.strong(&e.legende);
         let dossier = d.atelier.version.as_ref().map(|v| v.dossier.as_path());
-        super::langues::editer(
+        let choisie = self.langue.editer(
             ui,
             etapes,
             self.rang,
             &mut p,
-            &mut self.langue,
-            &mut |ui, info| {
-                if let Some(dossier) = dossier {
-                    self.restants.afficher(ui, dossier, info, c);
-                }
+            super::langues::Entour {
+                inventaire,
+                entieres: super::revision::entieres(&mut d.atelier.entieres, ui.ctx()),
+                restants: &mut |ui, info| {
+                    if let Some(dossier) = dossier {
+                        self.restants.afficher(ui, dossier, info, c);
+                    }
+                },
             },
         );
         ui.checkbox(&mut p.facultative, t.facultative);
         ui.horizontal_wrapped(|ui| {
             ui.label(t.image);
             let avant = p.image.clone();
-            lien(ui, t.image, &mut p.image, etapes, self.rang);
+            lien(ui, t.image, t.aucune, &mut p.image, etapes, self.rang);
             if p.image != avant {
                 self.suggestion = None;
                 self.message = None;
@@ -403,7 +407,20 @@ impl Auteur {
             );
         }
         branches(ui, &mut p, etapes, self.rang);
-        d.etapes[self.rang].modifier_parcours(p);
+        let e = &mut d.etapes[self.rang];
+        if let Some((code, f)) = choisie {
+            match versions::Propre::choisir(&f, c) {
+                Ok((propre, ecran)) => {
+                    if let Some(t) = p.traductions.get_mut(&code) {
+                        t.ecran = Some(ecran);
+                    }
+                    e.ecrans.insert(code, propre);
+                    self.message = None;
+                }
+                Err(e) => self.message = Some(e),
+            }
+        }
+        e.modifier_parcours(p);
         Ok(fermer)
     }
 }
@@ -420,7 +437,12 @@ impl Etape {
 }
 
 impl Dialogue {
-    pub(super) fn suivre_parcours(&mut self, ctx: &egui::Context, c: &Partage) -> bool {
+    pub(super) fn suivre_parcours(
+        &mut self,
+        ctx: &egui::Context,
+        inventaire: &Inventaire,
+        c: &Partage,
+    ) -> bool {
         let Some(mut auteur) = self.atelier.parcours.take() else {
             return false;
         };
@@ -436,7 +458,7 @@ impl Dialogue {
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
                 .max_height(h)
-                .show(ui, |ui| match auteur.panneau(ui, self, c) {
+                .show(ui, |ui| match auteur.panneau(ui, self, inventaire, c) {
                     Ok(f) => fermer = f,
                     Err(e) => auteur.message = Some(e),
                 });

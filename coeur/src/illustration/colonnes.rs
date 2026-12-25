@@ -3,7 +3,9 @@
 //! Un moteur de texte lit une rangée de tableau d'un bout à l'autre : une seule barre
 //! effacerait les colonnes. Et des barres à la longueur du texte disent encore l'ordre de
 //! grandeur d'un montant : les cellules d'une même colonne prennent donc une longueur commune.
-use crate::{LigneLue, RectPx};
+use super::{Couleur, detection::distance};
+use crate::{ImageRvba, LigneLue, RectPx};
+use std::collections::BTreeMap;
 
 /// Combien de cellules alignées font une colonne.
 const REPETEES: usize = 3;
@@ -31,6 +33,128 @@ pub(super) fn segments(ligne: &LigneLue) -> Vec<[f32; 4]> {
         }
     }
     segments
+}
+
+/// Une zone de texte, telle qu'elle se voit : ce qui distingue un titre de sa colonne.
+#[derive(Clone, Copy)]
+pub(super) struct Aspect {
+    pub chiffres: bool,
+    fond: Couleur,
+    encre: Couleur,
+}
+impl Aspect {
+    /// `r` est en pixels de `image`.
+    pub fn lire(image: &ImageRvba, r: RectPx, chiffres: bool) -> Self {
+        let mut teintes = BTreeMap::<[u8; 3], (u32, Couleur)>::new();
+        for y in r.y..(r.y + r.hauteur).min(image.hauteur()) {
+            for x in r.x..(r.x + r.largeur).min(image.largeur()) {
+                let [r, v, b, _] = image.pixel(x, y);
+                let teinte = (0, Couleur::opaque(r, v, b));
+                teintes.entry([r / 8, v / 8, b / 8]).or_insert(teinte).0 += 1;
+            }
+        }
+        let vide = Couleur::opaque(0, 0, 0);
+        let fond = (teintes.values().max_by_key(|t| t.0)).map_or(vide, |t| t.1);
+        // Le cœur des lettres est ce qui s'éloigne le plus du fond ; leur bord s'y mêle.
+        let encre = (teintes.values().map(|t| t.1))
+            .max_by_key(|c| distance(*c, fond))
+            .unwrap_or(fond);
+        Self {
+            chiffres,
+            fond,
+            encre,
+        }
+    }
+    fn differe(&self, autre: &Self) -> bool {
+        distance(self.fond, autre.fond) > 24 || distance(self.encre, autre.encre) > 90
+    }
+}
+
+/// Les titres de colonnes : la première rangée d'un tableau, quand elle se distingue de celles
+/// qu'elle coiffe. Ses mots n'ont pas les chiffres de leur colonne, ou ils ont une autre encre
+/// ou un autre fond. Sans l'un de ces signes, la première rangée est une donnée comme les
+/// autres : la garder visible la montrerait.
+pub(super) fn titres(zones: &[RectPx], aspects: &[Aspect]) -> Vec<bool> {
+    let mut titres = vec![false; zones.len()];
+    let mut ordre: Vec<_> = (0..zones.len()).collect();
+    ordre.sort_by_key(|&i| 2 * zones[i].y + zones[i].hauteur);
+    let mut rangees: Vec<Vec<usize>> = vec![];
+    for i in ordre {
+        match rangees.last_mut() {
+            Some(r) if meme_rangee(zones[r[0]], zones[i]) => r.push(i),
+            _ => rangees.push(vec![i]),
+        }
+    }
+    // La cellule d'une autre rangée au même bord, gauche ou droit.
+    let sous = |i: usize, rangee: &[usize]| {
+        let a = zones[i];
+        rangee.iter().copied().find(|&j| {
+            let b = zones[j];
+            [Bord::Gauche, Bord::Droit]
+                .iter()
+                .any(|&c| abscisse(a, c).abs_diff(abscisse(b, c)) <= a.hauteur.min(b.hauteur) / 2)
+        })
+    };
+    let alignees = |a: &[usize], b: &[usize]| a.iter().filter(|&&i| sous(i, b).is_some()).count();
+    // Une rangée de menu peut s'intercaler : on saute celles qui n'ont pas ces colonnes, sans
+    // aller chercher un autre tableau plus loin.
+    let proche = |a: &[usize], b: &[usize]| {
+        let (a, b) = (zones[a[0]], zones[b[0]]);
+        a.y.abs_diff(b.y) <= 8 * a.hauteur.min(b.hauteur)
+    };
+    for (k, tete) in rangees.iter().enumerate() {
+        if tete.len() < 2
+            || (rangees[..k].iter().rev().take_while(|r| proche(r, tete)))
+                .any(|r| alignees(r, tete) >= 2)
+        {
+            continue;
+        }
+        let mut corps: Vec<&Vec<usize>> = vec![];
+        for r in &rangees[k + 1..] {
+            let precedente = corps.last().copied().unwrap_or(tete);
+            if !proche(precedente, r) {
+                break;
+            }
+            if alignees(tete, r) >= 2 {
+                corps.push(r);
+            }
+        }
+        if corps.len() < 2 {
+            continue;
+        }
+        let colonnes: Vec<_> = tete
+            .iter()
+            .map(|&i| {
+                let cellules: Vec<_> = corps.iter().filter_map(|r| sous(i, r)).collect();
+                (i, cellules)
+            })
+            .filter(|(_, cellules)| cellules.len() >= 2)
+            .collect();
+        let majorite = |n: usize, total: usize| n * 3 >= total * 2;
+        let chiffrees = colonnes
+            .iter()
+            .any(|(_, c)| majorite(c.iter().filter(|&&j| aspects[j].chiffres).count(), c.len()));
+        // Deux colonnes font aussi un formulaire, dont la première valeur est une donnée.
+        let par_les_chiffres =
+            colonnes.len() >= 3 && chiffrees && colonnes.iter().all(|(i, _)| !aspects[*i].chiffres);
+        let par_l_aspect = !colonnes.is_empty()
+            && colonnes.iter().all(|(i, c)| {
+                let differents = c.iter().filter(|&&j| aspects[*i].differe(&aspects[j]));
+                differents.count() == c.len()
+            });
+        if par_les_chiffres || par_l_aspect {
+            colonnes.iter().for_each(|(i, _)| titres[*i] = true);
+            // Au détail le plus fin, « Date limite » fait deux zones, dont une seule est au
+            // bord de sa colonne.
+            let mut suite = tete.clone();
+            suite.sort_by_key(|&i| zones[i].x);
+            for w in suite.windows(2) {
+                let (a, b) = (zones[w[0]], zones[w[1]]);
+                titres[w[1]] |= titres[w[0]] && b.x <= a.x + a.largeur + a.hauteur / 2;
+            }
+        }
+    }
+    titres
 }
 
 #[derive(Clone, Copy, PartialEq)]

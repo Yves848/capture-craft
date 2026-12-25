@@ -12,6 +12,9 @@ use std::path::PathBuf;
 
 pub const FORMAT: &str = "capture-craft/guide";
 pub const VERSION: u32 = 2;
+/// Un guide où une langue a sa propre image. Les autres gardent la version 2, qu'une
+/// application plus ancienne sait lire.
+pub const VERSION_DES_ECRANS: u32 = 3;
 /// Une nouvelle prise approuvée ne dépend plus de la capture remplacée.
 pub const INTERNE: &str = "@revision";
 pub const MANIFESTE: &str = "guide.json";
@@ -204,8 +207,11 @@ impl Guide {
         let g: Self = serde_json::from_str(texte).map_err(|_| "guide illisible")?;
         let mut vus = BTreeSet::new();
         if g.format != FORMAT
-            || (g.version != VERSION
-                && !(g.version == 1 && g.etapes.iter().all(|e| e.parcours.vide())))
+            || !match g.version {
+                1 => g.etapes.iter().all(|e| e.parcours.vide()),
+                VERSION => g.ecrans().next().is_none(),
+                v => v == VERSION_DES_ECRANS,
+            }
             || !identifiant_valide(&g.id)
             || !identifiant_valide(&g.revision)
             || g.parent.as_deref().is_some_and(|p| !identifiant_valide(p))
@@ -225,8 +231,24 @@ impl Guide {
         Ok(g)
     }
 
+    /// Les images propres à une langue, avec leur étape et leur code.
+    pub fn ecrans(&self) -> impl Iterator<Item = (&Etape, &str, &langues::Ecran)> {
+        self.etapes.iter().flat_map(|e| {
+            let traductions = e.parcours.traductions.iter();
+            traductions.filter_map(move |(code, t)| Some((e, code.as_str(), t.ecran.as_ref()?)))
+        })
+    }
+
     pub fn ecrire(&self) -> Result<String, String> {
-        let texte = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
+        let mut g = self.clone();
+        if g.version >= VERSION {
+            g.version = if g.ecrans().next().is_some() {
+                VERSION_DES_ECRANS
+            } else {
+                VERSION
+            };
+        }
+        let texte = serde_json::to_string_pretty(&g).map_err(|e| e.to_string())?;
         Self::lire(&texte)?;
         Ok(texte)
     }
@@ -377,6 +399,79 @@ mod tests {
         );
         g.etapes[0].id = "../sortie".into();
         assert!(g.ecrire().is_err());
+    }
+
+    /// L'écran allemand ne sert qu'à l'allemand : ni étape de plus, ni image changée ailleurs.
+    #[test]
+    fn une_langue_a_son_image_sans_etape_de_plus() {
+        let mut g = exemple();
+        g.etapes[0].capture.masques = 0;
+        let mut texte = serde_json::to_value(&g).unwrap();
+        let traduction = |ecran: serde_json::Value| {
+            serde_json::json!({ "application": "de", "consigne": "Klicke",
+                "description": "Knopf", "ecran": ecran })
+        };
+        texte["version"] = 3.into();
+        texte["etapes"][0]["parcours"] = serde_json::json!({ "traductions": {
+            "en": traduction(serde_json::Value::Null),
+            "de": traduction(serde_json::json!({ "nom": "Rechnungen", "masque_verifie": null,
+                "capture": { "origine": "o", "document": null, "rendu": "r-de", "masques": 1 } })),
+        } });
+        let mut g = Guide::lire(&texte.to_string()).unwrap();
+        let info = g.etapes[0].clone();
+        let langues = &mut g.etapes[0].parcours.traductions;
+        assert!(langues.get_mut("en").unwrap().valider("en", &info));
+        let de = langues.get_mut("de").unwrap();
+        assert!(!de.valider("de", &info), "ses masques attendent");
+        de.ecran.as_mut().unwrap().verifier_masques();
+        assert!(de.valider("de", &info));
+        let images = |code| {
+            let l = g.lecture(Some(code)).unwrap();
+            assert_eq!(l.plan.images, ["01.png"]);
+            (l.images.into_iter())
+                .map(|i| (i.dossier, i.capture.rendu))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(images("en"), [("e1".into(), "p".into())]);
+        assert_eq!(images("de"), [("e1/de".into(), "r-de".into())]);
+
+        // Une application plus ancienne ne sait pas lire cette image : la version le dit.
+        let ecrit = g.ecrire().unwrap();
+        assert!(ecrit.contains("\"version\": 3"));
+        assert_eq!(Guide::lire(&ecrit).unwrap().etapes, g.etapes);
+        assert!(Guide::lire(&ecrit.replace("\"version\": 3", "\"version\": 2")).is_err());
+        // Un guide qui ne s'en sert pas garde sa version, et se lit donc partout.
+        let langues = &mut g.etapes[0].parcours.traductions;
+        langues.get_mut("de").unwrap().ecran = None;
+        let ecrit = g.ecrire().unwrap();
+        assert!(ecrit.contains("\"version\": 2") && !ecrit.contains("ecran"));
+    }
+
+    /// Une langue grisée dit quelles étapes l'attendent.
+    #[test]
+    fn les_etapes_qui_manquent_a_une_langue_se_nomment() {
+        let mut g = exemple();
+        for id in ["e2", "e3"] {
+            let mut e = g.etapes[0].clone();
+            e.id = id.into();
+            g.etapes.push(e);
+        }
+        assert_eq!(g.a_traduire("de"), [0, 1, 2]);
+        for i in [0, 2] {
+            let mut t = langues::Traduction {
+                application: "de".into(),
+                consigne: "Klicke".into(),
+                description: "Knopf".into(),
+                ..Default::default()
+            };
+            assert!(t.valider("de", &g.etapes[i]));
+            let langues = &mut g.etapes[i].parcours.traductions;
+            langues.insert("de".into(), t);
+        }
+        assert_eq!(g.a_traduire("de"), [1]);
+        // Une étape remaniée après coup n'est plus traduite.
+        g.etapes[2].legende.push('!');
+        assert_eq!(g.a_traduire("de"), [1, 2]);
     }
     #[test]
     fn le_texte_manuel_et_les_liens_suivent_les_identifiants() {

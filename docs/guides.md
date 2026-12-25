@@ -52,7 +52,8 @@ reconnu, ni légende, ni image.
 
 Le dossier `guides` est à côté du fichier de configuration. Chaque sous-dossier
 `revision-…` contient son propre `guide.json` au format `capture-craft/guide`,
-version 2. Les guides linéaires de version 1 restent lisibles. Le bloc facultatif
+version 2. Il passe en version 3 dès qu’une langue montre sa propre capture. Les guides
+linéaires de version 1 restent lisibles. Le bloc facultatif
 `parcours` porte les résultats, les zones et les choix. Une illustration de
 résultat est liée à l’identifiant de son étape et à l’empreinte de son rendu.
 Le manifeste conserve les identifiants du guide, de la révision et du
@@ -91,10 +92,15 @@ nombre d’objets à vérifier.
 Examine **Avant** et **Après**. Vérifie les masques avant de chercher les autres
 cibles. Même un masque pixelisé est rendu opaque pour cette recherche. La lecture
 de texte et la recherche d’un motif sur tout l’écran s’effectuent en mémoire.
-Les boutons de même nom sont proposés séparément. Clique dans **Après** pour
-désigner une cible à la main. Le centre de la lentille se règle indépendamment du
-détail agrandi. Une correction de libellé porte sur une occurrence de la consigne ou
-du texte associé à l’objet.
+Les boutons de même nom sont proposés séparément, et une coche marque la position
+prise. Clique dans **Après** pour désigner une cible à la main. Le centre de la lentille
+se règle indépendamment du détail agrandi.
+
+Quand un bouton que l’étape désigne ou cite a changé de nom, l’ancien et le nouveau
+libellé s’affichent. Si la consigne ou un texte posé sur l’image dit encore l’ancien,
+décide de chaque citation : **Écrire** le nouveau ou **Garder** l’ancien. **Créer la
+révision** attend ta réponse. Ce contrôle demande la lecture de texte. Un libellé mal lu
+peut échapper à la recherche : relis la consigne.
 
 Quand la capture porte une illustration, un bilan dit ce que chaque forme est devenue.
 Survole une ligne de **Retrouver les formes déplacées** pour l’entourer dans les deux vues.
@@ -124,15 +130,30 @@ formes. Le panneau compte celles qui sont posées, celles que tu as retouchées 
 qu’un masque ou le cadre rend inutilisables. Si ses réglages diffèrent de ceux de la série,
 tu choisis : **Appliquer ceux de la série** ou **Garder ceux de l’étape**.
 
+Une étape traitée se rouvre avec ses formes, tes retouches et son accord : suspends la
+série, puis clique sur **Rouvrir**. Si le fichier d’une capture manque, l’étape concernée
+est nommée. Remets-le à sa place avant de réessayer. **Abandonner la série** demande
+confirmation dès qu’un travail serait perdu.
+
 Quand plusieurs étapes montrent la même capture, **Illustration commune** affiche les
 formes qu’elles partagent et **Variante de l’étape** ce que celle-ci en fait. La vue commune
 se déduit des étapes : une forme présente dans une seule n’y figure pas.
 
 Les annotations gardent visible ce qu’elles désignent. Si l’une d’elles ne montre aucune
-forme, un message le dit.
+forme, un message le dit. Après le déplacement ou le retrait d’une annotation, **Adapter aux
+cibles** rend aussi leur forme aux éléments que plus rien ne désigne. Les formes copiées vers
+les autres étapes laissent à chacune sa propre cible.
 
+**Conserver les en-têtes** garde le titre de la page et les titres des colonnes d’un tableau.
+Ils se reconnaissent à leur place, à leur encre ou à leur fond : vérifie-les. Sur **Papier uni
+sans capture**, un élément gardé visible est représenté par sa forme, puisque ses pixels n’y
+sont plus. Une illustration de ce type, validée par une version antérieure, est à relire.
+
+Choisir un préréglage l’applique aux formes déjà posées. Celles que tu as retouchées restent.
 Quand tu modifies un préréglage, les illustrations qui le suivaient proposent **Passer à la
 version actuelle** à leur prochaine ouverture. Tes retouches restent, l’accord est à redonner.
+Si seuls le détail ou les éléments à proposer ont changé, un message dit que les formes posées
+restent les mêmes : ces réglages servent à la détection.
 Une illustration dont tu as changé la palette ou le détail ne suit plus son préréglage.
 Les préréglages sont dans `simplifications.json`, à côté de la configuration, avec les 32
 dernières versions remplacées.
@@ -231,7 +252,8 @@ L’export Markdown reprend les alternatives et leurs numéros à jour.
 ## Suivre un guide
 
 **Essayer le parcours** ouvre un aperçu sans enregistrer la progression.
-**Suivre le guide** ouvre la révision validée. La flèche droite confirme une
+**Suivre le guide** ouvre la révision validée dans la langue choisie sous **Langue de
+l’aperçu et de l’export**. La flèche droite confirme une
 étape linéaire et la flèche gauche revient sur la réponse précédente. Espace
 suspend ou reprend, Échap quitte. On peut déplacer, réduire ou redimensionner
 le panneau et désactiver son maintien au premier plan. Seules les étapes
@@ -259,14 +281,25 @@ Précise la langue de l’application illustrée. Renseigne la consigne, la lég
 la description pour le lecteur d’écran et les éventuels résultats et choix.
 Les textes restent indépendants de la langue de Capture-Craft. Relis les
 données sensibles, y compris les libellés encore visibles dans l’image.
-Une autre disposition peut renvoyer à l’image protégée d’une autre étape.
 
-Sous la langue, l’application dit quels textes se lisent encore dans l’image. Une
-illustration sur papier uni qui n’en garde aucun convient à toutes les langues. Sinon, la
-lecture se fait en mémoire et peut manquer un libellé. Vérifie d’abord les masques : une
-image dont ils attendent une relecture n’est pas lue.
+L’image que verra cette langue s’affiche au-dessus des textes. **Choisir une capture…** lui en
+donne une de la bibliothèque, sans créer d’étape : les autres langues gardent la leur. Une
+capture masquée demande la même vérification qu’une étape. **Étape montrée** reprend l’image
+d’une autre étape du guide. **Revenir à l’image de l’étape** annule le choix. **Actualiser** et
+**Simplifier la série** ne touchent pas l’image propre à une langue : choisis-la de nouveau
+quand cet écran change.
 
-La version 2 du guide range ces textes dans `parcours.traductions` par code.
+Tant que la langue montre l’image de l’étape, l’application dit quels textes s’y lisent
+encore. Une illustration sur papier uni qui n’en garde aucun convient à toutes les langues.
+Sinon, la lecture se fait en mémoire et peut manquer un libellé. Vérifie d’abord les masques :
+une image dont ils attendent une relecture n’est pas lue.
+
+Une langue reste grisée tant qu’une étape l’attend. Son numéro s’affiche dans **Guides et
+versions**. **Retirer cette traduction** demande confirmation.
+
+Le guide range ces textes dans `parcours.traductions` par code. En version 3, `ecran` y
+décrit l’image propre à la langue, dont les fichiers sont dans le sous-dossier du code, par
+exemple `e1/de/rendu.png`. Une application antérieure à la version 3 refuse ce guide.
 La validation de chaque traduction porte sur ses textes et la source commune.
 Un changement de la source impose une nouvelle relecture. Le texte Markdown
 manuel appartient à l’original et reste intact. L’export d’une traduction
@@ -274,4 +307,5 @@ conserve le titre commun et emploie les textes saisis pour cette langue.
 Un guide multilingue exige un choix explicite. Par exemple, lance
 `ccraft guide regenerer guide.json --langue de --sortie lecture-de`.
 Les autres choix sont `fr`, `en` et `original`. Une traduction manquante ou
-périmée bloque la sortie demandée. Les PNG communs restent identiques.
+périmée bloque la sortie demandée. Les PNG communs restent identiques. Celui d’une langue
+qui a sa propre capture prend la place de l’image de l’étape.

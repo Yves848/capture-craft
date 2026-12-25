@@ -8,6 +8,12 @@ pub fn analyse(d: &Document, o: &OrigineChargee) -> Result<ImageRvba, crate::Err
     image_protegee(d, o, false)
 }
 
+/// L'image telle que l'étape la montre, moins les annotations : une flèche ou un cadre posés sur
+/// un mot empêchent de le lire, et le lecteur le voit quand même. Les masques y sont opaques.
+pub fn sans_annotations(d: &Document, o: &OrigineChargee) -> Result<ImageRvba, crate::Erreur> {
+    image_protegee(d, o, true)
+}
+
 pub(crate) fn image_protegee(
     d: &Document,
     o: &OrigineChargee,
@@ -133,6 +139,83 @@ fn sans_les_plaques<'a>(ligne: &'a LigneLue, plaques: &[RectPx]) -> Option<Cow<'
     Some(Cow::Owned(reste))
 }
 
+/// Le moteur a-t-il lu un mot à cet endroit ? Un signe seul est le plus souvent une icône. Une
+/// silhouette peut n'être qu'un bout de mot : les centimes d'un montant.
+fn lu(z: RectPx, lignes: &[LigneLue]) -> bool {
+    let (cx, cy) = (
+        z.x as f32 + z.largeur as f32 / 2.,
+        z.y as f32 + z.hauteur as f32 / 2.,
+    );
+    let mot = |texte: &str, [x, y, l, h]: [f32; 4]| {
+        texte.chars().filter(|c| c.is_alphanumeric()).count() >= 2
+            && (dans(z, Point::new(x + l / 2., y + h / 2.))
+                || ((x..=x + l).contains(&cx) && (y..=y + h).contains(&cy)))
+    };
+    lignes.iter().any(|l| {
+        if l.mots.is_empty() {
+            mot(&l.texte, l.cadre)
+        } else {
+            l.mots.iter().any(|m| mot(&m.texte, m.cadre))
+        }
+    })
+}
+
+/// Les endroits de `image` qui ont la silhouette d'un bouton ou d'un texte, et où `lignes` n'a
+/// rien : un moteur de lecture passe souvent à côté du blanc sur une couleur. Les mots voisins
+/// d'une même ligne n'y font qu'un.
+pub fn non_lus(image: &ImageRvba, lignes: &[LigneLue]) -> Vec<RectPx> {
+    let mut zones = vec![];
+    let mut mots: Vec<RectPx> = vec![];
+    for e in elements::reperer(image, &[], &Style::default()) {
+        if lu(e.cadre, lignes) {
+            continue;
+        }
+        if e.plaque && e.role == Role::Bouton {
+            zones.push(e.cadre);
+        } else if !e.plaque && e.cadre.hauteur <= 24 * elements::pas(image) {
+            mots.push(e.cadre);
+        }
+    }
+    mots.retain(|m| !zones.iter().any(|z| touche(*z, *m)));
+    mots.sort_by_key(|m| (m.x, m.y));
+    let mut suites: Vec<RectPx> = vec![];
+    for m in mots {
+        let suite = suites.iter_mut().find(|s| {
+            let ecart = m.x.saturating_sub(s.x + s.largeur);
+            let commun = (s.y + s.hauteur)
+                .min(m.y + m.hauteur)
+                .saturating_sub(s.y.max(m.y));
+            ecart <= s.hauteur.max(m.hauteur) && commun * 2 >= s.hauteur.min(m.hauteur)
+        });
+        match suite {
+            Some(s) => {
+                let droite = (s.x + s.largeur).max(m.x + m.largeur);
+                let bas = (s.y + s.hauteur).max(m.y + m.hauteur);
+                s.y = s.y.min(m.y);
+                (s.largeur, s.hauteur) = (droite - s.x, bas - s.y);
+            }
+            None => suites.push(m),
+        }
+    }
+    // La silhouette suit les cases d'une grille : un accent ou un jambage peut en dépasser.
+    let marge = elements::pas(image);
+    zones.extend(
+        (suites.iter())
+            .filter(|s| s.largeur * 2 >= s.hauteur * 3)
+            .map(|s| {
+                let (x, y) = (s.x.saturating_sub(marge), s.y.saturating_sub(marge));
+                RectPx {
+                    x,
+                    y,
+                    largeur: (s.x + s.largeur + marge).min(image.largeur()) - x,
+                    hauteur: (s.y + s.hauteur + marge).min(image.hauteur()) - y,
+                }
+            }),
+    );
+    zones.truncate(256);
+    zones
+}
+
 pub fn propositions(
     d: &Document,
     image: &ImageRvba,
@@ -166,6 +249,7 @@ pub fn propositions(
         .map(|e| e.cadre)
         .collect();
     let mut zones = vec![];
+    let mut aspects = vec![];
     for ligne in lignes.iter().take(4096) {
         let Some(ligne) = sans_les_plaques(ligne, &plaques) else {
             continue;
@@ -174,6 +258,17 @@ pub fn propositions(
             if let Some(r) = cadre(b, z)
                 && libre(r)
             {
+                let chiffres = ligne.mots.iter().any(|m| {
+                    let milieu = m.cadre[0] + m.cadre[2] / 2.;
+                    (b[0]..=b[0] + b[2]).contains(&milieu)
+                        && m.texte.chars().any(|c| c.is_ascii_digit())
+                });
+                let dans_l_image = RectPx {
+                    x: r.x - z.x,
+                    y: r.y - z.y,
+                    ..r
+                };
+                aspects.push(colonnes::Aspect::lire(image, dans_l_image, chiffres));
                 zones.push(r);
             }
         };
@@ -190,11 +285,12 @@ pub fn propositions(
             break;
         }
     }
+    let titres = colonnes::titres(&zones, &aspects);
     // Au détail le plus fin, chaque mot garde sa longueur.
     let repetees = colonnes::ranger(&mut zones, z, &masques, style.detail < 3);
     let mut formes = vec![];
-    for (r, tableau) in zones.into_iter().zip(repetees) {
-        let entete = r.y - z.y < z.hauteur / 9;
+    for ((r, tableau), titre) in zones.into_iter().zip(repetees).zip(titres) {
+        let entete = titre || r.y - z.y < z.hauteur / 9;
         let role = if entete {
             Role::Entete
         } else if tableau {

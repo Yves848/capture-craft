@@ -51,12 +51,37 @@ fn lire(dossier: &Path, info: &guide::Etape, langue: Option<&str>) -> Constat {
         .ok()
         .and_then(|t| Document::lire(&t).ok())
         .filter(|d| info.capture.document.as_ref() == Some(&guide::identite(d)));
-    if document.is_some_and(|d| sans_texte(&d)) {
+    if document.as_ref().is_some_and(sans_texte) {
         return Constat::Aucun;
     }
-    parcours::rendu(dossier, info)
-        .and_then(|image| crate::lecture::lire_les_mots(&image, langue))
-        .map_or(Constat::Illisible, |lignes| constater(&lignes))
+    let dessous = document.and_then(|d| {
+        let png = fs::read(dossier.join(&info.id).join(".originaux/capture.png")).ok()?;
+        let origine = ccraft_coeur::OrigineChargee::charger(&d.origine, &png).ok()?;
+        let image = ccraft_coeur::illustration::sans_annotations(&d, &origine).ok()?;
+        Some((image, d.cadre.is_none()))
+    });
+    let lire = || {
+        let image = parcours::rendu(dossier, info)?;
+        let Some((dessous, memes_places)) = dessous else {
+            return crate::lecture::lire_avec_les_boutons(&image, langue);
+        };
+        // Le mot que cerne ou traverse une annotation se lit mal dans le rendu ; celui d'une
+        // bulle n'est que là. Les deux lectures comptent, et la première l'emporte.
+        let mut lignes = crate::lecture::lire_avec_les_boutons(&dessous, langue)?;
+        let nettes = lignes.len();
+        for l in crate::lecture::lire_les_mots(&image, langue)? {
+            let [x, y, w, h] = l.cadre;
+            let deja = lignes[..nettes].iter().any(|n| {
+                let [a, b, c, d] = n.cadre;
+                x < a + c && a < x + w && y < b + d && b < y + h
+            });
+            if !memes_places || !deja {
+                lignes.push(l);
+            }
+        }
+        Ok::<_, String>(lignes)
+    };
+    lire().map_or(Constat::Illisible, |lignes| constater(&lignes))
 }
 
 /// Ce qu'on a lu des images du guide, par l'empreinte de chaque rendu.
@@ -169,6 +194,68 @@ mod tests {
         let attendus = ["Exporter", "86,50 €", "12/07"].map(String::from).to_vec();
         assert_eq!(constater(&vus), Constat::Restants(attendus));
         assert_eq!(constater(&lignes(&["1", "·", "=_"])), Constat::RienDeLu);
+    }
+
+    /// 119.3 : le libellé blanc d'un bouton bleu, cerné par l'annotation de l'étape, se lit
+    /// encore dans l'image. La liste le nomme.
+    #[test]
+    fn le_libelle_d_un_bouton_plein_est_cite() {
+        use crate::actualisation::Prise;
+        let page = ccraft_coeur::ImageRvba::new(500, 260, [255; 500 * 260 * 4].to_vec()).unwrap();
+        let mut p = Prise::image(&page).unwrap();
+        let texte = |x: f32, y: f32, texte: &str, couleur: &str| {
+            serde_json::json!({ "type": "texte", "position": [x, y], "texte": texte,
+                "taille": 16.0, "couleur": couleur, "graisse": "grasse" })
+        };
+        let cadre = |x: f32, y: f32, l: f32, h: f32| {
+            serde_json::json!({ "type": "rectangle",
+                "zone": { "x": x, "y": y, "largeur": l, "hauteur": h } })
+        };
+        let mut bouton = cadre(300., 60., 130., 44.);
+        bouton["fond"] = "#1c63e4".into();
+        for a in [
+            texte(60., 30., "Factures", "#1d2433"),
+            bouton,
+            texte(334., 72., "Exporter", "#ffffff"),
+        ] {
+            p.document
+                .annotations
+                .push(serde_json::from_value(a).unwrap());
+        }
+        let ecran = p.origine().unwrap().aplatir(&p.document).unwrap();
+        // L'étape montre cet écran, et cerne le bouton.
+        let mut p = Prise::image(&ecran).unwrap();
+        let mut cerne = cadre(292., 52., 146., 60.);
+        cerne["trace"] = serde_json::json!({ "couleur": "#e5484d", "epaisseur": 3.0 });
+        p.document
+            .annotations
+            .push(serde_json::from_value(cerne).unwrap());
+        let rendu = p.origine().unwrap().aplatir(&p.document).unwrap();
+        if let Err(e) = crate::lecture::lire_les_mots(&rendu, None) {
+            eprintln!("non éprouvé, le moteur ne lit pas : {e}");
+            return;
+        }
+        let png = ccraft_coeur::encoder_png(&rendu).unwrap();
+        let dossier = std::env::temp_dir().join(format!("ccraft-bouton-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dossier);
+        fs::create_dir_all(dossier.join("e1/.originaux")).unwrap();
+        fs::write(dossier.join("e1/.originaux/capture.png"), &*p.png).unwrap();
+        fs::write(dossier.join("e1/rendu.png"), &png).unwrap();
+        p.document.origine.fichier = ".originaux/capture.png".into();
+        fs::write(dossier.join("e1/capture.json"), p.document.ecrire()).unwrap();
+        let info: guide::Etape = serde_json::from_value(serde_json::json!({
+            "id": "e1", "nom": "a", "legende": "", "source": "@revision",
+            "capture": guide::Capture::nouvelle(Some(&p.document), &p.png, &png),
+            "etat": "a_revoir", "approbation": null, "masque_verifie": null,
+            "conflit": false, "ajout": null, "zone": null
+        }))
+        .unwrap();
+        let lu = lire(&dossier, &info, None);
+        fs::remove_dir_all(&dossier).unwrap();
+        assert_eq!(
+            lu,
+            Constat::Restants(vec!["Factures".into(), "Exporter".into()])
+        );
     }
 
     /// Seul le papier uni garantit qu'aucun libellé ne vient de la capture, et une bulle en

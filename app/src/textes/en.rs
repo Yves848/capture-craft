@@ -2194,12 +2194,21 @@ pub static TEXTES: Textes = Textes {
         chercher: "Searching for targets locally…",
         aucune_cible: "No reliable match. Check the position.",
         renomme: "The label may have changed.",
+        position: "Position",
+        libelle_change: |ancien, nouveau| format!("Label changed: “{ancien}” is now “{nouveau}”."),
+        libelle_perdu: |ancien| format!("“{ancien}” can no longer be read in the new screenshot."),
+        ecrire_libelle: |nouveau| format!("Write “{nouveau}”"),
+        garder_libelle: |ancien| format!("Keep “{ancien}”"),
+        libelle_garde: |ancien| format!("“{ancien}” stays in this text."),
+        revenir_au_choix: "Change this choice",
+        libelle_a_decider: |ancien| {
+            format!("Decide about “{ancien}” first: your text still uses it.")
+        },
         coupure: "Clipped object or object outside the crop.",
         chevauche: "Possible overlap with another object.",
         original_seul: "Original objects cannot be recovered from a flattened image.",
         taille_change: "Dimensions changed. Check the crop and every object.",
         prive: "The confidential screenshot stays in memory. Guides cannot store it.",
-        correction: "Correct this occurrence",
         consigne: "Instruction",
         echelle: "Annotation scale",
         lot: "Refresh sequence",
@@ -2246,7 +2255,15 @@ pub static TEXTES: Textes = Textes {
         instruction: "Instruction",
         sous_titre: "Image caption",
         alternative_traduction: "Screen reader description",
-        autre_image: "Different layout · use another step",
+        autre_image: "Different image for this language",
+        choisir_image: "Choose a capture…",
+        autre_etape: "Step shown",
+        image_de_l_etape: "This step’s image",
+        image_propre: |nom| {
+            format!("This language shows “{nom}”. The others keep the step’s image.")
+        },
+        image_commune: "Go back to the step’s image",
+        image_d_une_etape: "This language shows another step’s image.",
         neutre: "Check any remaining labels, amounts and dates. Choose a different image if the layout changes.",
         lecture_en_cours: "Looking for remaining text…",
         sans_texte: "No text remains in the image. It works for every language.",
@@ -2257,7 +2274,7 @@ pub static TEXTES: Textes = Textes {
                 r => format!(" and {r} more"),
             };
             format!(
-                "Text still readable in the image: “{}”{suite}. If readers need it, choose a different image for this language.",
+                "Text still readable in the image: “{}”{suite}. Some may be missed. If readers need it, choose a different image for this language.",
                 textes.join("”, “")
             )
         },
@@ -2265,9 +2282,23 @@ pub static TEXTES: Textes = Textes {
         choisir_langue: "Preview and export language",
         originale: "Original text",
         manque_traduction: "Select a complete, reviewed edition to export this guide.",
+        langue_attend: |code, etapes| {
+            let noms: Vec<_> = etapes.iter().map(ToString::to_string).collect();
+            match noms.split_last() {
+                Some((n, [])) => format!("{code} is waiting for step {n}."),
+                Some((n, debut)) => {
+                    format!("{code} is waiting for steps {} and {n}.", debut.join(", "))
+                }
+                None => String::new(),
+            }
+        },
+        langue_absente: "Each step needs a reviewed translation.",
         relu: "Translation approved",
         confirmer_traduction: "Approve text and image",
         enlever: "Remove translation",
+        enlever_question: "Erase this language’s text for this step?",
+        enlever_oui: "Erase text",
+        enlever_non: "Keep text",
         sensible: "Potential sensitive data. Remove it before saving.",
         revoir: "Translation missing or awaiting review",
         brouillon: "Save a revision before translating this step.",
@@ -3429,6 +3460,54 @@ pub static TEXTES: Textes = Textes {
         lot_reglages: "This step keeps its own settings. The batch settings are not applied to it.",
         lot_appliquer: "Apply batch settings",
         lot_garder: "Keep step settings",
+        lot_rouvrir: "Reopen",
+        lot_en_cours: "In progress",
+        lot_abandonner: "Abandon batch",
+        lot_question: |n| match n {
+            0 => "Abandon the batch? The shapes of the open step will be lost.".into(),
+            1 => "Abandon the batch? The shapes of the processed step will be lost.".into(),
+            n => format!("Abandon the batch? The shapes of the {n} processed steps will be lost."),
+        },
+        lot_oui: "Yes, abandon everything",
+        lot_non: "Continue the batch",
+        source_absente: |etape| {
+            format!(
+                "{etape}: its screenshot is missing or unreadable. Put the file back, then retry."
+            )
+        },
+        cibles_liberees: |n| {
+            match n {
+            1 => "One shape this step no longer points at is simplified again. “Undo” restores its detail.".into(),
+            n => format!("{n} shapes this step no longer points at are simplified again. “Undo” restores their detail."),
+        }
+        },
+        style_a_detecter: "Settings applied. Run “Detect elements” to place shapes.",
+        style_sans_effet: "The shapes stay the same: this preset only differs by the detail level or the elements to suggest, which are used by detection. To benefit from it, remove the shapes and run detection again. The illustration needs a new approval.",
+        style_dupliquer: "Duplicate preset",
+        style_supprimer: "Delete preset",
+        style_question: |nom| {
+            format!("Delete the “{nom}” preset? Existing illustrations keep their shapes.")
+        },
+        style_oui: "Yes, delete",
+        style_non: "Keep it",
+        style_enregistrer: "Save preset",
+        style_remplacer: "Replace with current settings",
+        style_enregistre: "Preset saved.",
+        svg_prive: "A confidential screenshot stays in memory: it cannot be exported as SVG.",
+        svg_filigrane: "The profile adds a watermark, which SVG cannot draw. PNG remains available.",
+        svg_reduit: "The profile scales images down to 1×, which SVG cannot do. PNG remains available.",
+        svg_papier: "SVG only draws shapes on solid paper. Check “Solid paper without screenshot”, or keep the PNG.",
+        svg_a_valider: "Approve the illustration before exporting it as SVG.",
+        svg_invalide: "This document cannot be drawn as SVG. PNG remains available.",
+        svg_cote: "dimension line",
+        svg_masque: "mask that is not an opaque rectangle",
+        svg_elements: |noms| {
+            format!("SVG cannot draw these elements: {noms}. Remove them, or keep the PNG.")
+        },
+        quitter: "Quit without applying",
+        quitter_question: "Quit without applying? Your changes will be lost.",
+        quitter_oui: "Yes, quit",
+        quitter_non: "Stay",
         proposition: "Try this position",
         trouver: "Locate moved shapes",
 
@@ -3479,7 +3558,6 @@ pub static TEXTES: Textes = Textes {
         svg: "Export SVG…",
         pret: "Illustration approved",
         revoir: "Review the illustration before sharing.",
-        svg_refus: "SVG needs solid paper, no frame or watermark, and only opaque rectangular masks as annotations. PNG remains available.",
         termine: "SVG saved",
         echec: "Unable to write. Check the folder and choose an unused name.",
         retour: "Apply to editor",

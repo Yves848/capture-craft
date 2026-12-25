@@ -1287,11 +1287,43 @@ pub fn annonce(ui: &mut Ui, message: &str) {
     }
 }
 
+/// egui centre une fenêtre sur la taille qu'elle avait à la passe d'avant, et ne redessine rien
+/// quand cette taille change. Sans cet appel, elle attend le premier geste pour se replacer, et le
+/// clic tombe à côté.
+pub fn recentrer(ctx: &egui::Context, fenetre: &egui::Response) {
+    let taille = fenetre.rect.size();
+    let id = fenetre.id.with("taille");
+    let avant = ctx.data_mut(|d| {
+        let avant = d.get_temp::<Vec2>(id);
+        d.insert_temp(id, taille);
+        avant
+    });
+    if avant != Some(taille) {
+        ctx.request_repaint();
+    }
+}
+
+/// Ce qui efface un travail se demande : la question, puis les deux réponses. L'appelant laisse
+/// à sa place, grisé, le bouton qui l'a posée : le second clic d'un double-clic y tombe, et ne
+/// répond à rien. Rend vrai quand la réponse est oui.
+pub fn question(ui: &mut Ui, posee: &mut bool, question: &str, oui: &str, non: &str) -> bool {
+    let mut accord = false;
+    ui.horizontal_wrapped(|ui| {
+        ui.colored_label(apparence::jetons().erreur, question);
+        accord = ui.button(oui).clicked();
+        if accord || ui.button(non).clicked() {
+            *posee = false;
+        }
+    });
+    accord
+}
+
 /// Une fenêtre simulée, pour les tests qui cliquent et tapent.
 #[cfg(test)]
 pub mod banc {
     use eframe::egui::{
-        self, Color32, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, Shape, Ui, vec2,
+        self, Color32, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, Shape, Ui, Vec2,
+        vec2,
     };
 
     pub struct Texte {
@@ -1304,7 +1336,11 @@ pub mod banc {
         ctx: egui::Context,
         /// Les textes de la dernière passe, et leur place.
         pub textes: Vec<Texte>,
+        /// Celle d'un écran courant ; un essai la réduit pour voir ce qui déborde.
+        pub taille: Vec2,
         temps: f64,
+        /// La dernière passe en demande une autre aussitôt.
+        suite: bool,
     }
 
     impl Fenetre {
@@ -1314,7 +1350,9 @@ pub mod banc {
             Self {
                 ctx,
                 textes: Vec::new(),
+                taille: vec2(1280.0, 900.0),
                 temps: 0.0,
+                suite: false,
             }
         }
 
@@ -1342,7 +1380,7 @@ pub mod banc {
             // Un appui de plus de 0,8 s n'est plus un clic.
             self.temps += 0.1;
             let entree = RawInput {
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280.0, 900.0))),
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.taille)),
                 time: Some(self.temps),
                 events,
                 ..Default::default()
@@ -1351,10 +1389,23 @@ pub mod banc {
                 contenu(ui);
             });
             sortie.textures_delta.clear();
+            self.suite = (sortie.viewport_output.values()).any(|v| v.repaint_delay.is_zero());
             self.textes.clear();
             for forme in sortie.shapes {
                 relever(forme.shape, &mut self.textes);
             }
+        }
+
+        /// Les passes que la fenêtre demande d'elle-même, puis plus rien : ce que voit
+        /// l'utilisateur avant de bouger la souris.
+        pub fn reposer<R>(&mut self, mut contenu: impl FnMut(&mut Ui) -> R) {
+            for _ in 0..200 {
+                self.passe(vec![], &mut contenu);
+                if !self.suite {
+                    return;
+                }
+            }
+            panic!("la fenêtre se redessine sans fin");
         }
 
         pub fn affiche(&self, texte: &str) -> bool {
@@ -1388,6 +1439,11 @@ pub mod banc {
                 Some(t) => t.place.center(),
                 None => self.texte(texte).place.center(),
             };
+            self.cliquer_a(pos, contenu);
+        }
+
+        /// Un clic à cette place, quoi qu'il s'y trouve.
+        pub fn cliquer_a<R>(&mut self, pos: Pos2, mut contenu: impl FnMut(&mut Ui) -> R) {
             self.passe(vec![Event::PointerMoved(pos)], &mut contenu);
             for pressed in [true, false] {
                 let bouton = Event::PointerButton {

@@ -541,6 +541,37 @@ fn le_guide_du_skill_ne_sort_que_sur_accord_en_cours() {
             assert!(texte.contains("Schritt 1") && texte.contains("Lieferadresse"));
         }
     }
+    // L'écran allemand : l'allemand seul le montre, et l'export le refuse s'il manque.
+    let allemand =
+        ccraft_coeur::encoder_png(&ccraft_coeur::ImageRvba::new(4, 3, vec![90; 48]).unwrap())
+            .unwrap();
+    let info = langues.etapes[0].clone();
+    let t = langues.etapes[0]
+        .parcours
+        .traductions
+        .get_mut("de")
+        .unwrap();
+    t.ecran = Some(ccraft_coeur::guide::langues::Ecran {
+        nom: "Rechnungen".into(),
+        capture: Capture::nouvelle(None, &allemand, &allemand),
+        masque_verifie: None,
+    });
+    assert!(t.valider("de", &info));
+    assert!(langues.etapes[0].valider() && langues.approuver());
+    ecrire(&langues);
+    assert_eq!(appeler("analyser", &[]).0, 3);
+    let propre = d.join("e1/de/.originaux");
+    fs::create_dir_all(&propre).unwrap();
+    fs::write(propre.join("capture.png"), &allemand).unwrap();
+    fs::write(d.join("e1/de/rendu.png"), &allemand).unwrap();
+    assert_eq!(appeler("analyser", &[]).0, 0);
+    for (code, attendue) in [("de", &allemand), ("en", &png)] {
+        let dossier = d.join(format!("{code}-propre"));
+        let sortie = ["--langue", code, "--sortie", dossier.to_str().unwrap()];
+        assert_eq!(appeler("regenerer", &sortie).0, 0);
+        assert_eq!(&fs::read(dossier.join("01.png")).unwrap(), attendue);
+        assert_eq!(fs::read_dir(&dossier).unwrap().count(), 2);
+    }
     langues.etapes[0]
         .parcours
         .traductions

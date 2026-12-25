@@ -574,3 +574,200 @@ fn les_variantes_d_une_capture_rendent_leur_illustration_commune() {
     // Une seule variante n'a rien de commun avec personne.
     assert_eq!(super::commune(&[a]), None);
 }
+
+/// Une ligne lue dont on donne les mots : leur place et ce qu'ils disent.
+fn dite(y: u32, mots: &[(u32, u32, &str)]) -> LigneLue {
+    let places: Vec<_> = mots.iter().map(|&(x, l, _)| (x, l)).collect();
+    let mut lue = ligne(y, &places);
+    for (m, (_, _, texte)) in lue.mots.iter_mut().zip(mots) {
+        m.texte = (*texte).into();
+    }
+    lue
+}
+fn entetes(lignes: &[LigneLue]) -> Vec<(u32, u32)> {
+    let (d, image) = page(1000, 560);
+    propositions(&d, &image, lignes, &Style::default())
+        .iter()
+        .filter(|o| o.role == Role::Entete)
+        .map(|o| (o.cadre.x + 2, o.cadre.y + 2))
+        .collect()
+}
+
+/// Un tableau de factures sous le titre de sa page, avec un menu à gauche : ses titres de
+/// colonnes sont des en-têtes, comme le titre de la page.
+#[test]
+fn les_titres_des_colonnes_d_un_tableau_sont_des_en_tetes() {
+    let factures = [
+        ("1041", "Atelier", "12/07/2026", "240,00"),
+        ("1042", "Imprimerie", "13/07/2026", "86,50"),
+        ("1043", "Vert", "14/07/2026", "904,10"),
+        ("1044", "Garage", "15/07/2026", "430,00"),
+    ];
+    let mut lignes = vec![
+        dite(30, &[(212, 105, "Factures")]),
+        dite(93, &[(24, 50, "Accueil")]),
+        dite(104, &[(222, 28, "Juin"), (257, 34, "2026")]),
+        dite(137, &[(25, 65, "Factures")]),
+        dite(
+            162,
+            &[
+                (211, 55, "Numéro"),
+                (331, 41, "Client"),
+                (601, 69, "Échéance"),
+                (781, 57, "Montant"),
+            ],
+        ),
+        dite(181, &[(25, 47, "Clients")]),
+        dite(225, &[(25, 63, "Rapports")]),
+    ];
+    for (i, (numero, client, date, montant)) in factures.into_iter().enumerate() {
+        lignes.push(dite(
+            205 + 52 * i as u32,
+            &[
+                (211, 34, numero),
+                (331, 60, client),
+                (601, 78, date),
+                (781, 47, montant),
+            ],
+        ));
+    }
+    assert_eq!(
+        entetes(&lignes),
+        [(212, 30), (211, 162), (331, 162), (601, 162), (781, 162)]
+    );
+    // Mot à mot, un titre de deux mots reste entier.
+    let mut fins = lignes.clone();
+    fins[4].mots[3].cadre[2] = 40.;
+    let mut limite = fins[4].mots[3].clone();
+    limite.cadre = [826., 162., 40., 12.];
+    fins[4].mots.push(limite);
+    let (d, image) = page(1000, 560);
+    let style = Style {
+        detail: 3,
+        ..Default::default()
+    };
+    let v = propositions(&d, &image, &fins, &style);
+    let rangee = v
+        .iter()
+        .filter(|o| o.cadre.y == 160 && o.role == Role::Entete);
+    assert_eq!(rangee.count(), 5, "{v:?}");
+    // Sans titres, la première rangée est une facture comme les autres : elle se simplifie.
+    lignes.remove(4);
+    assert_eq!(entetes(&lignes), [(212, 30)]);
+}
+
+/// Un formulaire n'a pas de titres : sa première ligne est une valeur, un nom peut-être. Que
+/// d'autres valeurs portent des chiffres n'y change rien.
+#[test]
+fn la_premiere_ligne_d_un_formulaire_n_est_pas_un_en_tete() {
+    let lignes: Vec<_> = [
+        ("Nom", "Dupont"),
+        ("Code", "4210"),
+        ("Client", "8812"),
+        ("Poste", "17"),
+    ]
+    .iter()
+    .enumerate()
+    .map(|(i, (nom, valeur))| dite(120 + 40 * i as u32, &[(60, 50, nom), (240, 60, valeur)]))
+    .collect();
+    assert_eq!(entetes(&lignes), []);
+}
+
+/// Un tableau de mots n'a pas de chiffres pour trahir ses titres : leur encre ou leur fond le
+/// fait, en clair comme en sombre.
+#[test]
+fn les_titres_d_un_tableau_de_mots_se_lisent_a_leur_encre_ou_a_leur_fond() {
+    let ([noir, gris, blanc], bande) = ([[32, 38, 52], [128, 136, 150], [255; 3]], [226, 231, 240]);
+    for (cas, papier, titre, fond, texte, attendus) in [
+        ("encre", blanc, gris, blanc, noir, 2),
+        ("fond", blanc, noir, bande, noir, 2),
+        (
+            "sombre",
+            [28, 30, 36],
+            [150, 154, 164],
+            [28, 30, 36],
+            [236; 3],
+            2,
+        ),
+        ("sans titre", blanc, noir, blanc, noir, 0),
+    ] {
+        let mut t = Toile::nouvelle(1000, 560, 1, papier);
+        t.aplat(z(40, 154, 600, 28), fond);
+        let mut lignes = vec![];
+        for i in 0..4 {
+            let y = 162 + 40 * i;
+            for x in [60, 300] {
+                t.mot(x, y, 60, if i == 0 { titre } else { texte });
+            }
+            lignes.push(dite(y, &[(60, 60, "Vert"), (300, 60, "Namur")]));
+        }
+        let (d, o) = t.document();
+        let image = analyse(&d, &o).unwrap();
+        for detail in 1..=3 {
+            let style = Style {
+                detail,
+                ..Default::default()
+            };
+            let v = propositions(&d, &image, &lignes, &style);
+            let n = v.iter().filter(|o| o.role == Role::Entete).count();
+            assert_eq!(n, attendus, "{cas}, détail {detail} : {v:?}");
+        }
+    }
+}
+
+/// Sur papier uni, la capture ne montre plus ce que l'étape garde : sa forme le représente,
+/// sans quoi l'annotation désigne du vide. Un masque l'écarte toujours en entier.
+#[test]
+fn le_papier_uni_represente_ce_que_l_etape_garde() {
+    let (mut d, _) = page(200, 120);
+    let gardee = |id, cadre| Objet {
+        conserve: true,
+        ..Objet::nouveau(id, cadre, Forme::Aplat, 4)
+    };
+    d.annotations.push(Annotation::Masque {
+        zone: ZoneMasque::Rectangle(z(100, 60, 40, 40)),
+        motif: GenreMasque::Aplat {
+            couleur: Couleur::opaque(0, 0, 0),
+        },
+    });
+    let mut i = Illustration {
+        objets: vec![gardee(1, z(20, 20, 60, 20)), gardee(2, z(130, 70, 60, 20))],
+        autonome: true,
+        ..Default::default()
+    };
+    i.valider(&d).unwrap();
+    let accent = i.style.palette[4].to_string();
+    d.illustration = Some(i);
+    let dessin = svg(&d).unwrap();
+    assert_eq!(dessin.matches(&accent).count(), 1, "{dessin}");
+    assert!(dessin.contains(r#"x="20" y="20" width="60""#), "{dessin}");
+}
+
+/// Un moteur de lecture manque le blanc sur une couleur et le gris sur du sombre. On sait où
+/// regarder de nouveau : un bouton entier, des mots voisins ensemble, et rien là où il a lu.
+#[test]
+fn ce_qui_n_a_pas_ete_lu_se_retrouve_a_sa_silhouette() {
+    for (papier, encre) in [([255; 3], [32, 38, 52]), ([28, 30, 36], [150, 154, 164])] {
+        for k in [1, 2] {
+            let mut t = Toile::nouvelle(600, 300, k, papier);
+            t.aplat(z(400, 40, 120, 40), [37, 99, 235]);
+            t.mot(430, 54, 60, [255; 3]);
+            for (x, l) in [(40, 40), (86, 34), (300, 60)] {
+                t.mot(x, 200, l, encre);
+            }
+            let (d, o) = t.document();
+            let image = analyse(&d, &o).unwrap();
+            let k = k as f32;
+            let mut lue = dite(200, &[(300, 60, "Namur")]);
+            for c in [&mut lue.cadre, &mut lue.mots[0].cadre] {
+                *c = c.map(|v| v * k);
+            }
+            let v = non_lus(&image, &[lue]);
+            assert_eq!(v.len(), 2, "{v:?}");
+            let couvre = |r: RectPx, x: f32, y: f32| dans(r, Point::new(x * k, y * k));
+            assert!(couvre(v[0], 431., 60.) && couvre(v[0], 489., 60.), "{v:?}");
+            assert!(couvre(v[1], 41., 205.) && couvre(v[1], 119., 205.), "{v:?}");
+            assert!(!couvre(v[1], 300., 205.), "{v:?}");
+        }
+    }
+}

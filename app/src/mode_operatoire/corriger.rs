@@ -152,7 +152,7 @@ impl Correction {
 }
 impl Dialogue {
     pub(super) fn corriger(&mut self, rang: usize) {
-        match self.etapes[rang].prise() {
+        match self.etapes[rang].prise_nommee(rang) {
             Err(e) => self.echec = Some(e),
             Ok(prise) => {
                 self.atelier.correction = Some(Correction {
@@ -173,13 +173,12 @@ impl Dialogue {
         if self.atelier.prive {
             return false;
         }
-        let choix = egui::Modal::new(Id::unique("annotations-du-guide"))
-            .show(ctx, |ui| {
-                ui.set_width(ctx.content_rect().width() * 0.9);
-                corr.afficher(ui)
-            })
-            .inner;
-        match choix {
+        let fenetre = egui::Modal::new(Id::unique("annotations-du-guide")).show(ctx, |ui| {
+            ui.set_width(ctx.content_rect().width() * 0.9);
+            corr.afficher(ui)
+        });
+        composants::recentrer(ctx, &fenetre.response);
+        match fenetre.inner {
             Ok(Some(true)) => {
                 let e = &mut self.etapes[corr.rang];
                 corr.prise.document = corr.edition.document().clone();

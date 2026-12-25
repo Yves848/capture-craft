@@ -11,6 +11,9 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   catégorie. Ils se renomment, se dupliquent, se modifient et donnent une nouvelle
   composition. Modifier un modèle ne change pas les visuels déjà validés
   ([manuel](docs/studio.md#modèles-du-projet), #147).
+- **Guides** : une langue peut montrer sa propre capture, sans étape de plus. Une version plus
+  ancienne de l’application refuse un guide qui s’en sert
+  ([manuel](docs/guides.md#décliner-une-étape-dans-plusieurs-langues), #119).
 
 ### Corrigé
 
@@ -135,6 +138,16 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 - Une forme désignée par une flèche, un encadrement ou un numéro reste visible. Dans un
   guide, la série montre l’illustration commune, tes retouches et les réglages en conflit
   avant de rien appliquer (#117, #118).
+- Les titres d’un tableau restent lisibles. Sur papier uni, l’élément visé est dessiné par sa
+  forme, et une illustration de ce type déjà validée est à relire. Un curseur tiré ne fait
+  qu’un pas d’annulation, et le refus du SVG nomme les éléments en cause (#115, #117, #121).
+- Une étape traitée d’une série se rouvre avec ses formes et son accord. Supprimer un
+  préréglage, quitter une simplification ou abandonner une série demande confirmation (#118).
+- **Guides et versions** tient dans une petite fenêtre et montre les images entières. Un
+  double-clic n’efface plus une traduction, et **Suivre le guide** prend la langue choisie
+  (#117, #119).
+- **Actualiser la capture** signale un bouton qui a changé de nom et demande quoi faire de
+  chaque citation (#120).
 - Un préréglage modifié se propose aux illustrations qui le suivaient, sans rien changer
   seul (#118). Une version plus ancienne de l’application ne lit plus les préréglages une
   fois l’un d’eux modifié.

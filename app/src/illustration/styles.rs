@@ -29,6 +29,14 @@ pub(super) struct Catalogue {
     choisi: Option<String>,
     associer: bool,
     origine: Option<Vec<u8>>,
+    /// La suppression du préréglage choisi attend une réponse.
+    suppression: bool,
+}
+/// Ce que l'auteur vient de demander aux préréglages.
+pub(super) enum Choix {
+    Rien,
+    Appliquer(Style),
+    Enregistre,
 }
 impl Catalogue {
     pub fn ouvrir(c: &Partage, prive: bool) -> Self {
@@ -62,6 +70,7 @@ impl Catalogue {
             actif,
             fichier: Some(fichier),
             origine,
+            suppression: false,
         }
     }
     pub fn associe(&self) -> Option<Style> {
@@ -88,17 +97,13 @@ impl Catalogue {
         self.origine = Some(b);
         Ok(())
     }
-    pub fn afficher(
-        &mut self,
-        ui: &mut egui::Ui,
-        c: &Partage,
-        style: &mut Style,
-    ) -> Result<(), ()> {
+    pub fn afficher(&mut self, ui: &mut egui::Ui, c: &Partage, style: &Style) -> Result<Choix, ()> {
         let t = &tr().illustration;
+        let mut choix = Choix::Rien;
         egui::ComboBox::from_id_salt("styles-illustration")
             .selected_text(self.choisi.as_deref().unwrap_or(t.styles))
             .show_ui(ui, |ui| {
-                for n in self.recettes.styles.keys() {
+                for (n, s) in &self.recettes.styles {
                     if ui
                         .selectable_label(self.choisi.as_ref() == Some(n), n)
                         .clicked()
@@ -106,21 +111,43 @@ impl Catalogue {
                         self.nom = n.clone();
                         self.choisi = Some(n.clone());
                         self.associer = self.recettes.profils.get(&self.actif) == Some(n);
+                        self.suppression = false;
+                        // Choisir, c'est appliquer. Sans cela, les réglages du moment restaient
+                        // ceux d'avant, et « Enregistrer » les écrivait sous le nom choisi.
+                        choix = Choix::Appliquer(s.clone());
                     }
                 }
             });
         if let Some(n) = self.choisi.clone() {
-            if ui.button(t.charger).clicked()
-                && let Some(s) = self.recettes.styles.get(&n)
+            let enregistre = &self.recettes.styles[&n];
+            if ui
+                .add_enabled(enregistre != style, egui::Button::new(t.charger))
+                .clicked()
             {
-                *style = s.clone();
+                choix = Choix::Appliquer(enregistre.clone());
             }
-            if ui.button(tr().mode_operatoire.dupliquer).clicked() {
-                *style = self.recettes.styles[&n].clone();
+            if ui.button(t.style_dupliquer).clicked() {
+                choix = Choix::Appliquer(enregistre.clone());
                 self.nom = format!("{n} 2");
                 self.choisi = None;
                 self.associer = false;
-            } else if ui.button(tr().mode_operatoire.retirer).clicked() {
+                self.suppression = false;
+            }
+            if ui
+                .add_enabled(!self.suppression, egui::Button::new(t.style_supprimer))
+                .clicked()
+            {
+                self.suppression = true;
+            }
+            if self.suppression
+                && composants::question(
+                    ui,
+                    &mut self.suppression,
+                    &(t.style_question)(&n),
+                    t.style_oui,
+                    t.style_non,
+                )
+            {
                 self.retirer(c, &n)?;
             }
         }
@@ -131,20 +158,29 @@ impl Catalogue {
         );
         ui.checkbox(&mut self.associer, t.associer);
         let nom = self.nom.trim().to_owned();
+        let remplace = self.choisi.as_ref() == Some(&nom);
+        let a_ecrire = match self.recettes.styles.get(&nom) {
+            Some(s) => {
+                let associe = self.recettes.profils.get(&self.actif) == Some(&nom);
+                remplace && (s != style || associe != self.associer)
+            }
+            None => !nom.is_empty(),
+        };
+        let bouton = if remplace {
+            t.style_remplacer
+        } else {
+            t.style_enregistrer
+        };
         if ui
-            .add_enabled(
-                !nom.is_empty()
-                    && (!self.recettes.styles.contains_key(&nom)
-                        || self.choisi.as_ref() == Some(&nom)),
-                egui::Button::new(tr().commun.enregistrer),
-            )
+            .add_enabled(a_ecrire, egui::Button::new(bouton))
             .clicked()
         {
             self.poser(c, nom, style)?;
+            choix = Choix::Enregistre;
         }
-        Ok(())
+        Ok(choix)
     }
-    fn poser(&mut self, c: &Partage, nom: String, style: &Style) -> Result<(), ()> {
+    pub(super) fn poser(&mut self, c: &Partage, nom: String, style: &Style) -> Result<(), ()> {
         let mut r = self.recettes.clone();
         if let Some(ancien) = r.styles.insert(nom.clone(), style.clone())
             && ancien != *style

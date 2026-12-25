@@ -1,6 +1,5 @@
 //! Lecture manuelle par défaut. La progression ne contient que des identifiants,
 //! des indices de choix et des décisions. Aucun pixel observé n'en fait partie.
-use super::parcours::rendu;
 use super::*;
 use crate::{
     appli::partage,
@@ -10,7 +9,7 @@ use crate::{
 use ccraft_coeur::{
     ImageRvba,
     comparaison::{self, Verdict},
-    guide::{Etape as Instruction, Guide, parcours::Observation},
+    guide::{Etape as Instruction, Guide, langues::ImageLue, parcours::Observation},
 };
 use serde::{Deserialize, Serialize};
 
@@ -169,7 +168,13 @@ struct Controle {
     constat: Option<Constat>,
 }
 impl Controle {
-    fn panneau(&mut self, ui: &mut egui::Ui, g: &Guide, e: &Instruction, dir: &Path) {
+    fn panneau(
+        &mut self,
+        ui: &mut egui::Ui,
+        g: &Guide,
+        e: &Instruction,
+        charger: impl FnMut(&Instruction) -> Option<ImageRvba>,
+    ) {
         let t = &tr().lecture_guide;
         if ui.button(t.verifier).clicked() {
             self.proposition = None;
@@ -203,9 +208,7 @@ impl Controle {
                         self.proposition
                             .take()
                             .and_then(Perimetre::controler)
-                            .map_or(Constat::Impossible, |image| {
-                                comparer(g, e, &image, |i| rendu(dir, i).ok())
-                            }),
+                            .map_or(Constat::Impossible, |image| comparer(g, e, &image, charger)),
                     );
                 }
             }
@@ -230,7 +233,7 @@ impl Controle {
 
 #[derive(Default)]
 struct Vue {
-    id: String,
+    dossier: String,
     taille: Vec2,
     tuiles: Vec<(Rect, egui::TextureHandle)>,
 }
@@ -238,19 +241,19 @@ impl Vue {
     fn afficher(
         &mut self,
         ui: &mut egui::Ui,
-        e: &Instruction,
+        lue: &ImageLue,
         dir: &Path,
         zoom: f32,
     ) -> Result<(), String> {
-        if self.id != e.id {
-            let image = super::parcours::illustration(dir, e)?;
+        if self.dossier != lue.dossier {
+            let image = super::parcours::illustration(dir, lue)?;
             self.taille = Vec2::new(image.largeur() as f32, image.hauteur() as f32);
             self.tuiles = partage::charger(ui.ctx(), &image);
-            self.id = e.id.clone();
+            self.dossier = lue.dossier.clone();
         }
         let k = (ui.available_width() / self.taille.x).min(1.).max(0.001) * zoom;
         egui::ScrollArea::both()
-            .id_salt(&e.id)
+            .id_salt(&lue.dossier)
             .max_height((ui.ctx().content_rect().height() * 0.36).max(130.))
             .show(ui, |ui| {
                 let (r, _) = ui.allocate_exact_size(self.taille * k, Sense::hover());
@@ -269,6 +272,8 @@ impl Vue {
 
 pub(super) struct Lecteur {
     guide: Guide,
+    /// L'image de chaque étape, dans la langue suivie.
+    images: Vec<ImageLue>,
     dir: PathBuf,
     progression: Progression,
     sauvegarde: Option<PathBuf>,
@@ -281,7 +286,7 @@ pub(super) struct Lecteur {
     zoom: f32,
 }
 impl Lecteur {
-    fn ouvrir(g: Guide, dir: PathBuf, persister: bool) -> Self {
+    fn ouvrir(g: Guide, images: Vec<ImageLue>, dir: PathBuf, persister: bool) -> Self {
         let t = &tr().lecture_guide;
         let sauvegarde = persister.then(|| dir.join("progression.json"));
         let mut message = None;
@@ -319,6 +324,7 @@ impl Lecteur {
         }
         Self {
             guide: g,
+            images,
             dir,
             progression,
             sauvegarde,
@@ -449,7 +455,9 @@ impl Lecteur {
                 .corner_radius(6)
                 .inner_margin(6.)
                 .show(ui, |ui| {
-                    if let Err(erreur) = self.vue.afficher(ui, e, &self.dir, self.zoom) {
+                    if let Err(erreur) =
+                        self.vue.afficher(ui, &self.images[i], &self.dir, self.zoom)
+                    {
                         ui.colored_label(j.erreur, erreur);
                     }
                 });
@@ -479,7 +487,16 @@ impl Lecteur {
                 && (p.image.is_some() && p.observation == Observation::Reponse
                     || p.choix.iter().any(|ch| ch.image.is_some()))
             {
-                self.controle.panneau(ui, &self.guide, e, &self.dir);
+                self.controle.panneau(ui, &self.guide, e, |i| {
+                    let rang = self.guide.etapes.iter().position(|e| e.id == i.id)?;
+                    let lue = &self.images[rang];
+                    let mut montrees = self.guide.etapes.iter();
+                    // Une image propre à la langue a vu ses masques contrôlés avec sa traduction.
+                    if montrees.any(|e| e.id == lue.dossier && e.masque_a_controler()) {
+                        return None;
+                    }
+                    super::parcours::illustration(&self.dir, lue).ok()
+                });
             }
             ui.separator();
             if p.choix.is_empty() {
@@ -567,7 +584,13 @@ impl Dialogue {
             self.echec = Some(e);
             return;
         }
-        self.atelier.lecteur = Some(Lecteur::ouvrir(g, v.dossier.clone(), valide));
+        let langue = self.atelier.langue.as_deref().unwrap_or("original");
+        let Some(l) = g.lecture(Some(langue)) else {
+            self.echec = Some(tr().lecture_guide.manque_traduction.into());
+            return;
+        };
+        let dossier = v.dossier.clone();
+        self.atelier.lecteur = Some(Lecteur::ouvrir(l.guide, l.images, dossier, valide));
     }
     pub(super) fn suivre_lecture(&mut self, ctx: &egui::Context, c: &Partage) -> bool {
         let Some(mut lecteur) = self.atelier.lecteur.take() else {
@@ -648,8 +671,26 @@ mod tests {
         g.etapes[1].parcours.facultative = true;
         g
     }
+    /// 119.3 : la langue choisie est celle qu'on suit, texte et image.
+    #[test]
+    fn suivre_le_guide_dans_la_langue_choisie() {
+        let mut b = super::super::langues::tests::Banc::nouveau("suivre");
+        b.traduire(2, |_| {});
+        b.dialogue.atelier.langue = Some("de".into());
+        b.dialogue.ouvrir_lecture();
+        let lecteur = b.dialogue.atelier.lecteur.as_ref().unwrap();
+        let lues: Vec<_> = (lecteur.guide.etapes.iter())
+            .map(|e| e.legende.as_str())
+            .collect();
+        assert_eq!(lues, ["Schritt 1", "Schritt 2", "Schritt 3"]);
+        assert_eq!(lecteur.guide.terme, "Schritt");
+    }
     fn image(c: u8) -> ImageRvba {
         ImageRvba::new(8, 6, vec![c; 8 * 6 * 4]).unwrap()
+    }
+    fn ouvrir(g: Guide, dir: &Path) -> Lecteur {
+        let images = g.etapes.iter().map(ImageLue::de).collect();
+        Lecteur::ouvrir(g, images, dir.to_owned(), true)
     }
     #[test]
     fn lecture_sans_permission_reprise_et_retour_sur_la_meme_version() {
@@ -657,7 +698,7 @@ mod tests {
         fs::create_dir(&dir).unwrap();
         let c = Partage::depuis(Ok(dir.join("configuration.json")));
         let mut g = notice();
-        let mut l = Lecteur::ouvrir(g.clone(), dir.clone(), true);
+        let mut l = ouvrir(g.clone(), &dir);
         assert!(l.controle.fenetres.is_empty() && l.controle.proposition.is_none());
         assert!(!l.progression.avancer(&g, EtatLu::Passe, None));
         assert!(l.progression.avancer(&g, EtatLu::Manuel, None));
@@ -665,14 +706,14 @@ mod tests {
         l.garder(&c);
         let b = fs::read_to_string(dir.join("progression.json")).unwrap();
         assert!(!b.contains("consigne") && !b.contains("Application") && !b.contains("png"));
-        let mut suite = Lecteur::ouvrir(g.clone(), dir.clone(), true);
+        let mut suite = ouvrir(g.clone(), &dir);
         assert!(suite.pause && suite.progression == l.progression);
         suite.progression.revenir();
         assert_eq!(suite.progression.position(&g), Some(1));
         assert!(suite.progression.avancer(&g, EtatLu::Inconnu, None));
         assert!(suite.progression.etape.is_none());
         g.revision = "v2".into();
-        let autre = Lecteur::ouvrir(g, dir.clone(), true);
+        let autre = ouvrir(g, &dir);
         assert!(autre.message.is_some() && autre.progression.chemin.is_empty());
         fs::remove_dir_all(dir).unwrap();
     }

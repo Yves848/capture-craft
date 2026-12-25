@@ -3,7 +3,7 @@
 use super::*;
 use ccraft_coeur::{
     comparaison::{self, Regles, Verdict},
-    guide::{Etape, Etat, Guide, Motif, identite},
+    guide::{Etape, Etat, Guide, Motif, identite, langues::ImageLue},
 };
 use std::collections::BTreeMap;
 
@@ -14,11 +14,11 @@ fn refus() -> Echec {
     Echec::Refus("guide illisible, incomplet ou destination indisponible".into())
 }
 
-fn instantane(racine: &Path, e: &Etape) -> Option<Vec<u8>> {
-    let dir = racine.join(&e.id);
+fn instantane(racine: &Path, lue: &ImageLue) -> Option<Vec<u8>> {
+    let dir = racine.join(&lue.dossier);
     let png = fs::read(dir.join("rendu.png")).ok()?;
     let original = fs::read(dir.join(".originaux/capture.png")).ok()?;
-    let doc = if e.capture.document.is_some() {
+    let doc = if lue.capture.document.is_some() {
         let d = Document::lire(&fs::read_to_string(dir.join("capture.json")).ok()?).ok()?;
         if d.origine.fichier != ".originaux/capture.png" {
             return None;
@@ -27,7 +27,7 @@ fn instantane(racine: &Path, e: &Etape) -> Option<Vec<u8>> {
     } else {
         None
     };
-    if !e.capture.verifier(doc.as_ref(), &original, &png) {
+    if !lue.capture.verifier(doc.as_ref(), &original, &png) {
         return None;
     }
     decoder_png(&png).ok()?;
@@ -116,7 +116,8 @@ fn executer(args: &[String]) -> Result<(Value, u8), Echec> {
     let texte = fs::read_to_string(&fichier).map_err(|_| refus())?;
     let g = Guide::lire(&texte).map_err(|_| refus())?;
     let mut etapes = Vec::new();
-    let mut images = Vec::new();
+    // Par dossier : l'image de chaque étape, et celles qui n'appartiennent qu'à une langue.
+    let mut images = BTreeMap::new();
     let intact = || {
         g.fusion.as_ref().is_none_or(|f| {
             fs::read(racine.join(&f.fichier)).is_ok_and(|b| empreinte_sha256(&b) == f.empreinte)
@@ -125,9 +126,17 @@ fn executer(args: &[String]) -> Result<(Value, u8), Echec> {
     let texte_verifie = g.texte_verifie() && intact();
     let mut valide = g.valide() && texte_verifie;
     for e in &g.etapes {
-        let image = instantane(racine, e);
+        let lue = ImageLue::de(e);
+        let image = instantane(racine, &lue);
+        let mut propres = vec![];
+        for (code, t) in &e.parcours.traductions {
+            if let Some(ecran) = &t.ecran {
+                let lue = ImageLue::propre(e, code, ecran);
+                propres.push((instantane(racine, &lue), lue.dossier));
+            }
+        }
         let lien = racine.join(&e.source);
-        let mut incident = if image.is_none() {
+        let mut incident = if image.is_none() || propres.iter().any(|(i, _)| i.is_none()) {
             Some(Motif::InstantaneInvalide)
         } else {
             source(e, &lien)
@@ -154,10 +163,9 @@ fn executer(args: &[String]) -> Result<(Value, u8), Echec> {
         let (etat, motif) = e.analyser(incident);
         valide &= motif.is_none() && matches!(etat, Etat::Validee | Etat::Inchangee);
         etapes.push(json!({"id":e.id,"etat":etat,"motif":motif,"comparaison":ecarts}));
-        if destination.is_some()
-            && let Some(png) = image
-        {
-            images.push(png);
+        if destination.is_some() {
+            propres.push((image, lue.dossier));
+            images.extend(propres.into_iter().filter_map(|(i, d)| Some((d, i?))));
         }
     }
     if !candidats.is_empty() {
@@ -181,12 +189,15 @@ fn executer(args: &[String]) -> Result<(Value, u8), Echec> {
         }
         let lecture = lecture.ok_or_else(refus)?;
         let plan = lecture.plan;
+        let sorties = (lecture.images.iter().map(|i| images.get(&i.dossier)))
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(refus)?;
         let mut fichiers = vec![(TEXTE_DU_MODE_OPERATOIRE, plan.texte.as_bytes())];
         fichiers.extend(
             plan.images
                 .iter()
                 .map(String::as_str)
-                .zip(lecture.images.iter().map(|&i| images[i].as_slice())),
+                .zip(sorties.iter().map(|png| png.as_slice())),
         );
         ecrire_le_dossier(&dossier, &fichiers).map_err(|_| refus())?;
         ecrit = true;

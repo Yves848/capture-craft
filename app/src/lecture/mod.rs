@@ -21,6 +21,7 @@ pub mod fond;
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
+mod plaques;
 #[cfg(target_os = "windows")]
 mod windows;
 
@@ -30,6 +31,7 @@ use ccraft_coeur::{ImageRvba, LigneLue, TexteReconnu, cadre_du_texte, lire_les_c
 
 use crate::capture::geometrie::rogner;
 use crate::langue::tr;
+pub use plaques::lire_avec_les_boutons;
 
 /// Ce qu'une zone a donné à lire.
 #[derive(Clone, Debug, PartialEq)]

@@ -1,6 +1,7 @@
 //! Une nouvelle prise reste en mémoire le temps de revoir les objets. Les
 //! recherches lisent les rendus masqués et recadrés, sans cadres décoratifs.
 mod formes;
+mod libelles;
 use crate::{
     appli::partage,
     configuration::Partage,
@@ -16,7 +17,10 @@ use ccraft_coeur::{
     actualisation::{self, Proposition},
 };
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Vec2};
-use std::sync::{Arc, mpsc};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, mpsc},
+};
 
 #[derive(Clone, Debug)]
 pub struct Prise {
@@ -91,22 +95,26 @@ impl Prise {
     }
 }
 
-struct Indices {
-    libelle: Option<String>,
-    choix: Vec<Proposition>,
-}
-
 struct Analyse {
     suivi: actualisation::Suivi,
-    indices: Vec<Indices>,
+    /// Les positions proposées pour chaque annotation.
+    indices: Vec<Vec<Proposition>>,
+    /// Les libellés que l'étape désigne ou cite, et qui ont changé.
+    renommes: Vec<actualisation::Renomme>,
     ocr: bool,
     translation: Option<(i32, i32)>,
 }
-fn analyser(a: Prise, b: Prise, k: f32, langue: Option<String>) -> Result<Analyse, String> {
+fn analyser(
+    a: Prise,
+    b: Prise,
+    k: f32,
+    consigne: Option<&str>,
+    langue: Option<&str>,
+) -> Result<Analyse, String> {
     let avant = a.rendu(true)?;
     let apres = b.rendu(true)?;
-    let ocr_a = crate::lecture::lire_les_mots(&avant, langue.as_deref());
-    let ocr_b = crate::lecture::lire_les_mots(&apres, langue.as_deref());
+    let ocr_a = crate::lecture::lire_avec_les_boutons(&avant, langue);
+    let ocr_b = crate::lecture::lire_avec_les_boutons(&apres, langue);
     let ocr = ocr_a.is_ok() && ocr_b.is_ok();
     let (a_texte, b_texte) = (ocr_a.unwrap_or_default(), ocr_b.unwrap_or_default());
     let ancien = a.document.zone_gardee();
@@ -116,30 +124,26 @@ fn analyser(a: Prise, b: Prise, k: f32, langue: Option<String>) -> Result<Analys
         .annotations
         .iter()
         .map(|objet| {
-            let mut info = Indices {
-                libelle: None,
-                choix: vec![],
-            };
             if objet.est_un_masque() {
-                return info;
+                return vec![];
             }
             let Some(mut p) = actualisation::cible(objet) else {
-                return info;
+                return vec![];
             };
             p.x -= ancien.x as f32;
             p.y -= ancien.y as f32;
             if !(0.0..avant.largeur() as f32).contains(&p.x)
                 || !(0.0..avant.hauteur() as f32).contains(&p.y)
             {
-                return info;
+                return vec![];
             }
-            (info.libelle, info.choix) =
+            let (_, mut choix) =
                 actualisation::chercher(p, (&avant, &a_texte), (&apres, &b_texte), k);
-            for proposition in &mut info.choix {
+            for proposition in &mut choix {
                 proposition.point.x += nouveau.x as f32;
                 proposition.point.y += nouveau.y as f32;
             }
-            info
+            choix
         })
         .collect();
     let regles = ccraft_coeur::comparaison::Regles {
@@ -159,9 +163,20 @@ fn analyser(a: Prise, b: Prise, k: f32, langue: Option<String>) -> Result<Analys
         (&apres, &b_texte),
         k,
     );
+    // Une seule des deux lectures ferait passer chaque libellé pour disparu.
+    let renommes = if ocr {
+        let cites: Vec<_> = (a.document.annotations.iter())
+            .filter_map(libelles::texte)
+            .chain(consigne)
+            .collect();
+        actualisation::renommes(&a.document, &cites, &a_texte, &b_texte, k)
+    } else {
+        vec![]
+    };
     Ok(Analyse {
         suivi,
         indices,
+        renommes,
         ocr,
         translation,
     })
@@ -240,6 +255,8 @@ pub struct Actualisation {
     apres: Option<Prise>,
     initial: Vec<Annotation>,
     annuler: Vec<(usize, Annotation)>,
+    /// L'annotation dont on tire une coordonnée : le geste entier ne fait qu'un pas.
+    tiree: Option<usize>,
     vues: [Vue; 2],
     fichier: Option<Dialogue<()>>,
     recapturer: Option<Option<DerniereZone>>,
@@ -249,6 +266,10 @@ pub struct Actualisation {
     pub rang: usize,
     verifies: Vec<bool>,
     pub legende: Option<String>,
+    gardes: libelles::Gardes,
+    /// La consigne avant et après l'écriture d'un nouveau libellé : il ne vaut que pour l'image
+    /// où il a été lu.
+    recrite: Option<[String; 2]>,
     pub titre: Option<String>,
     pub lot: bool,
     /// Les étapes et les langues qui montrent la même capture : elles aussi sont à revoir.
@@ -265,6 +286,7 @@ impl Actualisation {
             apres: None,
             initial: vec![],
             annuler: vec![],
+            tiree: None,
             vues: Default::default(),
             fichier: None,
             recapturer: None,
@@ -274,6 +296,8 @@ impl Actualisation {
             rang: 0,
             verifies: vec![],
             legende: None,
+            gardes: Default::default(),
+            recrite: None,
             titre: None,
             lot: false,
             usages: vec![],
@@ -293,6 +317,12 @@ impl Actualisation {
         self.analyse = None;
         self.vues[1] = Vue::default();
         self.annuler.clear();
+        self.gardes.clear();
+        if let Some([avant, apres]) = self.recrite.take()
+            && self.legende.as_ref() == Some(&apres)
+        {
+            self.legende = Some(avant);
+        }
         self.rang = 0;
         if let Err(e) = prise.and_then(|p| self.preparer(p, c, ctx)) {
             self.erreur = Some(e);
@@ -339,13 +369,19 @@ impl Actualisation {
             Some(e.clone())
         } else if restants > 0 {
             Some((t.reste_a_verifier)(restants))
-        } else if self.lecture.is_some()
-            || (self.analyse.is_none() && !self.initial.iter().all(Annotation::est_un_masque))
-        {
+        } else if self.lecture.is_some() || (self.analyse.is_none() && self.a_analyser()) {
             Some(t.chercher.into())
+        } else if let Some(r) = self.a_decider().next() {
+            Some((t.libelle_a_decider)(&r.ancien))
         } else {
             b.document.valider().err().map(|e| e.to_string())
         }
+    }
+
+    /// Il y a des annotations à replacer, ou une consigne qui peut citer un libellé changé.
+    fn a_analyser(&self) -> bool {
+        !self.initial.iter().all(Annotation::est_un_masque)
+            || self.legende.as_ref().is_some_and(|l| !l.trim().is_empty())
     }
 
     fn masque_en_attente(&self) -> bool {
@@ -360,8 +396,7 @@ impl Actualisation {
             || self.analyse.is_some()
             || self.erreur.is_some()
             || self.masque_en_attente()
-            || (self.initial.iter().all(Annotation::est_un_masque)
-                && self.avant.document.illustration.is_none())
+            || !(self.a_analyser() || self.avant.document.illustration.is_some())
         {
             return;
         }
@@ -372,12 +407,14 @@ impl Actualisation {
         let a = self.avant.clone();
         let k = self.echelle;
         let langue = c.langue_du_texte();
+        let consigne = self.legende.clone();
         let id = ctx.viewport_id();
         let ctx = ctx.clone();
         let travail = std::thread::Builder::new()
             .name("cibles".into())
             .spawn(move || {
-                let _ = envoi.send(analyser(a, apres, k, langue));
+                let lue = analyser(a, apres, k, consigne.as_deref(), langue.as_deref());
+                let _ = envoi.send(lue);
                 ctx.request_repaint_of(id);
             });
         match travail {
@@ -395,7 +432,10 @@ impl Actualisation {
             self.lecture = None;
             self.analyse = None;
         }
-        self.annuler.push((self.rang, std::mem::replace(objet, a)));
+        let ancien = std::mem::replace(objet, a);
+        if self.tiree != Some(self.rang) {
+            self.annuler.push((self.rang, ancien));
+        }
         self.verifies[self.rang] = false;
         self.vues[1] = Vue::default();
     }
@@ -604,6 +644,7 @@ impl Actualisation {
         let masque = objet.est_un_masque();
         let z = b.document.zone_gardee();
         let mut poser = None;
+        let mut tire = false;
         if !masque
             && let Some((dx, dy)) = self.analyse.as_ref().and_then(|a| a.translation)
             && let Some(pt) = actualisation::cible(&self.initial[self.rang])
@@ -641,59 +682,43 @@ impl Actualisation {
                 if x.changed() || y.changed() {
                     poser = Some(pt);
                 }
+                tire = x.dragged() || y.dragged();
             }
             if let Annotation::Loupe { centre, .. } = &mut modifie {
                 ui.label(t.lentille);
-                ui.add(egui::DragValue::new(&mut centre.x).prefix("x ").decimales());
-                ui.add(egui::DragValue::new(&mut centre.y).prefix("y ").decimales());
+                for (nom, v) in [("x ", &mut centre.x), ("y ", &mut centre.y)] {
+                    tire |= ui
+                        .add(egui::DragValue::new(v).prefix(nom).decimales())
+                        .dragged();
+                }
             }
             ui.label(t.replacer);
         });
-        if let Some(indices) = self.analyse.as_ref().and_then(|a| a.indices.get(self.rang))
+        if let Some(choix) = self.analyse.as_ref().and_then(|a| a.indices.get(self.rang))
             && !masque
         {
+            let actuelle = actualisation::cible(&objet);
             ui.horizontal_wrapped(|ui| {
-                if indices.choix.is_empty() {
+                if choix.is_empty() {
                     ui.label(t.aucune_cible);
                 } else {
                     ui.label(t.choix);
                 }
-                for candidat in &indices.choix {
+                for (i, candidat) in choix.iter().enumerate() {
                     let p = candidat.point;
                     if candidat.renomme {
                         ui.colored_label(j.lien, t.renomme);
                     }
-                    if ui
-                        .button(format!(
-                            "{}  ({:.0}, {:.0})",
-                            candidat.libelle.as_deref().unwrap_or("●"),
-                            p.x,
-                            p.y
-                        ))
-                        .clicked()
-                    {
+                    let prise = actuelle.is_some_and(|c| (c.x - p.x).hypot(c.y - p.y) < 1.);
+                    let coche = if prise { "✓ " } else { "" };
+                    let nom = match &candidat.libelle {
+                        Some(libelle) => libelle.clone(),
+                        None => format!("{} {}", t.position, i + 1),
+                    };
+                    let nom = format!("{coche}{nom} · ({:.0}, {:.0})", p.x, p.y);
+                    let bouton = egui::Button::selectable(prise, nom).frame_when_inactive(true);
+                    if ui.add(bouton).clicked() && !prise {
                         poser = Some(p);
-                    }
-                    if candidat.renomme
-                        && let (Some(a), Some(b)) = (&indices.libelle, &candidat.libelle)
-                    {
-                        ui.label(format!("{a} → {b}"));
-                        for s in [
-                            &mut self.legende.as_mut(),
-                            &mut match &mut modifie {
-                                Annotation::Texte { texte, .. } => Some(texte),
-                                _ => None,
-                            },
-                        ]
-                        .into_iter()
-                        .filter_map(|s| s.take())
-                        {
-                            if let Some(position) = s.find(a.as_str())
-                                && ui.button(format!("{} · {s}", t.correction)).clicked()
-                            {
-                                s.replace_range(position..position + a.len(), b);
-                            }
-                        }
                     }
                 }
             });
@@ -705,12 +730,16 @@ impl Actualisation {
                     .desired_width(f32::INFINITY),
             );
         }
-        if modifie != objet {
+        let modifiee = modifie != objet;
+        if modifiee {
             self.remplacer(modifie);
         }
         if let Some(p) = poser {
             self.deplacer(p);
         }
+        // Le premier déplacement du geste a gardé la place de départ.
+        let commence = self.tiree == Some(self.rang) || modifiee || poser.is_some();
+        self.tiree = (tire && commence).then_some(self.rang);
         ui.horizontal_wrapped(|ui| {
             let label = if masque {
                 t.masque
@@ -797,6 +826,7 @@ impl Actualisation {
                 .id_salt("choix-objets")
                 .max_height((ui.available_height() - 48.).max(60.))
                 .show(ui, |ui| {
+                    self.libelles(ui);
                     self.objets(ui);
                     self.formes(ui);
                 });
@@ -889,7 +919,174 @@ mod tests {
             (vue(1, 0, 0), vue(2, 3, 2), 2., (6, 4)),
             (vue(2, 0, 0), vue(1, 3, 2), 0.5, (3, 2)),
         ] {
-            assert_eq!(analyser(a, b, k, None).unwrap().translation, Some(attendu));
+            assert_eq!(
+                analyser(a, b, k, None, None).unwrap().translation,
+                Some(attendu)
+            );
+        }
+    }
+
+    /// Un écran avec un bouton bleu écrit en blanc, tel qu'une application le dessine.
+    fn ecran(bouton: &str) -> Prise {
+        let mut p = Prise::image(&ImageRvba::new(520, 260, [255; 520 * 260 * 4].to_vec()).unwrap())
+            .unwrap();
+        let texte = |x: f32, y: f32, texte: &str, couleur: &str| {
+            serde_json::json!({ "type": "texte", "position": [x, y], "texte": texte,
+                "taille": 16.0, "couleur": couleur, "graisse": "grasse" })
+        };
+        for a in [
+            texte(60., 30., "Factures", "#1d2433"),
+            texte(60., 180., "Montant", "#1d2433"),
+            serde_json::json!({ "type": "rectangle", "fond": "#1c63e4",
+                "zone": { "x": 300., "y": 60., "largeur": 170., "hauteur": 44. } }),
+            texte(334., 72., bouton, "#ffffff"),
+        ] {
+            p.document
+                .annotations
+                .push(serde_json::from_value(a).unwrap());
+        }
+        Prise::image(&p.origine().unwrap().aplatir(&p.document).unwrap()).unwrap()
+    }
+
+    /// 120.3 : le bouton s'appelle autrement. L'ancien et le nouveau libellé se montrent, et la
+    /// consigne qui le cite attend une décision.
+    #[test]
+    fn un_bouton_renomme_demande_une_decision_sur_la_consigne() {
+        let (mut avant, apres) = (ecran("Exporter"), ecran("Enregistrer"));
+        if let Err(e) = crate::lecture::lire_les_mots(&avant.rendu(true).unwrap(), None) {
+            eprintln!("non éprouvé, le moteur ne lit pas : {e}");
+            return;
+        }
+        avant.document.annotations.push(
+            serde_json::from_value(serde_json::json!({
+                "type": "rectangle", "trace": { "couleur": "#e5484d", "epaisseur": 3.0 },
+                "zone": { "x": 292., "y": 52., "largeur": 186., "hauteur": 60. }
+            }))
+            .unwrap(),
+        );
+        let c = Partage::depuis(Err("vierge".into()));
+        let mut f = crate::composants::banc::Fenetre::nouvelle();
+        let mut a = Actualisation::nouvelle(avant.clone());
+        a.legende = Some("Clique sur Exporter.".into());
+        a.recevoir(Ok(apres.clone()), &c, &egui::Context::default());
+        a.lecture = None;
+        let consigne = a.legende.clone();
+        a.analyse = Some(analyser(avant, apres, 1., consigne.as_deref(), None).unwrap());
+        a.verifies = vec![true];
+        assert!(
+            a.attente().is_some(),
+            "la consigne reste périmée en silence"
+        );
+        let t = &tr().actualisation;
+        f.passe(vec![], |ui| a.libelles(ui));
+        assert!(f.affiche(&(t.libelle_change)("Exporter", "Enregistrer")));
+        // Garder un texte est une décision, elle aussi.
+        let garder = (t.garder_libelle)("Exporter");
+        let ecrire = (t.ecrire_libelle)("Enregistrer");
+        f.cliquer(&garder, |ui| a.libelles(ui));
+        assert_eq!(a.attente(), None);
+        assert_eq!(a.legende.as_deref(), Some("Clique sur Exporter."));
+        f.cliquer(t.revenir_au_choix, |ui| a.libelles(ui));
+        assert!(a.attente().is_some());
+        // Une consigne réécrite à la main se relit depuis le début.
+        f.cliquer(&garder, |ui| a.libelles(ui));
+        a.legende = Some("Pour exporter, clique sur Exporter.".into());
+        assert!(a.attente().is_some());
+        // Chaque citation se décide à part : ici, le verbe reste et le bouton change.
+        f.cliquer(&garder, |ui| a.libelles(ui));
+        assert!(a.attente().is_some());
+        f.cliquer(&ecrire, |ui| a.libelles(ui));
+        let decide = "Pour exporter, clique sur Enregistrer.";
+        assert_eq!(a.legende.as_deref(), Some(decide));
+        assert_eq!(a.attente(), None);
+        f.passe(vec![], |ui| a.libelles(ui));
+        assert!(!f.affiche(&garder));
+        // Une autre image arrive : le libellé écrit venait de la précédente.
+        a.recevoir(Ok(ecran("Exporter")), &c, &egui::Context::default());
+        let rendue = "Pour exporter, clique sur Exporter.";
+        assert_eq!(a.legende.as_deref(), Some(rendue));
+        // Ce que l'auteur a tapé lui-même reste.
+        a.legende = Some("Exporte la liste.".into());
+        a.recevoir(Ok(ecran("Exporter")), &c, &egui::Context::default());
+        assert_eq!(a.legende.as_deref(), Some("Exporte la liste."));
+    }
+
+    /// Tirer une coordonnée est un seul geste : « Annuler le déplacement » le défait d'un coup.
+    #[test]
+    fn une_coordonnee_tiree_ne_fait_qu_un_pas() {
+        let mut avant = Prise::image(&page(&[(40, 40, 1)])).unwrap();
+        avant.document.annotations.push(
+            serde_json::from_value(serde_json::json!({
+                "type": "fleche", "de": [150.0, 150.0], "vers": [54.0, 54.0],
+                "trace": { "couleur": "#ff0000", "epaisseur": 4.0 }
+            }))
+            .unwrap(),
+        );
+        let c = Partage::depuis(Err("vierge".into()));
+        let mut f = crate::composants::banc::Fenetre::nouvelle();
+        let mut a = Actualisation::nouvelle(avant.clone());
+        a.recevoir(Ok(avant), &c, &egui::Context::default());
+        a.lecture = None;
+        f.passe(vec![], |ui| a.objets(ui));
+        let x = f.textes.iter().find(|t| t.texte.starts_with("x ")).unwrap();
+        let depart = x.place.center();
+        let bouton = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        f.passe(vec![egui::Event::PointerMoved(depart)], |ui| a.objets(ui));
+        f.passe(vec![bouton(depart, true)], |ui| a.objets(ui));
+        let mut ici = depart;
+        for _ in 0..6 {
+            ici.x += 10.;
+            f.passe(vec![egui::Event::PointerMoved(ici)], |ui| a.objets(ui));
+        }
+        f.passe(vec![bouton(ici, false)], |ui| a.objets(ui));
+        let place = |a: &Actualisation| {
+            let b = a.apres.as_ref().unwrap();
+            actualisation::cible(&b.document.annotations[0]).unwrap().x
+        };
+        assert!(place(&a) > 80., "{}", place(&a));
+        assert_eq!(a.annuler.len(), 1);
+        f.cliquer(tr().actualisation.retour, |ui| a.objets(ui));
+        assert_eq!(place(&a), 54.);
+    }
+
+    /// 120.3 : de deux positions proposées, on voit laquelle est prise.
+    #[test]
+    fn la_position_prise_se_distingue_des_autres() {
+        let mut avant = Prise::image(&page(&[(40, 40, 1)])).unwrap();
+        avant.document.annotations.push(
+            serde_json::from_value(serde_json::json!({
+                "type": "fleche", "de": [150.0, 150.0], "vers": [54.0, 54.0],
+                "trace": { "couleur": "#ff0000", "epaisseur": 4.0 }
+            }))
+            .unwrap(),
+        );
+        let apres = Prise::image(&page(&[(400, 230, 1), (240, 40, 1)])).unwrap();
+        let c = Partage::depuis(Err("vierge".into()));
+        let mut f = crate::composants::banc::Fenetre::nouvelle();
+        let mut a = Actualisation::nouvelle(avant.clone());
+        a.recevoir(Ok(apres.clone()), &c, &egui::Context::default());
+        a.lecture = None;
+        a.analyse = Some(analyser(avant, apres, 1., None, None).unwrap());
+        f.passe(vec![], |ui| a.objets(ui));
+        let positions = |f: &crate::composants::banc::Fenetre| -> Vec<String> {
+            let textes = f.textes.iter().map(|t| t.texte.clone());
+            textes
+                .filter(|t| t.ends_with(')') && t.contains(", "))
+                .collect()
+        };
+        let avant = positions(&f);
+        assert_eq!(avant.len(), 2, "{avant:?}");
+        assert!(avant.iter().all(|t| !t.starts_with('✓')));
+        for i in [1, 0] {
+            let texte = positions(&f)[i].clone();
+            f.cliquer(&texte, |ui| a.objets(ui));
+            let prises: Vec<_> = positions(&f).iter().map(|t| t.starts_with('✓')).collect();
+            assert_eq!(prises, [i == 0, i == 1], "{:?}", positions(&f));
         }
     }
 
@@ -920,6 +1117,7 @@ mod tests {
         a.analyse = Some(Analyse {
             suivi: Default::default(),
             indices: vec![],
+            renommes: vec![],
             ocr: false,
             translation: None,
         });
@@ -1000,7 +1198,7 @@ mod tests {
         let mut a = Actualisation::nouvelle(avant.clone());
         a.usages = vec!["Étape 4 (EN)".into()];
         a.recevoir(Ok(apres), &c, &ctx);
-        a.analyse = Some(analyser(avant, a.apres.clone().unwrap(), 1., None).unwrap());
+        a.analyse = Some(analyser(avant, a.apres.clone().unwrap(), 1., None, None).unwrap());
         let mut sortie = ctx.run_ui(Default::default(), |ui| a.formes(ui));
         sortie.textures_delta.clear();
         let vus = textes(&sortie);
@@ -1035,13 +1233,13 @@ mod tests {
             .unwrap(),
         );
         let apres = Prise::image(&page(&[(400, 230, 1)])).unwrap();
-        let r = analyser(avant, apres, 1., None).unwrap();
-        let points: Vec<_> = r.indices[0].choix.iter().map(|p| p.point).collect();
+        let r = analyser(avant, apres, 1., None, None).unwrap();
+        let points: Vec<_> = r.indices[0].iter().map(|p| p.point).collect();
         assert_eq!(points, [Point::new(414., 244.)]);
     }
 
-    /// Une position trouvée au dessin n'a pas de texte à montrer : un signe le remplace, que
-    /// la police doit avoir.
+    /// Une position trouvée au dessin n'a pas de texte à montrer : son rang la nomme, et la
+    /// police a tous ses signes.
     #[test]
     fn une_position_sans_texte_se_montre_par_un_signe_de_la_police() {
         let mut avant = Prise::image(&page(&[(40, 40, 1)])).unwrap();
@@ -1061,7 +1259,7 @@ mod tests {
             &Partage::depuis(Err("vierge".into())),
             &ctx,
         );
-        a.analyse = Some(analyser(avant, apres, 1., None).unwrap());
+        a.analyse = Some(analyser(avant, apres, 1., None, None).unwrap());
         let mut sortie = ctx.run_ui(Default::default(), |ui| a.objets(ui));
         sortie.textures_delta.clear();
         let vus = textes(&sortie);

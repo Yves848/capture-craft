@@ -77,7 +77,9 @@ impl Illustration {
         }
         for o in &self.objets {
             let z = o.cadre;
-            if o.conserve
+            // Sur la capture, le détail gardé se voit. Le papier uni n'en a pas : la forme le
+            // représente, sinon l'annotation qui le désigne montre du vide.
+            if (o.conserve && !self.autonome)
                 || !touche(coupe, z)
                 || (self.autonome
                     && (!contient(coupe, z) || protections.iter().any(|m| touche(*m, z))))
@@ -138,15 +140,63 @@ impl Illustration {
     }
 }
 
-pub fn svg(d: &Document) -> Result<String, String> {
-    d.valider().map_err(|e| e.to_string())?;
+/// Ce qui empêche d'écrire un document en SVG. L'auteur doit savoir quoi retirer.
+#[derive(Clone, Debug, PartialEq)]
+pub enum RefusSvg {
+    /// Le document lui-même est refusé, et pourquoi.
+    Document(String),
+    /// Rien à dessiner, ou un dessin posé sur la capture.
+    SansPapierUni,
+    NonValidee,
+    Cadre,
+    Cotes,
+    /// Seul un masque en aplat rectangulaire se représente.
+    Annotation(Annotation),
+}
+
+/// Tout ce qui s'oppose au SVG, et pas seulement le premier obstacle.
+pub fn refus_svg(d: &Document) -> Vec<RefusSvg> {
+    if let Err(e) = d.valider() {
+        return vec![RefusSvg::Document(e.to_string())];
+    }
+    let mut refus = vec![];
+    match &d.illustration {
+        Some(i) if i.autonome => {
+            if !i.validee(d) {
+                refus.push(RefusSvg::NonValidee);
+            }
+        }
+        _ => refus.push(RefusSvg::SansPapierUni),
+    }
+    if d.cadre.is_some() {
+        refus.push(RefusSvg::Cadre);
+    }
     if !d.cotes.is_empty() {
-        return Err("les cotations demandent une sortie PNG".into());
+        refus.push(RefusSvg::Cotes);
     }
-    let i = d.illustration.as_ref().ok_or("aucune illustration")?;
-    if !i.autonome || !i.validee(d) || d.cadre.is_some() {
-        return Err("le SVG exige une illustration autonome validée, sans cadre".into());
-    }
+    let representable = |a: &Annotation| {
+        matches!(
+            a,
+            Annotation::Masque {
+                zone: ZoneMasque::Rectangle(_),
+                motif: GenreMasque::Aplat { .. },
+            }
+        )
+    };
+    refus.extend(
+        d.pile_visible()
+            .filter(|a| !representable(a))
+            .cloned()
+            .map(RefusSvg::Annotation),
+    );
+    refus
+}
+
+pub fn svg(d: &Document) -> Result<String, Vec<RefusSvg>> {
+    let refus = refus_svg(d);
+    let Some(i) = d.illustration.as_ref().filter(|_| refus.is_empty()) else {
+        return Err(refus);
+    };
     let zone = d.zone_gardee();
     let mut sortie = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{}" height="{}" viewBox="0 0 {} {}">
@@ -160,9 +210,7 @@ pub fn svg(d: &Document) -> Result<String, String> {
             motif: GenreMasque::Aplat { couleur },
         } = a
         else {
-            return Err(
-                "annotation non représentable en SVG autonome, utiliser le PNG aplati".into(),
-            );
+            return Err(vec![RefusSvg::Annotation(a.clone())]);
         };
         if touche(*z, zone) {
             let x = z.x.max(zone.x);

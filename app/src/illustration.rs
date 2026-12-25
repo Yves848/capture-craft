@@ -14,10 +14,12 @@ use crate::{
     dialogues::{self, Demande, Dialogue, Place},
     formulaire::Decimales,
     langue::tr,
+    modele::nom_outil,
+    styles::outil_de,
 };
 use ccraft_coeur::{
     Couleur, Document, Point, RectPx, SortieDeLImage,
-    illustration::{self, Forme, Illustration, Objet, Role},
+    illustration::{self, Forme, Illustration, Objet, RefusSvg, Role, Style},
 };
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -26,6 +28,13 @@ pub enum Issue {
     Annuler,
     Exclure,
     Appliquer(Option<Illustration>),
+}
+/// Ce qui s'oppose au SVG.
+enum Refus {
+    /// Le profil, le filigrane, l'accord manquant : le bouton est grisé, et sa bulle le dit.
+    Session(String),
+    /// Des éléments du document : le bouton répond et les nomme.
+    Elements(String),
 }
 struct Resultat {
     objets: Vec<Objet>,
@@ -61,11 +70,15 @@ pub struct Atelier {
     analyse: Option<Receiver<Result<Resultat, String>>>,
     suggestions: Vec<Objet>,
     palette: Option<[Couleur; 5]>,
-    message: Option<&'static str>,
+    message: Option<String>,
     dialogue: Option<Dialogue<(String, u64)>>,
     styles: styles::Catalogue,
     /// L'auteur a préféré garder les réglages d'une version dépassée de son préréglage.
     ancien_garde: bool,
+    /// Un réglage se tire encore : ses nuances successives ne font qu'un pas.
+    geste: bool,
+    /// Quitter jetterait des formes : la question est posée.
+    quitter: bool,
 }
 fn nom(f: Forme) -> &'static str {
     let t = &tr().illustration;
@@ -77,6 +90,10 @@ fn nom(f: Forme) -> &'static str {
         Forme::Image => t.image,
         Forme::Plus => t.plus,
     }
+}
+/// Le style garde les en-têtes : celui-ci n'est pas la cible d'une étape.
+fn est_un_entete_garde(o: &Objet, style: &Style) -> bool {
+    o.role == Role::Entete && style.garder_entetes
 }
 impl Atelier {
     pub fn nouveau(prise: Prise, c: &Partage) -> Self {
@@ -108,7 +125,13 @@ impl Atelier {
             dialogue: None,
             styles,
             ancien_garde: false,
+            geste: false,
+            quitter: false,
         }
+    }
+    /// L'auteur a changé quelque chose depuis l'ouverture.
+    pub(crate) fn commence(&self) -> bool {
+        !self.passe.is_empty()
     }
     fn document(&self) -> Document {
         let mut d = self.prise.document.clone();
@@ -125,6 +148,12 @@ impl Atelier {
             .retain(|id| self.courant.objets.iter().any(|o| o.id == *id));
     }
     pub(crate) fn modifier(&mut self, f: impl FnOnce(&mut Illustration, &[u64])) {
+        self.changer(f, false);
+    }
+    /// `tire` : le changement vient d'un réglage qui se tire. Tant que la souris ne l'a pas
+    /// lâché, il remplace le pas en cours. Chaque nuance traversée prenait sinon l'un des 64
+    /// pas, et chassait les formes tracées avant elle.
+    fn changer(&mut self, f: impl FnOnce(&mut Illustration, &[u64]), tire: bool) {
         let mut suite = self.courant.clone();
         f(&mut suite, &self.selection);
         if suite == self.courant {
@@ -137,15 +166,19 @@ impl Atelier {
             )
             .is_err()
         {
-            self.message = Some(tr().illustration.indisponible);
+            self.message = Some(tr().illustration.indisponible.into());
             return;
         }
         let style_change = suite.style != self.courant.style;
         suite.approbation = None;
-        self.passe.push(std::mem::replace(&mut self.courant, suite));
-        if self.passe.len() > 64 {
-            self.passe.remove(0);
+        let avant = std::mem::replace(&mut self.courant, suite);
+        if !(tire && self.geste) {
+            self.passe.push(avant);
+            if self.passe.len() > 64 {
+                self.passe.remove(0);
+            }
         }
+        self.geste = tire;
         self.futur.clear();
         if style_change {
             self.suggestions.clear();
@@ -154,6 +187,22 @@ impl Atelier {
         self.invalider_vue();
         self.vue_choisie = Affichage::Variante;
         self.message = None;
+    }
+    /// Prend les réglages d'un préréglage ou d'une série. Ce qu'ils ne changent pas à l'image se
+    /// dit : l'accord tombe quand même.
+    pub(crate) fn restyler(&mut self, style: &Style) {
+        let t = &tr().illustration;
+        let avant = self.courant.clone();
+        self.modifier(|i, _| i.restyler(style));
+        let i = &self.courant;
+        if i.objets.is_empty() {
+            self.message = Some(t.style_a_detecter.into());
+        } else if i.style != avant.style
+            && i.objets == avant.objets
+            && i.style.palette == avant.style.palette
+        {
+            self.message = Some(t.style_sans_effet.into());
+        }
     }
     fn annuler(&mut self, retablir: bool) {
         let (source, cible) = if retablir {
@@ -209,7 +258,9 @@ impl Atelier {
         let t = &tr().illustration;
         match rx.try_recv() {
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) | Ok(Err(_)) => self.message = Some(t.indisponible),
+            Err(TryRecvError::Disconnected) | Ok(Err(_)) => {
+                self.message = Some(t.indisponible.into())
+            }
             Ok(Ok(r)) => {
                 self.palette = Some(r.palette);
                 let cadres: Vec<_> = (r.objets.iter().chain(&self.courant.objets))
@@ -228,32 +279,58 @@ impl Atelier {
                     })
                     .collect();
                 if !r.lecture {
-                    self.message = Some(t.ocr)
+                    self.message = Some(t.ocr.into())
                 } else if self.suggestions.is_empty() {
-                    self.message = Some(t.aucune);
+                    self.message = Some(t.aucune.into());
                 } else if self.courant.style.garder_cibles && vues.sans_forme > 0 {
-                    self.message = Some(t.sans_forme);
+                    self.message = Some(t.sans_forme.into());
                 }
             }
         }
         self.analyse = None;
     }
-    /// Fait des formes du moment l'illustration commune.
+    /// Fait des formes du moment l'illustration commune. Ce que montre cette seule étape y
+    /// redevient simplifié : chacune des autres gardera sa propre cible.
     pub(crate) fn partager(&mut self) -> Illustration {
-        self.commune = Some(self.courant.clone());
+        let mut commune = self.courant.clone();
+        for (o, visee) in commune.objets.iter_mut().zip(self.visees().formes) {
+            o.conserve &= !visee || est_un_entete_garde(o, &self.courant.style);
+        }
+        self.commune = Some(commune.clone());
         self.vue = Vue::default();
-        self.courant.clone()
+        commune
     }
-    /// Restaure le détail de ce que montrent les annotations de l'étape.
-    pub(crate) fn garder_les_cibles(&mut self) {
+    fn visees(&self) -> illustration::Visees {
         let cadres: Vec<_> = self.courant.objets.iter().map(|o| o.cadre).collect();
-        let vues = illustration::viser(&self.prise.document, &cadres);
+        illustration::viser(&self.prise.document, &cadres)
+    }
+    /// Garde le détail de ce que montrent les annotations de l'étape, et simplifie ce qu'elles
+    /// ne montrent plus. Les en-têtes et les repères de l'illustration commune restent.
+    pub(crate) fn garder_les_cibles(&mut self) {
+        let vues = self.visees();
+        let communs: Vec<_> = (self.commune.iter().flat_map(|i| &i.objets))
+            .filter(|o| o.conserve)
+            .map(|o| o.cadre)
+            .collect();
+        let mut liberees = 0;
         self.modifier(|i, _| {
             for (o, visee) in i.objets.iter_mut().zip(&vues.formes) {
-                o.conserve |= visee;
+                let garde = *visee
+                    || o.conserve && est_un_entete_garde(o, &i.style)
+                    || communs.contains(&o.cadre);
+                liberees += usize::from(o.conserve && !garde);
+                o.conserve = garde;
             }
         });
-        self.message = (vues.sans_forme > 0).then_some(tr().illustration.sans_forme);
+        let t = &tr().illustration;
+        let mut dit = vec![];
+        if liberees > 0 {
+            dit.push((t.cibles_liberees)(liberees));
+        }
+        if vues.sans_forme > 0 {
+            dit.push(t.sans_forme.into());
+        }
+        self.message = (!dit.is_empty()).then(|| dit.join(" "));
     }
     fn accepter(&mut self, choix: Option<usize>) {
         let objets = if let Some(i) = choix {
@@ -298,7 +375,7 @@ impl Atelier {
             }
         });
         if palette != self.courant.style.palette {
-            self.modifier(|i, _| i.style.palette = palette);
+            self.changer(|i, _| i.style.palette = palette, true);
         }
         if ui.button(t.extraire).clicked() {
             let couleurs = self.palette.or_else(|| {
@@ -312,23 +389,24 @@ impl Atelier {
             }
         }
         ui.separator();
-        let mut style = self.courant.style.clone();
+        let style = self.courant.style.clone();
+        let mut regle = style.clone();
         ui.collapsing(t.categories, |ui| {
-            ui.add(egui::Slider::new(&mut style.detail, 1..=3).text(t.detail));
+            ui.add(egui::Slider::new(&mut regle.detail, 1..=3).text(t.detail));
             for (label, b) in [
-                (t.textes, &mut style.textes),
-                (t.boutons, &mut style.boutons),
-                (t.images, &mut style.images),
-                (t.tableaux, &mut style.tableaux),
-                (t.entetes, &mut style.garder_entetes),
-                (t.cibles, &mut style.garder_cibles),
+                (t.textes, &mut regle.textes),
+                (t.boutons, &mut regle.boutons),
+                (t.images, &mut regle.images),
+                (t.tableaux, &mut regle.tableaux),
+                (t.entetes, &mut regle.garder_entetes),
+                (t.cibles, &mut regle.garder_cibles),
             ] {
                 ui.checkbox(b, label);
             }
             for (label, f) in [
-                (t.textes, &mut style.forme_texte),
-                (t.boutons, &mut style.forme_bouton),
-                (t.images, &mut style.forme_image),
+                (t.textes, &mut regle.forme_texte),
+                (t.boutons, &mut regle.forme_bouton),
+                (t.images, &mut regle.forme_image),
             ] {
                 egui::ComboBox::from_id_salt(label)
                     .selected_text(format!("{} · {}", label, nom(*f)))
@@ -340,14 +418,18 @@ impl Atelier {
             }
         });
         if !self.prise.prive {
-            ui.collapsing(t.styles, |ui| {
-                if self.styles.afficher(ui, c, &mut style).is_err() {
-                    self.message = Some(t.echec)
+            ui.collapsing(t.styles, |ui| match self.styles.afficher(ui, c, &style) {
+                Ok(styles::Choix::Rien) => {}
+                Ok(styles::Choix::Appliquer(s)) => self.restyler(&s),
+                Ok(styles::Choix::Enregistre) => {
+                    self.message = Some(t.style_enregistre.into());
                 }
+                Err(()) => self.message = Some(t.echec.into()),
             });
         }
-        if style != self.courant.style {
-            self.modifier(|i, _| i.style = style);
+        if regle != style {
+            // Les formes suivent le réglage qu'elles suivaient déjà, comme pour un préréglage.
+            self.changer(|i, _| i.restyler(&regle), true);
         }
         if self.analyse.is_some() {
             ui.horizontal(|ui| {
@@ -520,30 +602,60 @@ impl Atelier {
         }
     }
 
+    /// Pourquoi le SVG ne s'écrit pas : ce qui tient à la session d'abord, puis ce que l'auteur
+    /// peut changer, et les éléments à retirer par leur nom.
+    fn refus_du_svg(&self, c: &Partage, d: &Document) -> Option<Refus> {
+        let t = &tr().illustration;
+        let tampon = c.tampon(SortieDeLImage::Enregistrement);
+        if self.prise.prive || c.profils().confidentiel() {
+            return Some(Refus::Session(t.svg_prive.into()));
+        }
+        if tampon.alerte() || tampon.porte_un_filigrane() {
+            return Some(Refus::Session(t.svg_filigrane.into()));
+        }
+        if tampon.reduit() {
+            return Some(Refus::Session(t.svg_reduit.into()));
+        }
+        let mut a_valider = false;
+        let mut elements: Vec<String> = vec![];
+        for r in illustration::refus_svg(d) {
+            let nom = match r {
+                RefusSvg::Document(_) => return Some(Refus::Session(t.svg_invalide.into())),
+                RefusSvg::SansPapierUni => return Some(Refus::Session(t.svg_papier.into())),
+                RefusSvg::NonValidee => {
+                    a_valider = true;
+                    continue;
+                }
+                RefusSvg::Cadre => tr().outils.cadre.to_lowercase(),
+                RefusSvg::Cotes => t.svg_cote.into(),
+                RefusSvg::Annotation(a) if a.est_un_masque() => t.svg_masque.into(),
+                RefusSvg::Annotation(a) => nom_outil(outil_de(&a)).to_lowercase(),
+            };
+            if !elements.contains(&nom) {
+                elements.push(nom);
+            }
+        }
+        // Les nommer d'abord : valider ne servirait à rien tant qu'ils sont là.
+        if !elements.is_empty() {
+            return Some(Refus::Elements((t.svg_elements)(&elements.join(", "))));
+        }
+        a_valider.then(|| Refus::Session(t.svg_a_valider.into()))
+    }
+
     fn sortie(&mut self, ui: &mut egui::Ui, c: &Partage) {
         let t = &tr().illustration;
         if let Some(((texte, generation), Some(f))) =
             dialogues::suivre(&mut self.dialogue, ui.ctx(), Place::Fenetre)
         {
-            self.message = Some(
-                if !self.prise.prive
-                    && generation == c.generation()
-                    && !c.profils().confidentiel()
-                    && illustration::svg(&self.document()).is_ok_and(|s| s == texte)
-                    && ecrire_svg(&f, &texte).is_ok()
-                {
-                    t.termine
-                } else {
-                    t.echec
-                },
-            );
+            let intact = !self.prise.prive
+                && generation == c.generation()
+                && !c.profils().confidentiel()
+                && illustration::svg(&self.document()).is_ok_and(|s| s == texte);
+            // Le dialogue du système a déjà demandé s'il fallait remplacer.
+            let ecrit = intact && crate::fichiers::ecrire(&f, texte.as_bytes()).is_ok();
+            self.message = Some(if ecrit { t.termine } else { t.echec }.into());
         }
         let d = self.document();
-        let tampon = c.tampon(SortieDeLImage::Enregistrement);
-        let eligible = !self.prise.prive
-            && !tampon.change_l_image()
-            && !tampon.alerte()
-            && self.dialogue.is_none();
         let valide = self.courant.validee(&d);
         if composants::bouton_principal(
             ui,
@@ -558,27 +670,40 @@ impl Atelier {
         )
         .clicked()
         {
-            if self.courant.valider(&d).is_err() {
-                self.message = Some(t.alerte)
+            let dit = if self.courant.valider(&d).is_err() {
+                t.alerte
             } else {
-                self.message = Some(t.pret)
-            }
+                t.pret
+            };
+            self.message = Some(dit.into());
         }
-        if ui
-            .add_enabled(eligible && valide, egui::Button::new(t.svg))
-            .on_disabled_hover_text(t.svg_refus)
-            .clicked()
-        {
-            if let Ok(texte) = illustration::svg(&d)
-                && let Ok(o) = self.prise.origine()
-                && let Ok(image) = o.aplatir(&d)
-                && partage::verifier_sortie(c, Some(&d), &image).is_ok()
-            {
-                let mut demande = Demande::enregistrer(t.svg, "illustration.svg", "svg");
-                demande.filtre = Some(("svg".into(), &["svg"]));
-                self.dialogue = Some(Dialogue::nouveau(demande, (texte, c.generation())));
-            } else {
-                self.message = Some(t.svg_refus)
+        let refus = self.refus_du_svg(c, &d);
+        let possible = self.dialogue.is_none() && !matches!(refus, Some(Refus::Session(_)));
+        let mut bouton = ui.add_enabled(possible, egui::Button::new(t.svg));
+        if let Some(Refus::Session(dit) | Refus::Elements(dit)) = &refus {
+            bouton = bouton.on_hover_text(dit).on_disabled_hover_text(dit);
+        }
+        if bouton.clicked() {
+            if let Some(Refus::Elements(dit)) = refus {
+                self.message = Some(dit);
+                return;
+            }
+            let controle = || {
+                let image = self
+                    .prise
+                    .origine()?
+                    .aplatir(&d)
+                    .map_err(|e| e.to_string())?;
+                partage::verifier_sortie(c, Some(&d), &image)
+            };
+            match (illustration::svg(&d), controle()) {
+                (Ok(texte), Ok(())) => {
+                    let mut demande = Demande::enregistrer(t.svg, "illustration.svg", "svg");
+                    demande.filtre = Some(("svg".into(), &["svg"]));
+                    self.dialogue = Some(Dialogue::nouveau(demande, (texte, c.generation())));
+                }
+                (_, Err(raison)) => self.message = Some(raison),
+                (Err(_), _) => self.message = Some(t.echec.into()),
             }
         }
     }
@@ -596,7 +721,7 @@ impl Atelier {
         ui.horizontal_wrapped(|ui| {
             ui.colored_label(apparence::jetons().erreur, question);
             if ui.button(t.style_actuel).clicked() {
-                self.modifier(|i, _| i.restyler(&style));
+                self.restyler(&style);
             }
             if ui.button(t.style_garder).clicked() {
                 self.ancien_garde = true;
@@ -685,12 +810,14 @@ impl Atelier {
         if illustration::conflit(&self.prise.document) {
             ui.colored_label(j.erreur, t.conflit);
         }
-        if let Some(m) = self.message {
+        if let Some(m) = &self.message {
             ui.label(m);
         }
         self.proposer_le_prereglage(ui);
         ui.separator();
-        let hauteur = (ui.available_height() - 94.).max(95.);
+        // La question prend la place de l'aide, sur une ligne plus haute.
+        let pied = if self.quitter { 118. } else { 94. };
+        let hauteur = (ui.available_height() - pied).max(95.);
         let largeur = ui.available_width();
         let commandes = if largeur < 680. { 200. } else { 278. };
         let (r, _) = ui.allocate_exact_size(Vec2::new(largeur, hauteur), Sense::hover());
@@ -724,8 +851,17 @@ impl Atelier {
         );
         ui.separator();
         ui.horizontal_wrapped(|ui| {
-            if composants::bouton_secondaire(ui, tr().commun.annuler).clicked() {
-                issue = Some(Issue::Annuler);
+            let quitter = if lot { t.lot_abandonner } else { t.quitter };
+            let quitter = ui.add_enabled_ui(!self.quitter, |ui| {
+                composants::bouton_secondaire(ui, quitter).clicked()
+            });
+            if quitter.inner {
+                // La série demande elle-même : elle sait ce que les autres étapes perdraient.
+                if lot || !self.commence() {
+                    issue = Some(Issue::Annuler);
+                } else {
+                    self.quitter = true;
+                }
             }
             if lot && ui.button(t.exclure).clicked() {
                 issue = Some(Issue::Exclure);
@@ -743,20 +879,22 @@ impl Atelier {
                 issue = Some(Issue::Appliquer(self.document().illustration));
             }
         });
-        ui.weak(t.tracer);
+        if self.quitter {
+            if composants::question(
+                ui,
+                &mut self.quitter,
+                t.quitter_question,
+                t.quitter_oui,
+                t.quitter_non,
+            ) {
+                issue = Some(Issue::Annuler);
+            }
+        } else {
+            ui.weak(t.tracer);
+        }
+        if !ui.input(|i| i.pointer.any_down()) {
+            self.geste = false;
+        }
         issue
     }
-}
-
-fn ecrire_svg(f: &std::path::Path, svg: &str) -> std::io::Result<()> {
-    use std::io::Write;
-    let mut fichier = std::fs::File::create_new(f)?;
-    let resultat = fichier
-        .write_all(svg.as_bytes())
-        .and_then(|_| crate::disque::forcer(&fichier));
-    if resultat.is_err() {
-        drop(fichier);
-        let _ = std::fs::remove_file(f);
-    }
-    resultat
 }

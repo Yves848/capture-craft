@@ -58,7 +58,7 @@ impl Dialogue {
             self.atelier.serie.file.pop_front();
             return Ok(());
         };
-        let prise = e.prise()?;
+        let prise = e.prise_nommee(i)?;
         let mut a = Actualisation::nouvelle(prise);
         a.titre = Some(format!(
             "{} {} / {} · {}",
@@ -166,9 +166,10 @@ fn usages(etapes: &[Etape], rang: usize) -> Vec<String> {
         let langues: Vec<_> = p
             .traductions
             .iter()
-            .filter(|(_, t)| match &t.illustration {
-                Some(r) => montre(r),
-                None => e.source() == Some(source),
+            .filter(|(_, t)| match (&t.ecran, &t.illustration) {
+                (Some(ecran), _) => ecran.capture.origine == source,
+                (None, Some(r)) => montre(r),
+                (None, None) => e.source() == Some(source),
             })
             .map(|(code, _)| code.to_uppercase())
             .collect();
@@ -208,6 +209,19 @@ impl Etape {
             .then(|| fs::read_to_string(&self.fiche.document).ok())
             .flatten()?;
         ccraft_coeur::Document::lire(&texte).ok()?.illustration
+    }
+    /// Sa prise, pour l'étape au rang `rang`. Le chemin du fichier et le message du système ne
+    /// disent pas à l'auteur quelle étape manque : l'échec la nomme.
+    pub(super) fn prise_nommee(&self, rang: usize) -> Result<Prise, String> {
+        self.prise().map_err(|_| {
+            let numero = format!("{} {}", tr().mode_operatoire.etape, rang + 1);
+            let etape = match self.nom.trim() {
+                "" => numero,
+                nom if nom == numero => numero,
+                nom => format!("{numero} · {nom}"),
+            };
+            (tr().illustration.source_absente)(&etape)
+        })
     }
     pub(crate) fn prise(&self) -> Result<Prise, String> {
         let e = self;

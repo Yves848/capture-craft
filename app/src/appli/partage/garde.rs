@@ -112,11 +112,6 @@ const DECLAREES: &[(&str, &str, Raison)] = &[
         Par("extraction/mod.rs", "suivre"),
     ),
     (
-        "illustration.rs",
-        "ecrire_svg",
-        Par("illustration.rs", "sortie"),
-    ),
-    (
         "instant/demo/mod.rs",
         "ecrire",
         Par("instant/demo/rendu.rs", "produire"),

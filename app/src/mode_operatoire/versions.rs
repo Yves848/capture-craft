@@ -8,9 +8,13 @@ use crate::{
 };
 use ccraft_coeur::{
     Document, SortieDeLImage, decoder_png, empreinte_sha256, encoder_png,
-    guide::{self, Capture, Etat, Guide, Motif},
+    guide::{
+        self, Capture, Etat, Guide, Motif,
+        langues::{Ecran, ImageLue},
+    },
 };
 use chrono::Local;
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub(super) fn identifiant() -> String {
@@ -41,6 +45,7 @@ impl Etape {
             legende: String::new(),
             suivi: None,
             variante: None,
+            ecrans: Default::default(),
         }
     }
 
@@ -92,6 +97,10 @@ pub(super) struct Atelier {
     pub fermer_examen: bool,
     pub montrer: Option<String>,
     pub apercu: bool,
+    /// La hauteur des boutons du bas, à la passe d'avant.
+    pub pied: f32,
+    /// Les images du guide en entier, pour les relire.
+    pub entieres: Option<Apercus>,
     pub langue: Option<String>,
     pub remplacement: Option<PathBuf>,
     pub prive: bool,
@@ -266,6 +275,46 @@ pub(super) fn representation(
     }
 }
 
+/// Les fichiers d'une image propre à une langue. Choisie dans la bibliothèque, elle reste en
+/// mémoire jusqu'à la prochaine révision, qui la range avec les siennes : une capture retouchée
+/// entre-temps ne change pas ce que l'auteur a validé.
+#[derive(Clone, Debug)]
+pub(super) struct Propre {
+    pub fiche: Fiche,
+    images: Option<std::sync::Arc<Images>>,
+}
+impl Propre {
+    pub fn choisir(f: &Fiche, c: &Partage) -> Result<(Self, Ecran), String> {
+        let images = Images::lire(f, None, c)?;
+        let capture = Capture::nouvelle(images.doc.as_ref(), &images.originale, &images.rendu);
+        let propre = Self {
+            fiche: f.clone(),
+            images: Some(std::sync::Arc::new(images)),
+        };
+        let ecran = Ecran {
+            nom: f.nom.clone(),
+            capture,
+            masque_verifie: None,
+        };
+        Ok((propre, ecran))
+    }
+    fn rangee(dir: &Path, e: &Ecran) -> Self {
+        let origine = Some(e.capture.origine.clone());
+        Self {
+            fiche: representation(dir, &e.nom, e.capture.document.is_some(), origine),
+            images: None,
+        }
+    }
+    fn lire(&self, e: &Ecran, c: &Partage) -> Result<std::sync::Arc<Images>, String> {
+        match &self.images {
+            Some(i) if e.capture.verifier(i.doc.as_ref(), &i.originale, &i.rendu) => Ok(i.clone()),
+            Some(_) => Err(tr().mode_operatoire.guide_invalide.into()),
+            None => Images::lire(&self.fiche, Some(&e.capture), c).map(std::sync::Arc::new),
+        }
+    }
+}
+
+#[derive(Debug)]
 struct Images {
     doc: Option<Document>,
     originale: Vec<u8>,
@@ -273,7 +322,12 @@ struct Images {
 }
 
 impl Images {
-    fn lire(f: &Fiche, suivi: Option<&Suivi>, configuration: &Partage) -> Result<Self, String> {
+    /// `attendue` : ce que la révision en a gardé. Sans elle, l'image se rend de nouveau.
+    fn lire(
+        f: &Fiche,
+        attendue: Option<&Capture>,
+        configuration: &Partage,
+    ) -> Result<Self, String> {
         let t = &tr().mode_operatoire;
         let (doc, originale) = if f.avec_document {
             let ouvert = fichiers::ouvrir(&f.document)?;
@@ -282,16 +336,16 @@ impl Images {
                 std::sync::Arc::unwrap_or_clone(ouvert.png),
             )
         } else {
-            let p = if suivi.is_some() {
+            let p = if attendue.is_some() {
                 &f.originale
             } else {
                 &f.visible
             };
             (None, fs::read(p).map_err(|e| e.to_string())?)
         };
-        let rendu = if let Some(s) = suivi {
+        let rendu = if let Some(capture) = attendue {
             let png = fs::read(&f.visible).map_err(|e| e.to_string())?;
-            if !s.info.capture.verifier(doc.as_ref(), &originale, &png) {
+            if !capture.verifier(doc.as_ref(), &originale, &png) {
                 return Err(t.guide_invalide.into());
             }
             png
@@ -404,7 +458,8 @@ pub(super) fn sauver(
                     rendu: encoder_png(&image).map_err(|e| e.to_string())?,
                 }
             } else {
-                Images::lire(&etape.fiche, etape.suivi.as_ref(), c)?
+                let gardee = etape.suivi.as_ref().map(|s| &s.info.capture);
+                Images::lire(&etape.fiche, gardee, c)?
             };
             let mut info = if let Some(s) = &etape.suivi {
                 let mut info = s.info.clone();
@@ -465,6 +520,17 @@ pub(super) fn sauver(
                 images.verifier_sortie(c)?;
             }
             images.ecrire(&temporaire.join(&info.id))?;
+            for (code, traduction) in &info.parcours.traductions {
+                let Some(ecran) = &traduction.ecran else {
+                    continue;
+                };
+                let propre = etape.ecrans.get(code).ok_or(t.guide_invalide)?;
+                let images = propre.lire(ecran, c)?;
+                if valider {
+                    images.verifier_sortie(c)?;
+                }
+                images.ecrire(&temporaire.join(ImageLue::propre(&info, code, ecran).dossier))?;
+            }
             guide.etapes.push(info);
         }
         // La même image, à son numéro près : le résultat qui la montre la retrouve. Son
@@ -526,10 +592,19 @@ impl Dialogue {
             .cloned()
             .map(|mut info| {
                 let f = fiche(&v.dossier.join(&info.id), &info);
-                let incident = if f.signature.is_none()
-                    || !f.originale.is_file()
-                    || (f.avec_document && !f.document.is_file())
-                {
+                let absente = |f: &Fiche| {
+                    f.signature.is_none()
+                        || !f.originale.is_file()
+                        || (f.avec_document && !f.document.is_file())
+                };
+                let mut ecrans = BTreeMap::new();
+                for (code, t) in &info.parcours.traductions {
+                    if let Some(e) = &t.ecran {
+                        let dir = v.dossier.join(ImageLue::propre(&info, code, e).dossier);
+                        ecrans.insert(code.clone(), Propre::rangee(&dir, e));
+                    }
+                }
+                let incident = if absente(&f) || ecrans.values().any(|e| absente(&e.fiche)) {
                     Some(Motif::InstantaneInvalide)
                 } else {
                     retrouver(&mut info, inventaire)
@@ -549,6 +624,7 @@ impl Dialogue {
                     }),
                     fiche: f,
                     variante: None,
+                    ecrans,
                 }
             })
             .collect();
@@ -663,9 +739,13 @@ impl Dialogue {
     }
 }
 
-pub(super) fn images_validees(etapes: &[Etape], c: &Partage) -> Result<Vec<Vec<u8>>, String> {
+/// Les rendus du guide, contrôlés, par le dossier où la révision les range.
+pub(super) fn images_validees(
+    etapes: &[Etape],
+    c: &Partage,
+) -> Result<BTreeMap<String, Vec<u8>>, String> {
     let generation = c.generation();
-    let mut png = Vec::new();
+    let mut png = BTreeMap::new();
     for e in etapes {
         let s = e
             .suivi
@@ -677,9 +757,18 @@ pub(super) fn images_validees(etapes: &[Etape], c: &Partage) -> Result<Vec<Vec<u
         {
             return Err(tr().mode_operatoire.revision_requise.into());
         }
-        let images = Images::lire(&e.fiche, Some(s), c)?;
+        let images = Images::lire(&e.fiche, Some(&s.info.capture), c)?;
         images.verifier_sortie(c)?;
-        png.push(images.rendu);
+        png.insert(s.info.id.clone(), images.rendu);
+        for (code, t) in &e.parcours.traductions {
+            if let Some(ecran) = &t.ecran {
+                let propre = (e.ecrans.get(code)).ok_or(tr().mode_operatoire.guide_invalide)?;
+                let images = propre.lire(ecran, c)?;
+                images.verifier_sortie(c)?;
+                let lue = ImageLue::propre(&s.info, code, ecran);
+                png.insert(lue.dossier, images.rendu.clone());
+            }
+        }
     }
     if c.generation() != generation || c.profils().confidentiel() {
         return Err(tr().partage.revoir.into());
