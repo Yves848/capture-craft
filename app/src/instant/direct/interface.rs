@@ -253,7 +253,11 @@ impl Presentation {
         if mode == Mode::Texte {
             ui.horizontal_wrapped(|ui| {
                 ui.label(t.texte);
-                ui.add(egui::TextEdit::singleline(&mut self.stylet.texte).char_limit(180));
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.stylet.texte)
+                        .id_salt("texte-du-direct")
+                        .char_limit(180),
+                );
                 let texte = self.stylet.texte.trim().to_owned();
                 if ui
                     .add_enabled(!texte.is_empty(), egui::Button::new(t.editer))
@@ -571,7 +575,10 @@ impl Presentation {
         if let Some(i) = self.revue {
             ui.horizontal_wrapped(|ui| {
                 ui.label(t.legende);
-                ui.text_edit_singleline(&mut self.etapes[i].legende);
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.etapes[i].legende)
+                        .id_salt(("legende-du-direct", i)),
+                );
                 if ui.button(t.supprimer).clicked() {
                     self.etapes.remove(i);
                     self.revue = self.etapes.len().checked_sub(1).map(|j| j.min(i));
@@ -582,7 +589,7 @@ impl Presentation {
         if !self.etapes.is_empty() {
             ui.horizontal_wrapped(|ui| {
                 ui.label(t.titre_guide);
-                ui.text_edit_singleline(&mut self.titre);
+                ui.add(egui::TextEdit::singleline(&mut self.titre).id_salt("titre-du-direct"));
                 if ui
                     .add_enabled(!self.titre.trim().is_empty(), egui::Button::new(t.guide))
                     .clicked()

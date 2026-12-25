@@ -4,17 +4,21 @@ mod formes;
 mod libelles;
 use crate::{
     appli::partage,
+    composants::fixe,
     configuration::Partage,
     dialogues::{self, Dialogue, Place},
-    formulaire::Decimales,
+    formulaire::{Decimales, a_la_virgule},
     langue::tr,
-    modele, plateforme,
+    modele,
+    plateforme::{self, PPP_DE_BASE},
     selection::DerniereZone,
     volante::Volante,
 };
 use ccraft_coeur::{
-    Annotation, Document, ImageRvba, OrigineChargee, Point, Provenance, RectPx, SortieDeLImage,
+    Annotation, Densite, Document, ImageRvba, OrigineChargee, Point, Provenance, RectPx,
+    SortieDeLImage,
     actualisation::{self, Proposition},
+    echelle::{self, Echelle, Mesuree},
 };
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Vec2};
 use std::{
@@ -73,6 +77,16 @@ impl Prise {
         // Une autre capture annotée n'apporte jamais son original sous les masques.
         let s = crate::comparaison::Source::fichier(p, c)?;
         Self::image(&s.image)
+    }
+
+    /// Une capture à 1× n'écrit pas sa densité (ADR 0028). Celle dont on connaît l'écran l'a
+    /// donc à 1× ; d'une image venue d'ailleurs, on ne sait rien.
+    fn mesuree(&self) -> Result<Mesuree, String> {
+        let mut m = Mesuree::from(self.origine()?.image());
+        if self.zone.is_some() {
+            m.densite = m.densite.or(Densite::depuis_ppp(PPP_DE_BASE));
+        }
+        Ok(m)
     }
 
     fn rendu(&self, analyse: bool) -> Result<ImageRvba, String> {
@@ -152,6 +166,7 @@ fn analyser(
     };
     let translation = ccraft_coeur::comparaison::comparer(&avant, &apres, &regles)
         .ok()
+        .filter(|b| b.facteur() == k)
         // Mesuré sur l'ancienne image, appliqué sur la nouvelle.
         .map(|b| [b.transformation.dx, b.transformation.dy].map(|d| (d as f32 * k) as i32))
         .map(|[dx, dy]| (dx, dy))
@@ -243,6 +258,9 @@ impl Vue {
     }
 }
 
+/// Les échelles d'affichage courantes, d'un écran à l'autre.
+const ECHELLES: [f32; 9] = [0.5, 0.75, 1., 1.25, 1.5, 1.75, 2., 2.5, 3.];
+
 pub enum Issue {
     Fermer,
     Accepter(Prise),
@@ -262,7 +280,9 @@ pub struct Actualisation {
     recapturer: Option<Option<DerniereZone>>,
     lecture: Option<mpsc::Receiver<Result<Analyse, String>>>,
     analyse: Option<Analyse>,
-    echelle: f32,
+    echelle: Echelle,
+    /// Le document d'avant, posé sur la nouvelle image et pas encore mis à l'échelle.
+    modele: Option<Document>,
     pub rang: usize,
     verifies: Vec<bool>,
     pub legende: Option<String>,
@@ -292,7 +312,12 @@ impl Actualisation {
             recapturer: None,
             lecture: None,
             analyse: None,
-            echelle: 1.,
+            echelle: Echelle {
+                k: 1.,
+                sure: true,
+                meme_cadrage: true,
+            },
+            modele: None,
             rang: 0,
             verifies: vec![],
             legende: None,
@@ -331,23 +356,14 @@ impl Actualisation {
 
     fn preparer(&mut self, mut b: Prise, c: &Partage, ctx: &egui::Context) -> Result<(), String> {
         b.prive |= self.avant.prive || c.profils().confidentiel();
-        let ancien = &self.avant.document;
-        let mut d = ancien.clone();
+        let mut d = self.avant.document.clone();
         d.provenance = b.document.provenance.take();
-        d.origine = b.document.origine;
-        let k = d.origine.largeur as f32 / ancien.origine.largeur as f32;
-        self.echelle = if (k == 2. || k == 0.5)
-            && k == d.origine.hauteur as f32 / ancien.origine.hauteur as f32
-        {
-            k
-        } else {
-            1.
-        };
-        actualisation::adapter(&mut d, self.echelle);
-        d.valider().map_err(|e| e.to_string())?;
-        self.initial = d.annotations.clone();
+        d.origine = b.document.origine.clone();
+        self.echelle = echelle::echelle(self.avant.mesuree()?, b.mesuree()?);
+        b.document = self.adapte(&d, self.echelle)?;
+        self.modele = Some(d);
+        self.initial = b.document.annotations.clone();
         self.verifies = vec![false; self.initial.len()];
-        b.document = d;
         self.rang = self
             .initial
             .iter()
@@ -355,6 +371,53 @@ impl Actualisation {
             .unwrap_or(0);
         self.apres = Some(b);
         ctx.request_repaint();
+        Ok(())
+    }
+
+    fn adapte(&self, modele: &Document, e: Echelle) -> Result<Document, String> {
+        let mut d = modele.clone();
+        actualisation::adapter(&mut d, e.k);
+        if e.meme_cadrage {
+            actualisation::border(&mut d);
+        }
+        d.valider().map_err(|e| e.to_string())?;
+        Ok(d)
+    }
+
+    /// L'auteur a le dernier mot sur l'échelle. Les places et les textes déjà corrigés restent ;
+    /// tout est à revérifier, puisque tout a changé de taille.
+    fn mettre_a_l_echelle(&mut self, k: f32) -> Result<(), String> {
+        let (Some(modele), Some(b)) = (&self.modele, &self.apres) else {
+            return Ok(());
+        };
+        let choisie = Echelle {
+            k,
+            sure: true,
+            meme_cadrage: echelle::se_recouvrent(self.avant.mesuree()?, b.mesuree()?, k),
+        };
+        let mut d = self.adapte(modele, choisie)?;
+        let initial = d.annotations.clone();
+        let taille = (d.origine.largeur, d.origine.hauteur);
+        for ((objet, avant), pose) in d
+            .annotations
+            .iter_mut()
+            .zip(&self.initial)
+            .zip(&b.document.annotations)
+        {
+            if avant != pose {
+                reporter(objet, pose, taille);
+            }
+        }
+        self.echelle = choisie;
+        self.initial = initial;
+        self.verifies = vec![false; self.initial.len()];
+        self.annuler.clear();
+        self.lecture = None;
+        self.analyse = None;
+        self.vues[1] = Vue::default();
+        if let Some(b) = &mut self.apres {
+            b.document = d;
+        }
         Ok(())
     }
 
@@ -405,7 +468,7 @@ impl Actualisation {
         };
         let (envoi, recu) = mpsc::channel();
         let a = self.avant.clone();
-        let k = self.echelle;
+        let k = self.echelle.k;
         let langue = c.langue_du_texte();
         let consigne = self.legende.clone();
         let id = ctx.viewport_id();
@@ -444,29 +507,51 @@ impl Actualisation {
         let Some(objet) = b.document.annotations.get(self.rang) else {
             return;
         };
-        let Some(p) = actualisation::cible(objet) else {
-            return;
-        };
         let taille = (b.document.origine.largeur, b.document.origine.hauteur);
         let mut a = objet.clone();
-        match &mut a {
-            Annotation::Fleche { vers, .. }
-            | Annotation::Texte {
-                pointe: Some(vers), ..
-            } => *vers = point,
-            Annotation::Loupe { zone, .. } => {
-                zone.x = (point.x - zone.largeur as f32 * 0.5)
-                    .round()
-                    .clamp(0., taille.0.saturating_sub(zone.largeur) as f32)
-                    as u32;
-                zone.y = (point.y - zone.hauteur as f32 * 0.5)
-                    .round()
-                    .clamp(0., taille.1.saturating_sub(zone.hauteur) as f32)
-                    as u32;
-            }
-            _ => a = modele::deplacee(objet, point.x - p.x, point.y - p.y, taille),
-        }
+        viser(&mut a, point, taille);
         self.remplacer(a);
+    }
+}
+
+/// Amène la cible d'un objet sur ce point. Une flèche garde son départ : c'est sa pointe qui
+/// se trompe.
+fn viser(a: &mut Annotation, point: Point, taille: (u32, u32)) {
+    let Some(p) = actualisation::cible(a) else {
+        return;
+    };
+    match a {
+        Annotation::Fleche { vers, .. }
+        | Annotation::Texte {
+            pointe: Some(vers), ..
+        } => *vers = point,
+        Annotation::Loupe { zone, .. } => {
+            zone.x = (point.x - zone.largeur as f32 * 0.5)
+                .round()
+                .clamp(0., taille.0.saturating_sub(zone.largeur) as f32)
+                as u32;
+            zone.y = (point.y - zone.hauteur as f32 * 0.5)
+                .round()
+                .clamp(0., taille.1.saturating_sub(zone.hauteur) as f32)
+                as u32;
+        }
+        _ => *a = modele::deplacee(a, point.x - p.x, point.y - p.y, taille),
+    }
+}
+
+/// Reprend d'un objet corrigé par l'auteur sa cible, son texte et la place de sa lentille.
+fn reporter(objet: &mut Annotation, pose: &Annotation, taille: (u32, u32)) {
+    if let Some(p) = actualisation::cible(pose) {
+        viser(objet, p, taille);
+    }
+    match (objet, pose) {
+        (Annotation::Texte { texte, .. }, Annotation::Texte { texte: ecrit, .. }) => {
+            texte.clone_from(ecrit)
+        }
+        (Annotation::Loupe { centre, .. }, Annotation::Loupe { centre: choisi, .. }) => {
+            *centre = *choisi
+        }
+        _ => {}
     }
 }
 
@@ -574,23 +659,54 @@ impl Actualisation {
         if self.avant.document.annotations.is_empty() {
             ui.label(t.original_seul);
         }
-        if let Some(b) = &self.apres {
-            let d = &b.document.origine;
-            let a = &self.avant.document.origine;
-            if a.largeur != d.largeur || a.hauteur != d.hauteur {
+        self.taille(ui);
+        action
+    }
+
+    /// Ce qui a changé de taille, et l'échelle des objets, que l'auteur peut toujours reprendre.
+    fn taille(&mut self, ui: &mut egui::Ui) {
+        let t = &tr().actualisation;
+        let Some(b) = &self.apres else { return };
+        let (a, d) = (&self.avant.document.origine, &b.document.origine);
+        let e = self.echelle;
+        let change = a.largeur != d.largeur || a.hauteur != d.hauteur;
+        if !change && e.sure && e.k == 1. {
+            return;
+        }
+        let nom = |k: f32| format!("×{}", a_la_virgule(k));
+        let mut k = e.k;
+        ui.horizontal_wrapped(|ui| {
+            if change {
                 ui.label(format!(
-                    "{}  {} × {} → {} × {}   ·   {} ×{}",
-                    t.taille_change,
-                    a.largeur,
-                    a.hauteur,
-                    d.largeur,
-                    d.hauteur,
-                    t.echelle,
-                    self.echelle
+                    "{}  {} × {} → {} × {}",
+                    t.taille_change, a.largeur, a.hauteur, d.largeur, d.hauteur
                 ));
             }
+            let titre = ui.label(t.echelle);
+            let mut valeurs = ECHELLES.to_vec();
+            if !valeurs.contains(&k) {
+                valeurs.push(k);
+                valeurs.sort_by(f32::total_cmp);
+            }
+            egui::ComboBox::from_id_salt("echelle-des-objets")
+                .selected_text(nom(k))
+                .width(70.)
+                // Toutes d'un coup : ×2, le choix courant, se cachait sous la liste.
+                .height(400.)
+                .show_ui(ui, |ui| {
+                    for v in valeurs {
+                        ui.selectable_value(&mut k, v, nom(v));
+                    }
+                })
+                .response
+                .labelled_by(titre.id);
+            if !e.sure {
+                ui.label(t.echelle_a_verifier);
+            }
+        });
+        if k != e.k {
+            self.erreur = self.mettre_a_l_echelle(k).err();
         }
-        action
     }
 
     fn objets(&mut self, ui: &mut egui::Ui) {
@@ -664,35 +780,37 @@ impl Actualisation {
         }) {
             ui.label(t.chevauche);
         }
-        ui.horizontal_wrapped(|ui| {
-            if let Some(mut pt) = actualisation::cible(&objet) {
-                ui.label(t.cible);
-                let x = ui.add(
-                    egui::DragValue::new(&mut pt.x)
-                        .prefix("x ")
-                        .speed(1.)
-                        .decimales(),
-                );
-                let y = ui.add(
-                    egui::DragValue::new(&mut pt.y)
-                        .prefix("y ")
-                        .speed(1.)
-                        .decimales(),
-                );
-                if x.changed() || y.changed() {
-                    poser = Some(pt);
+        fixe(ui, "place-de-l-objet", |ui| {
+            ui.horizontal_wrapped(|ui| {
+                if let Some(mut pt) = actualisation::cible(&objet) {
+                    ui.label(t.cible);
+                    let x = ui.add(
+                        egui::DragValue::new(&mut pt.x)
+                            .prefix("x ")
+                            .speed(1.)
+                            .decimales(),
+                    );
+                    let y = ui.add(
+                        egui::DragValue::new(&mut pt.y)
+                            .prefix("y ")
+                            .speed(1.)
+                            .decimales(),
+                    );
+                    if x.changed() || y.changed() {
+                        poser = Some(pt);
+                    }
+                    tire = x.dragged() || y.dragged();
                 }
-                tire = x.dragged() || y.dragged();
-            }
-            if let Annotation::Loupe { centre, .. } = &mut modifie {
-                ui.label(t.lentille);
-                for (nom, v) in [("x ", &mut centre.x), ("y ", &mut centre.y)] {
-                    tire |= ui
-                        .add(egui::DragValue::new(v).prefix(nom).decimales())
-                        .dragged();
+                if let Annotation::Loupe { centre, .. } = &mut modifie {
+                    ui.label(t.lentille);
+                    for (nom, v) in [("x ", &mut centre.x), ("y ", &mut centre.y)] {
+                        tire |= ui
+                            .add(egui::DragValue::new(v).prefix(nom).decimales())
+                            .dragged();
+                    }
                 }
-            }
-            ui.label(t.replacer);
+                ui.label(t.replacer);
+            });
         });
         if let Some(choix) = self.analyse.as_ref().and_then(|a| a.indices.get(self.rang))
             && !masque
@@ -726,6 +844,7 @@ impl Actualisation {
         if let Annotation::Texte { texte, .. } = &mut modifie {
             ui.add(
                 egui::TextEdit::multiline(texte)
+                    .id_salt("texte-de-l-objet")
                     .desired_rows(1)
                     .desired_width(f32::INFINITY),
             );
@@ -812,6 +931,7 @@ impl Actualisation {
                 ui.label(t.consigne);
                 ui.add(
                     egui::TextEdit::multiline(l)
+                        .id_salt("consigne")
                         .desired_width((ui.available_width() - 220.).max(120.))
                         .desired_rows(1),
                 );
@@ -880,7 +1000,7 @@ mod tests {
         a.suivre(&ctx, &c);
         assert!(a.lecture.is_none());
         let b = a.apres.as_ref().unwrap();
-        assert_eq!(a.echelle, 2.);
+        assert_eq!(a.echelle.k, 2.);
         assert_eq!(b.rendu(true).unwrap().pixel(11, 11), [0, 0, 0, 255]);
         assert_eq!(
             b.origine().unwrap().image().pixel(11, 11),
@@ -1088,6 +1208,108 @@ mod tests {
             let prises: Vec<_> = positions(&f).iter().map(|t| t.starts_with('✓')).collect();
             assert_eq!(prises, [i == 0, i == 1], "{:?}", positions(&f));
         }
+    }
+
+    fn unie(l: u32, h: u32, ppp: Option<f64>) -> Prise {
+        let image = ImageRvba::new(l, h, [240, 242, 246, 255].repeat((l * h) as usize)).unwrap();
+        Prise::image(&image.avec_densite(ppp.and_then(ccraft_coeur::Densite::depuis_ppp))).unwrap()
+    }
+    fn flechee(mut p: Prise) -> Prise {
+        p.document.annotations.push(
+            serde_json::from_value(serde_json::json!({
+                "type": "fleche", "de": [150.0, 150.0], "vers": [54.0, 60.0],
+                "trace": { "couleur": "#ff0000", "epaisseur": 4.0 }
+            }))
+            .unwrap(),
+        );
+        p
+    }
+    fn fleche(a: &Actualisation) -> (Point, f32) {
+        match &a.apres.as_ref().unwrap().document.annotations[0] {
+            Annotation::Fleche { vers, trace, .. } => (*vers, trace.epaisseur),
+            a => panic!("{a:?}"),
+        }
+    }
+
+    /// 103.6, 104.6 : la même zone, retracée à la main sur un écran à 2×, n'est jamais le
+    /// double exact. Les objets suivent quand même la densité.
+    #[test]
+    fn les_objets_suivent_la_densite_d_une_zone_retracee_a_la_main() {
+        let c = Partage::depuis(Err("sans configuration".into()));
+        let ctx = egui::Context::default();
+        for (l, h) in [(1380, 822), (1380, 819), (1376, 826)] {
+            let mut a = Actualisation::nouvelle(flechee(unie(690, 410, None)));
+            a.recevoir(Ok(unie(l, h, Some(192.))), &c, &ctx);
+            assert_eq!(fleche(&a), (Point::new(108., 120.), 8.), "{l} × {h}");
+        }
+    }
+
+    /// 103.6 : quand rien ne dit l'échelle, l'auteur la choisit. Ce qu'il avait déjà corrigé
+    /// reste, et tout est à revoir.
+    #[test]
+    fn l_auteur_reprend_l_echelle_sans_perdre_ses_corrections() {
+        let c = Partage::depuis(Err("sans configuration".into()));
+        let ctx = egui::Context::default();
+        let mut avant = flechee(unie(690, 410, None));
+        let deux = avant.document.annotations[0].clone();
+        avant.document.annotations.push(deux);
+        let mut a = Actualisation::nouvelle(avant);
+        // Deux images sans densité, et une zone bien plus grande.
+        a.recevoir(Ok(unie(1500, 700, None)), &c, &ctx);
+        assert_eq!(
+            (fleche(&a), a.echelle.sure),
+            ((Point::new(54., 60.), 4.), false)
+        );
+        a.rang = 1;
+        a.deplacer(Point::new(300., 310.));
+        a.verifies = vec![true; 2];
+        a.mettre_a_l_echelle(2.).unwrap();
+        assert_eq!(fleche(&a), (Point::new(108., 120.), 8.));
+        let objets = &a.apres.as_ref().unwrap().document.annotations;
+        assert!(
+            matches!(&objets[1], Annotation::Fleche { de, vers, trace, .. }
+                if *de == Point::new(300., 300.) && *vers == Point::new(300., 310.) && trace.epaisseur == 8.),
+            "{objets:?}"
+        );
+        assert_eq!(a.verifies, [false; 2]);
+        assert!(a.echelle.sure && a.annuler.is_empty());
+    }
+
+    /// 103.6 : la zone gardée d'une étape rognée suit une image de quelques pixels plus petite.
+    #[test]
+    fn un_rognage_jusqu_au_bord_suit_une_image_un_peu_plus_petite() {
+        let c = Partage::depuis(Err("sans configuration".into()));
+        let mut avant = flechee(unie(690, 410, None));
+        avant.document.rognage = Some(RectPx {
+            x: 10,
+            y: 10,
+            largeur: 680,
+            hauteur: 400,
+        });
+        let mut a = Actualisation::nouvelle(avant);
+        a.recevoir(
+            Ok(unie(1376, 816, Some(192.))),
+            &c,
+            &egui::Context::default(),
+        );
+        assert_eq!(a.erreur, None);
+        let z = a.apres.as_ref().unwrap().document.zone_gardee();
+        assert_eq!((z.x, z.y, z.largeur, z.hauteur), (20, 20, 1356, 796));
+    }
+
+    /// 112.2, ailleurs : « Objet coupé » apparaît au-dessus de la position dès qu'elle sort de
+    /// l'image. Les chiffres suivants arrivent quand même dans le champ.
+    #[test]
+    fn une_position_se_tape_en_entier_quand_un_message_apparait() {
+        let c = Partage::depuis(Err("sans configuration".into()));
+        let mut a = Actualisation::nouvelle(flechee(unie(690, 410, None)));
+        a.recevoir(Ok(unie(690, 410, None)), &c, &egui::Context::default());
+        let mut f = crate::composants::banc::Fenetre::nouvelle();
+        let mut panneau = |ui: &mut egui::Ui| a.objets(ui);
+        f.cliquer("54", &mut panneau);
+        f.taper("1234", &mut panneau);
+        assert!(f.affiche(tr().actualisation.coupure));
+        assert_eq!(fleche(&a).0.x, 1234.);
     }
 
     /// 103.1 : « Créer la révision » ne reste jamais gris sans dire ce qui manque.

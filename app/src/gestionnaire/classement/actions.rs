@@ -280,6 +280,7 @@ impl Gestionnaire {
             if ui
                 .add(
                     egui::TextEdit::multiline(&mut note)
+                        .id_salt("note-de-la-capture")
                         .desired_rows(2)
                         .desired_width(ui.available_width()),
                 )

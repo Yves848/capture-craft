@@ -333,20 +333,14 @@ impl Scene {
         let bilan = comparaison::comparer(&observee, &apres, regles);
         let a = self.zone();
         let b = nouvelle.zone();
-        let ramenee = bilan
-            .as_ref()
-            .ok()
-            .filter(|r| r.transformation.reechelonnee)
-            .and_then(|_| comparaison::ramener(&apres, [a.largeur, a.hauteur]).ok());
+        let k = bilan.as_ref().map_or(1., comparaison::Bilan::facteur);
+        let ramener = |i: &ImageRvba| comparaison::ramener(i, [a.largeur, a.hauteur], k < 1.).ok();
+        let ramenee = (k != 1.).then(|| ramener(&apres)).flatten();
         let img = ramenee.as_ref().unwrap_or(&apres);
         // Les repères se lisent sans les annotations de l'observation, que la nouvelle
         // capture ne porte pas.
-        let k = f64::from(b.largeur) / f64::from(a.largeur);
-        let page = if ramenee.is_some() {
-            comparaison::ramener(nouvelle.protegee(), [a.largeur, a.hauteur]).ok()
-        } else {
-            None
-        };
+        let k = f64::from(k);
+        let page = ramenee.as_ref().and_then(|_| ramener(nouvelle.protegee()));
         let page = page.as_ref().unwrap_or(nouvelle.protegee());
         let retouches: Vec<RectPx> = e
             .operations

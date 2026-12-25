@@ -13,6 +13,20 @@ pub(super) struct Serie {
     en_cours: Option<(String, Actualisation)>,
     pause: bool,
     lot: bool,
+    /// Des étapes sautées, que le brouillon ne dit pas encore à vérifier.
+    a_ecrire: bool,
+}
+impl Serie {
+    /// Les sauts déjà faits s'écrivent ensuite, en une seule version.
+    fn arreter(&mut self) {
+        *self = Self {
+            a_ecrire: self.a_ecrire,
+            ..Default::default()
+        };
+    }
+    fn finie(&self) -> bool {
+        self.en_cours.is_none() && self.file.is_empty()
+    }
 }
 impl Dialogue {
     pub(crate) fn actualisation(&mut self) -> Option<&mut Actualisation> {
@@ -43,7 +57,8 @@ impl Dialogue {
                 self.atelier.serie.pause = false;
             }
             if ui.button(t.arreter).clicked() {
-                self.atelier.serie = Default::default();
+                self.atelier.serie.arreter();
+                ui.ctx().request_repaint();
             }
         } else if ui.button(t.lot).clicked() {
             self.actualiser(None);
@@ -82,13 +97,19 @@ impl Dialogue {
         if self.en_cours() || self.atelier.serie.pause {
             return false;
         }
+        if self.atelier.serie.finie() {
+            self.ecrire_les_sauts(ctx, c);
+            return false;
+        }
         if self.atelier.serie.en_cours.is_none() {
             if let Err(e) = self.etape_attendue() {
                 self.echec = Some(e);
                 if let Some(id) = self.atelier.serie.file.pop_front() {
                     self.sauter(&id);
                 }
-                self.atelier.serie.pause = !self.atelier.serie.file.is_empty();
+                // En pause même après la dernière : écrire tout de suite effacerait l'erreur.
+                let s = &mut self.atelier.serie;
+                s.pause = !s.file.is_empty() || s.a_ecrire;
                 return false;
             }
         }
@@ -108,6 +129,7 @@ impl Dialogue {
             ctx.request_repaint();
             if matches!(decision, Decision::Pause) {
                 self.atelier.serie.pause = true;
+                self.ecrire_les_sauts(ctx, c);
                 return true;
             }
             let Some((id, a)) = self.atelier.serie.en_cours.take() else {
@@ -117,11 +139,10 @@ impl Dialogue {
             match decision {
                 Decision::Sauter => {
                     self.sauter(&id);
-                    self.sauvegarder(ctx, c, false);
                 }
                 Decision::Accepter(p) => {
                     if p.prive || c.profils().confidentiel() {
-                        self.atelier.serie = Default::default();
+                        self.atelier.serie.arreter();
                         return true;
                     }
                     if let Some(e) = self.etapes.iter_mut().find(|e| e.id == id) {
@@ -130,10 +151,11 @@ impl Dialogue {
                         }
                         e.variante = Some(p);
                         e.suivi = None;
+                        self.atelier.serie.a_ecrire = false;
                         self.sauvegarder(ctx, c, false);
                     }
                 }
-                _ => self.atelier.serie = Default::default(),
+                _ => self.atelier.serie.arreter(),
             }
         }
         true
@@ -143,8 +165,16 @@ impl Dialogue {
         if let Some(e) = self.etapes.iter_mut().find(|e| e.id == id)
             && let Some(s) = &mut e.suivi
         {
+            self.atelier.serie.a_ecrire |=
+                s.info.etat != Etat::NonVerifiee || s.info.approbation.is_some();
             s.info.etat = Etat::NonVerifiee;
             s.info.approbation = None;
+        }
+    }
+
+    fn ecrire_les_sauts(&mut self, ctx: &egui::Context, c: &Partage) {
+        if std::mem::take(&mut self.atelier.serie.a_ecrire) {
+            self.sauvegarder(ctx, c, false);
         }
     }
 }
@@ -298,6 +328,41 @@ mod tests {
             ]
         );
         assert!(usages(&etapes, 4).is_empty());
+    }
+
+    /// Sauter dix étapes ne laisse pas dix versions presque identiques : le brouillon s'écrit
+    /// une fois, quand la série s'arrête, et seulement si un saut y change quelque chose.
+    #[test]
+    fn une_serie_d_etapes_sautees_n_ecrit_qu_un_brouillon() {
+        use super::super::numeros::tests::{Banc, etape};
+        let t = &tr().actualisation;
+        for (fin, sauts) in [(t.passer, 3), (t.suspendre, 2), (t.arreter, 2)] {
+            let mut b = Banc::nouveau("sauts", (1..=3).map(|n| etape(n, &[])).collect());
+            let c = b.c.clone();
+            let versions = || versions::catalogue(&c).unwrap().len();
+            let mut f = crate::composants::banc::Fenetre::nouvelle();
+            b.valider();
+            // Une première série, puis une seconde qui ne change plus rien.
+            for _ in 0..2 {
+                b.d.actualiser(None);
+                let mut passe = |ui: &mut egui::Ui| {
+                    b.d.suivre_actualisation(ui.ctx(), &c);
+                    while b.d.en_cours() {
+                        b.d.suivre_version(&b.inventaire, &c);
+                    }
+                };
+                let boutons = std::iter::repeat_n(t.passer, sauts);
+                for bouton in boutons.chain((sauts < 3).then_some(fin)) {
+                    // Une fenêtre modale se mesure avant de se montrer.
+                    f.passe(vec![], &mut passe);
+                    f.cliquer(bouton, &mut passe);
+                }
+                assert_eq!(versions(), 2, "{fin}");
+            }
+            let etats: Vec<_> = b.d.etapes.iter().map(Etape::etat).collect();
+            assert_eq!(etats[..2], [Etat::NonVerifiee; 2], "{fin}");
+            assert_eq!(etats[2] == Etat::NonVerifiee, sauts == 3, "{fin}");
+        }
     }
 
     /// La fenêtre s'ouvre avant la nouvelle prise, donc presque vide. Elle prend quand même la

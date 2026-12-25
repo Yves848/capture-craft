@@ -274,6 +274,7 @@ fn champ(ui: &mut egui::Ui, t: &str, v: &mut String) -> bool {
         }
         ui.add(
             egui::TextEdit::singleline(v)
+                .id_salt(("classement", t))
                 .hint_text(indice)
                 .desired_width(ui.available_width().max(42.)),
         )

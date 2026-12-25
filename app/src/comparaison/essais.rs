@@ -263,6 +263,7 @@ impl Comparaison {
             if ui
                 .add(
                     egui::TextEdit::singleline(&mut self.essais.nom)
+                        .id_salt("nom-de-l-essai")
                         .hint_text(t.nom_essai)
                         .char_limit(120)
                         .desired_width(165.),

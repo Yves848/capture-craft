@@ -158,6 +158,7 @@ impl Dialogue {
                         if ui
                             .add(
                                 egui::TextEdit::multiline(&mut b.texte)
+                                    .id_salt(("texte-fusionne", i))
                                     .desired_width(f32::INFINITY)
                                     .desired_rows(3),
                             )

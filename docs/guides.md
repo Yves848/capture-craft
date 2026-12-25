@@ -77,14 +77,21 @@ Dans l’éditeur, le menu de **Copier** propose **Actualiser la capture**. Dans
 brouillon, **Actualiser la capture** concerne une étape. **Actualiser la série**
 prépare une file d’identifiants. Suspendre permet de reprendre la série dans le
 dialogue. Sauter laisse l’étape non vérifiée. Après chaque prise acceptée, un
-nouveau brouillon garde le résultat. Les révisions déjà écrites restent disponibles.
+nouveau brouillon garde le résultat. Les étapes sautées s’écrivent ensemble, dans un seul
+brouillon, quand la série s’arrête ou se suspend. Les révisions déjà écrites restent
+disponibles.
 
 Choisis une image, colle-la ou reprends la zone de cette étape. En cas de doute
 sur l’écran, refais la sélection ou annule. Les objets viennent du document en
 cours. Si la source était aplatie, on ne peut pas retrouver les objets qu’elle
-contenait. À dimensions exactement doubles ou moitié, les coordonnées sont
-reportées à la nouvelle échelle. Un cadrage que le document ne permet pas
-de reprendre doit être corrigé avant la nouvelle prise.
+contenait. Un cadrage que le document ne permet pas de reprendre doit être corrigé avant
+la nouvelle prise.
+
+D’un écran à 1× à un écran à 2×, les annotations doublent avec l’image, dans un sens comme
+dans l’autre, même si la zone retracée a quelques pixels de plus ou de moins. L’échelle vient
+des densités des deux captures. À défaut, elle se déduit des dimensions, et l’application
+demande de la vérifier. **Échelle des annotations** la corrige. Les objets déjà replacés à la
+main restent alors en place.
 
 À côté de **Créer la révision**, une ligne dit ce qui manque encore, par exemple le
 nombre d’objets à vérifier.
@@ -208,6 +215,10 @@ pendant une prise attend son tour. Le logiciel n’essaie jamais de photographie
 pour en extraire la fenêtre. La liste de fenêtres et les gestes servent uniquement
 à la session. Les prises ne suivent aucune destination automatique.
 
+Chaque geste reçoit un numéro et une flèche, à la même taille apparente sur tous les écrans.
+Ils se posent à côté de la cible, là où ils couvrent le moins de texte et de contours, et la
+pointe s’arrête au bord du libellé. Dans une interface très dense, relis leur place.
+
 **Arrêter et relire** conserve les gestes en mémoire. Les numéros permettent de
 les parcourir. **Lire le nom de la commande** cherche localement un intitulé
 courant et isolé près du clic. Le nom d’un menu courant peut être proposé avec
@@ -232,13 +243,17 @@ Quand l’image change, sélectionne-la de nouveau et revois la conclusion.
 Dans **Comparer avant et après**, marque une zone stricte pour la commande
 concernée et les zones à ignorer pour les données dynamiques. Clique sur
 **Garder les zones strictes et ignorées** pour conserver ces règles. Le lecteur
-compare la fenêtre entière, au pixel près, en excluant les zones ignorées.
+compare la fenêtre entière, au pixel près, en excluant les zones ignorées. Le cadre,
+l’ombre, les numéros et les flèches de la notice ne se comparent pas.
 La zone stricte ne peut pas chevaucher une exclusion.
 
 **Chercher un message dans le résultat** lit uniquement l’illustration protégée.
 Une ligne isolée comme « Fichier prêt » ou « Accès refusé » peut être proposée
-si la reconnaissance locale est disponible. **Utiliser ce message** la reprend,
-**Ignorer** l’écarte.
+si la reconnaissance locale est disponible. Un extrait encadre l’endroit où elle a été
+lue : une notification d’une autre application s’y reconnaît. **Utiliser ce message** la
+reprend, **Ignorer** l’écarte. Le résultat n’est marqué comme observé que si le texte est
+dans la zone stricte. Ailleurs, ou sans zone, le texte est repris et la réponse reste non
+vérifiée : choisis toi-même **Réponse observée** ou **Erreur observée**.
 Une attente et une réponse inconnue restent signalées comme non vérifiées.
 Le dépannage est un texte indépendant de la consigne.
 
@@ -263,10 +278,15 @@ l’action.
 La lecture manuelle ne demande aucune autorisation de capture. Pour comparer
 une image de résultat, ouvre **Vérifier une fenêtre**, choisis une fenêtre et
 vérifie sa position, ses dimensions et son échelle. **Vérifier une seule fois**
-donne accès à cette fenêtre entière pour cette comparaison. La vérification
-est indisponible pour une sélection partielle. En cas d’identité incertaine,
-de changement de taille, de refus ou d’absence de prise ciblée, réponds à la
-main. Même en cas de correspondance, toi seul choisis la suite.
+donne accès à cette fenêtre entière pour cette comparaison. Une capture de fenêtre
+convient telle quelle comme image du résultat. Une zone tracée à la main convient si elle
+suit le bord de la fenêtre à un ou deux points près. La vérification est indisponible pour
+une sélection partielle.
+
+La vérification s’arrête et dit pourquoi si la fenêtre est couverte, a bougé, a changé de
+taille, d’échelle ou de titre, si sa taille n’est pas celle du guide, ou si un masque couvre
+l’image du résultat hors d’une zone ignorée. Réponds alors à la main. Même en cas de
+correspondance, toi seul choisis la suite.
 
 Le fichier privé `progression.json` ne garde que les identifiants du guide,
 de la révision, des étapes visitées et de l’étape courante, les indices de

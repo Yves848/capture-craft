@@ -91,6 +91,21 @@ impl Geste {
                 .any(|s| s == nom.to_lowercase()))
         .then(|| nom.to_owned())
     }
+    /// Le nom de la commande cliquée, lu dans l'image, puis dans son seul libellé.
+    fn nommer(&self, lire: impl Fn(&ImageRvba) -> Vec<LigneLue>) -> Option<String> {
+        let image = self.image.as_ref()?;
+        self.libelle(&lire(image)).or_else(|| {
+            let echelle = crate::cadres::echelle_de_la_capture(image.densite()).clamp(1., 3.);
+            let zone = placement::libelle(image, self.pixels(self.de), echelle)?;
+            let mut lignes = lire(&crate::capture::geometrie::rogner(image, zone).ok()?);
+            for l in &mut lignes {
+                l.cadre[0] += zone.x as f32;
+                l.cadre[1] += zone.y as f32;
+            }
+            // Tout le libellé doit être cette commande : une seule ligne, sans rien d'autre.
+            (lignes.len() == 1).then(|| self.libelle(&lignes))?
+        })
+    }
     fn annoter(&self, numero: u32, styles: &Styles) -> Result<Prise, String> {
         let image = self.image.as_ref().ok_or(tr().procedure.sans_image)?;
         let mut p = Prise::image(image)?;
@@ -99,40 +114,39 @@ impl Geste {
         let de = self.pixels(self.de);
         let vers = self.pixels(self.vers);
         let [w, h] = self.taille;
-        let echelle = (image.densite().map_or(1., |d| d.ppp() as f32 / 96.)).clamp(1., 3.);
+        let echelle = crate::cadres::echelle_de_la_capture(image.densite()).clamp(1., 3.);
         let taille = (n.taille_d_etape() * echelle)
             .min(w / 3.)
             .min(h / 3.)
             .max(1.);
-        let marge = taille * 0.8;
-        let centre = Point::new(
-            (de.x
-                + if de.x > w * 0.5 {
-                    -taille * 2.
-                } else {
-                    taille * 2.
-                })
-            .clamp(marge.min(w / 2.), (w - marge).max(w / 2.)),
-            (de.y
-                + if de.y > h * 0.5 {
-                    -taille * 1.6
-                } else {
-                    taille * 1.6
-                })
-            .clamp(marge.min(h / 2.), (h - marge).max(h / 2.)),
-        );
         let mut trace = f.trait_();
         trace.epaisseur *= echelle;
-        let (depart, fin) = if self.glissement() {
-            (de, vers)
+        let gabarit = placement::Gabarit {
+            echelle,
+            taille,
+            epaisseur: trace.epaisseur,
+        };
+        // Trop petite pour y chercher une place, l'image reçoit le numéro au plus près.
+        let au_plus_pres = || {
+            let marge = taille * 0.8;
+            let cote = |v: f32, max: f32, ecart: f32| {
+                (v + if v > max * 0.5 { -ecart } else { ecart })
+                    .clamp(marge.min(max / 2.), (max - marge).max(max / 2.))
+            };
+            Point::new(cote(de.x, w, taille * 2.), cote(de.y, h, taille * 1.6))
+        };
+        let (centre, (depart, fin)) = if self.glissement() {
+            let centre = placement::glissement(image, de, vers, &gabarit);
+            (centre.unwrap_or_else(au_plus_pres), (de, vers))
+        } else if let Some(r) = placement::clic(image, de, &gabarit) {
+            (r.centre, r.fleche)
         } else {
-            let dx = de.x - centre.x;
-            let dy = de.y - centre.y;
+            let centre = au_plus_pres();
+            let (dx, dy) = (de.x - centre.x, de.y - centre.y);
             let k = (taille * 0.55 / dx.hypot(dy).max(1.)).min(0.35);
-            (
-                Point::new(centre.x + dx * k, centre.y + dy * k),
-                Point::new(de.x - dx * k * 0.65, de.y - dy * k * 0.65),
-            )
+            let depart = Point::new(centre.x + dx * k, centre.y + dy * k);
+            let fin = Point::new(de.x - dx * k * 0.65, de.y - dy * k * 0.65);
+            (centre, (depart, fin))
         };
         if (fin.x - depart.x).hypot(fin.y - depart.y) > 2. {
             p.document.annotations.push(Annotation::Fleche {
@@ -253,7 +267,7 @@ fn photographier(cible: Cible, attendue: Weak<()>) -> Receiver<Result<ImageRvba,
         let _tour = TOUR.lock().unwrap_or_else(PoisonError::into_inner);
         // La session s'est arrêtée entre-temps : plus rien ne se photographie.
         if attendue.upgrade().is_some() {
-            let _ = tx.send(ciblee::prise(&cible));
+            let _ = tx.send(ciblee::prise_a_annoter(&cible));
         }
     });
     pixels
@@ -614,7 +628,7 @@ impl Session {
                                 }
                             }
                             if choisie && ui.button(t.prendre).clicked() {
-                                match ciblee::prise(f) {
+                                match ciblee::prise_a_annoter(f) {
                                     Ok(image) => {
                                         self.manuelle = Some(Arc::new(image));
                                         self.message = None;
@@ -700,7 +714,9 @@ impl Session {
             });
         }
         ui.add(
-            egui::TextEdit::singleline(&mut self.groupes[i].legende).desired_width(f32::INFINITY),
+            egui::TextEdit::singleline(&mut self.groupes[i].legende)
+                .id_salt(("geste", i))
+                .desired_width(f32::INFINITY),
         );
         let suivant = self.groupes.get(i + 1);
         let lier = suivant.is_some_and(|b| self.groupes[i].lier(b));
@@ -724,11 +740,9 @@ impl Session {
             } else {
                 if g.image.is_some() && !g.glissement() && ui.button(t.proposer).clicked() {
                     let langue = c.langue_du_texte();
-                    let nom = g
-                        .image
-                        .as_ref()
-                        .and_then(|i| crate::lecture::lire_les_mots(i, langue.as_deref()).ok())
-                        .and_then(|l| g.libelle(&l));
+                    let nom = g.nommer(|i| {
+                        crate::lecture::lire_les_mots(i, langue.as_deref()).unwrap_or_default()
+                    });
                     self.message = nom.is_none().then(|| t.aucun.to_owned());
                     self.groupes[i].gestes[0].nom = nom;
                 }
@@ -945,6 +959,265 @@ mod tests {
             assert!(g.libelle(&[l.clone()]).is_none());
         }
     }
+    /// Le moteur saute souvent un texte blanc sur un bouton coloré, ou le colle à la ligne d'à
+    /// côté. Le libellé visé se relit seul, sur le fond de son bouton.
+    #[test]
+    fn un_libelle_blanc_sur_un_bouton_colore_se_lit_seul() {
+        let elements = [
+            Element::Texte([30., 90.], "Taille : 14 Ko"),
+            Element::Bouton([300., 80., 140., 40.], "Fermer"),
+        ];
+        let ligne = |texte: &str, l: f32, h: f32| LigneLue {
+            texte: texte.into(),
+            cadre: [0., 0., l, h],
+            mots: vec![],
+        };
+        for k in [1., 2.] {
+            let (image, _) = ecran(k, [500., 200.], &elements);
+            let g = |x, y| Geste::nouveau(Arc::new(image.clone()), [x, y], [x, y], 1);
+            // L'image entière : une ligne qui mêle le champ et le bouton. Le bouton seul : son nom.
+            let lire = |i: &ImageRvba| {
+                let (l, h) = (i.largeur() as f32, i.hauteur() as f32);
+                let bleu = i
+                    .octets()
+                    .chunks(4)
+                    .filter(|p| p[..3] == [48, 98, 220])
+                    .count();
+                let seul = bleu as f32 > l * h * 0.4 && l < 90. * k && h < 30. * k;
+                vec![ligne(
+                    if seul {
+                        "Fermer"
+                    } else {
+                        "Taille : 14 Ko Fermer"
+                    },
+                    l,
+                    h,
+                )]
+            };
+            assert_eq!(g(0.74, 0.5).nommer(lire).as_deref(), Some("Fermer"), "{k}×");
+            // Une valeur de champ ne devient pas une commande.
+            assert_eq!(g(0.1, 0.5).nommer(lire), None, "{k}×");
+        }
+    }
+    enum Element {
+        /// Un fond, son cadre, et son libellé, centré.
+        Bouton([f32; 4], &'static str),
+        /// Une rangée de menu, sans contour, sur le fond du menu.
+        Option([f32; 4], &'static str),
+        Texte([f32; 2], &'static str),
+        Fond([f32; 4]),
+    }
+    /// Un écran d'essai à `k` pixels par point, et l'encre de chacun de ses textes.
+    fn ecran(
+        k: f32,
+        [l, h]: [f32; 2],
+        elements: &[Element],
+    ) -> (ImageRvba, Vec<ccraft_coeur::RectPx>) {
+        use serde_json::json;
+        let (lp, hp) = ((l * k).round() as u32, (h * k).round() as u32);
+        let fond = [245, 246, 250, 255].repeat((lp * hp) as usize);
+        let mut p = Prise::image(&ImageRvba::new(lp, hp, fond).unwrap()).unwrap();
+        let (mut aplats, mut textes) = (vec![], vec![]);
+        for e in elements {
+            let mut aplat = |[x, y, l, h]: [f32; 4], teinte: &str| {
+                let zone = json!({ "x": x * k, "y": y * k, "largeur": l * k, "hauteur": h * k });
+                aplats.push(json!({ "type": "rectangle", "zone": zone, "fond": teinte }));
+            };
+            let mut texte = |[x, y]: [f32; 2], t: &str, teinte: &str| {
+                textes.push(json!({
+                    "type": "texte", "position": [x * k, y * k], "texte": t,
+                    "taille": 15. * k, "graisse": "normale", "couleur": teinte
+                }));
+            };
+            match e {
+                Element::Bouton(z, t) => {
+                    aplat(*z, "#3062dc");
+                    // Centré à l'œil : une lettre fait environ huit points de large.
+                    let large = t.chars().count() as f32 * 8.;
+                    let place = [z[0] + (z[2] - large) / 2., z[1] + z[3] / 2. - 9.];
+                    texte(place, t, "#ffffff");
+                }
+                Element::Option([x, y, _, h], t) => {
+                    texte([x + 14., y + h / 2. - 9.], t, "#1a1a1a");
+                }
+                Element::Texte(p, t) => texte(*p, t, "#1a1a1a"),
+                Element::Fond(z) => aplat(*z, "#ffffff"),
+            }
+        }
+        let mut rendre = |objets: Vec<serde_json::Value>| {
+            p.document.annotations = serde_json::from_value(objets.into()).unwrap();
+            let boites: Vec<_> = p.document.annotations.iter().map(|a| a.boite()).collect();
+            (p.origine().unwrap().aplatir(&p.document).unwrap(), boites)
+        };
+        let rang = aplats.len();
+        let (sans, _) = rendre(aplats.clone());
+        let (avec, boites) = rendre(aplats.into_iter().chain(textes).collect());
+        let encres = boites[rang..].iter().map(|b| {
+            let b = b.unwrap();
+            let mut encre = [u32::MAX, u32::MAX, 0, 0];
+            for y in (b.y.max(0.) as u32)..((b.y + b.hauteur) as u32 + 1).min(hp) {
+                for x in (b.x.max(0.) as u32)..((b.x + b.largeur) as u32 + 1).min(lp) {
+                    if sans.pixel(x, y) != avec.pixel(x, y) {
+                        let [a, b, c, d] = encre;
+                        encre = [a.min(x), b.min(y), c.max(x), d.max(y)];
+                    }
+                }
+            }
+            let [x, y, c, d] = encre;
+            ccraft_coeur::RectPx {
+                x,
+                y,
+                largeur: c + 1 - x,
+                hauteur: d + 1 - y,
+            }
+        });
+        let encres = encres.collect();
+        let ppp = f64::from(k) * crate::plateforme::PPP_DE_BASE;
+        let densite = (k > 1.).then(|| ccraft_coeur::Densite::depuis_ppp(ppp));
+        (avec.avec_densite(densite.flatten()), encres)
+    }
+
+    /// 109.2 : à 1× comme à 2×, le numéro et la flèche ont la même taille apparente, et aucun
+    /// ne couvre un texte : ni le libellé visé, ni l'option voisine, ni une phrase à côté.
+    #[test]
+    fn les_reperes_suivent_la_densite_et_laissent_les_textes_lisibles() {
+        use Element::{Bouton, Fond, Option, Texte};
+        let boutons = vec![
+            Texte([30., 20.], "Commandes du jour"),
+            Texte([30., 90.], "Client : Camille Exemple"),
+            Texte([30., 130.], "Total : 128,40 €"),
+            Texte([30., 170.], "Statut : en attente depuis ce matin"),
+            Bouton([500., 90., 140., 40.], "Exporter"),
+            Bouton([500., 150., 140., 40.], "Archiver"),
+            Bouton([640., 260., 100., 40.], "Suite"),
+        ];
+        let mut menus = vec![
+            Texte([200., 90.], "Client : Camille Exemple"),
+            Texte([200., 130.], "Total : 128,40 €"),
+            Bouton([20., 20., 100., 34.], "Format"),
+            Fond([20., 60., 150., 130.]),
+            Fond([560., 60., 170., 124.]),
+        ];
+        let noms = ["Tableur", "Document PDF", "Texte brut", "Image"];
+        for (i, nom) in noms.into_iter().enumerate() {
+            menus.push(Option([20., 65. + 30. * i as f32, 150., 30.], nom));
+        }
+        for (i, nom) in noms.into_iter().take(3).enumerate() {
+            menus.push(Option([560., 65. + 38. * i as f32, 170., 38.], nom));
+        }
+        let coin = vec![
+            Bouton([0., 0., 90., 34.], "Fichier"),
+            Bouton([92., 0., 90., 34.], "Edition"),
+            Bouton([184., 0., 90., 34.], "Format"),
+            Texte([12., 60.], "Aucun document ouvert pour le moment"),
+        ];
+        type Cibles = Vec<(&'static str, [f32; 2])>;
+        let ecrans: [(Vec<Element>, Cibles); 3] = [
+            (
+                boutons,
+                vec![
+                    ("bouton", [570., 110.]),
+                    ("bouton du dessous", [570., 170.]),
+                    ("bouton au bord", [690., 280.]),
+                    ("lien dans une phrase", [90., 180.]),
+                ],
+            ),
+            (
+                menus,
+                vec![
+                    ("option du menu de gauche", [70., 110.]),
+                    ("première option", [610., 84.]),
+                    ("option du milieu", [610., 122.]),
+                    ("dernière option", [610., 160.]),
+                ],
+            ),
+            (coin, vec![("bouton au coin", [45., 17.])]),
+        ];
+        let styles = Styles::default();
+        let attendue = styles
+            .reglages_de(Outil::Numero, &Reglages::default())
+            .taille_d_etape();
+        let taille = [740., 300.];
+        let essayer = |k: f32, elements: &[Element], cibles: &[(&str, [f32; 2])]| {
+            let (image, textes) = ecran(k, taille, elements);
+            let image = Arc::new(image);
+            let mut defauts = vec![];
+            for (nom, [x, y]) in cibles {
+                let mut defaut = |quoi: String| defauts.push(format!("{nom}, {k}× : {quoi}"));
+                let de = [x / taille[0], y / taille[1]];
+                let g = Geste::nouveau(image.clone(), de, de, 1);
+                let p = g.annoter(3, &styles).unwrap();
+                let rendu = p.origine().unwrap().aplatir(&p.document).unwrap();
+                for z in &textes {
+                    let couverts = (z.y..z.y + z.hauteur)
+                        .flat_map(|y| (z.x..z.x + z.largeur).map(move |x| (x, y)))
+                        .filter(|&(x, y)| {
+                            let (a, b) = (image.pixel(x, y), rendu.pixel(x, y));
+                            (0..3).map(|i| a[i].abs_diff(b[i]) as u32).sum::<u32>() > 40
+                        })
+                        .count();
+                    if couverts > 0 {
+                        defaut(format!("{couverts} px de texte couverts"));
+                    }
+                }
+                for a in &p.document.annotations {
+                    match a {
+                        Annotation::Etape {
+                            taille: t, centre, ..
+                        } => {
+                            if (t - attendue * k).abs() > 0.1 {
+                                defaut(format!("numéro de {t} px"));
+                            }
+                            let r = t / 2.;
+                            let (l, h) = (image.largeur() as f32, image.hauteur() as f32);
+                            if centre.x < r || centre.y < r || centre.x > l - r || centre.y > h - r
+                            {
+                                defaut("numéro coupé".into());
+                            }
+                        }
+                        // La flèche dit encore de quoi elle parle.
+                        Annotation::Fleche { vers, .. } => {
+                            let loin = (vers.x / k - x).hypot(vers.y / k - y);
+                            // De tous les textes, elle touche presque le sien, pas le voisin.
+                            let a = |z: &ccraft_coeur::RectPx, x: f32, y: f32| {
+                                let (g, h) = (z.x as f32 / k, z.y as f32 / k);
+                                let (d, b) = (g + z.largeur as f32 / k, h + z.hauteur as f32 / k);
+                                (x - x.clamp(g, d)).hypot(y - y.clamp(h, b))
+                            };
+                            let mut ecarts: Vec<_> = textes
+                                .iter()
+                                .map(|z| (a(z, *x, *y), a(z, vers.x / k, vers.y / k)))
+                                .collect();
+                            ecarts.sort_by(|a, b| a.0.total_cmp(&b.0));
+                            let voisin = ecarts[1..].iter().map(|e| e.1).fold(f32::MAX, f32::min);
+                            if ecarts[0].1 * 1.5 > voisin {
+                                defaut(format!(
+                                    "pointe à {:.0} points de son libellé, {voisin:.0} du voisin",
+                                    ecarts[0].1
+                                ));
+                            }
+                            if loin > 85. {
+                                defaut(format!("pointe à {loin:.0} points"));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            defauts
+        };
+        let defauts: Vec<String> = std::thread::scope(|s| {
+            let essayer = &essayer;
+            let fils: Vec<_> = [1., 2.]
+                .into_iter()
+                .flat_map(|k| ecrans.iter().map(move |(e, c)| (k, e, c)))
+                .map(|(k, e, c)| s.spawn(move || essayer(k, e, c)))
+                .collect();
+            fils.into_iter().flat_map(|f| f.join().unwrap()).collect()
+        });
+        assert!(defauts.is_empty(), "{defauts:#?}");
+    }
+
     #[test]
     fn aucune_prise_en_pause_ni_apres_arret() {
         for phase in [Phase::Pause, Phase::Relecture] {

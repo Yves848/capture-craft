@@ -181,7 +181,11 @@ impl Inspecteur {
             ui.push_id(i, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     choisir(ui, &mut nuance.couleur);
-                    ui.add(egui::TextEdit::singleline(&mut nuance.nom).desired_width(96.));
+                    ui.add(
+                        egui::TextEdit::singleline(&mut nuance.nom)
+                            .id_salt("nom-de-la-nuance")
+                            .desired_width(96.),
+                    );
                     for (id, nom, ok) in [
                         (0, "↑", i > 0),
                         (1, "↓", i + 1 < n),

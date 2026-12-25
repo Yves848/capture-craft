@@ -7,6 +7,7 @@ fn champ(ui: &mut egui::Ui, nom: &str, s: &mut String) {
         let mut v = s.clone();
         let champ = ui.add(
             egui::TextEdit::singleline(&mut v)
+                .id_salt(("studio", nom))
                 .desired_width(152.)
                 .char_limit(56),
         );
@@ -167,7 +168,7 @@ impl Atelier {
         });
         let f = &mut s.formats[self.format];
         let ancien = f.nom.clone();
-        champ(ui, t.nom, &mut f.nom);
+        ui.push_id("format", |ui| champ(ui, t.nom, &mut f.nom));
         if f.nom != ancien {
             for v in &mut s.variantes {
                 if v.cle.format == ancien {
@@ -180,6 +181,7 @@ impl Atelier {
         ui.horizontal_wrapped(|ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut self.code)
+                    .id_salt("code-de-la-langue")
                     .desired_width(76.)
                     .char_limit(20)
                     .hint_text("en"),
@@ -517,7 +519,11 @@ impl Atelier {
             if b.nature.texte() {
                 ui.label(format!("{} · {}", nom(b.nature), k.langue));
                 if ui
-                    .add(egui::TextEdit::multiline(&mut contenu.texte).desired_rows(2))
+                    .add(
+                        egui::TextEdit::multiline(&mut contenu.texte)
+                            .id_salt("texte-du-bloc")
+                            .desired_rows(2),
+                    )
                     .changed()
                 {
                     contenu.confirme = false;
@@ -662,13 +668,21 @@ impl Atelier {
                         ui.weak(t.mise_en_scene);
                     }
                     if b.decor == Decor::Navigateur {
-                        ui.add(egui::TextEdit::singleline(&mut b.adresse).hint_text(t.adresse));
+                        ui.add(
+                            egui::TextEdit::singleline(&mut b.adresse)
+                                .id_salt("adresse-du-bloc")
+                                .hint_text(t.adresse),
+                        );
                     }
                     ui.checkbox(&mut b.remplir, t.rogner);
                 }
             }
             if ui
-                .add(egui::TextEdit::singleline(&mut contenu.alternatif).hint_text(t.alternative))
+                .add(
+                    egui::TextEdit::singleline(&mut contenu.alternatif)
+                        .id_salt("texte-alternatif")
+                        .hint_text(t.alternative),
+                )
                 .changed()
             {
                 contenu.confirme = false;

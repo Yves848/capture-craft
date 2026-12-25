@@ -85,7 +85,7 @@ impl Dialogue {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::{actualisation::Prise, bibliotheque::Bibliotheque};
     use ccraft_coeur::{
@@ -93,7 +93,7 @@ mod tests {
         guide::parcours::{Observation, Reference},
     };
 
-    fn etape(numero: u32, dessines: &[u32]) -> Etape {
+    pub fn etape(numero: u32, dessines: &[u32]) -> Etape {
         let teinte = 40 * numero as u8;
         let image = ImageRvba::new(120, 80, [teinte, 90, 30, 255].repeat(120 * 80)).unwrap();
         let mut p = Prise::image(&image).unwrap();
@@ -117,15 +117,15 @@ mod tests {
         e
     }
 
-    struct Banc {
+    pub struct Banc {
         dir: PathBuf,
-        c: Partage,
-        inventaire: Inventaire,
-        d: Dialogue,
+        pub c: Partage,
+        pub inventaire: Inventaire,
+        pub d: Dialogue,
     }
 
     impl Banc {
-        fn nouveau(nom: &str, etapes: Vec<Etape>) -> Self {
+        pub fn nouveau(nom: &str, etapes: Vec<Etape>) -> Self {
             let dir = std::env::temp_dir().join(format!("{}-{nom}", versions::identifiant()));
             let c = Partage::depuis(Ok(dir.join("prive/configuration.json")));
             let mut b = Self {
@@ -150,7 +150,7 @@ mod tests {
             self.d.ouvrir_version(v, &self.inventaire);
             Ok(())
         }
-        fn valider(&mut self) {
+        pub fn valider(&mut self) {
             for e in &mut self.d.etapes {
                 assert!(e.suivi.as_mut().unwrap().info.valider());
             }

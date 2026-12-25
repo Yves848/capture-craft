@@ -211,7 +211,7 @@ impl Atelier {
             .take()
             .filter(|(i, _)| *i == etat.actif)
             .map_or_else(|| etat.extrait().nom.clone(), |(_, n)| n);
-        let champ = ui.text_edit_singleline(&mut nom);
+        let champ = ui.add(egui::TextEdit::singleline(&mut nom).id_salt("nom-de-l-extrait"));
         if champ.has_focus() {
             self.vue.nom = Some((etat.actif, nom))
         } else if champ.lost_focus() {

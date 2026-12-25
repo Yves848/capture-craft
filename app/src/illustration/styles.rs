@@ -153,6 +153,7 @@ impl Catalogue {
         }
         ui.add(
             egui::TextEdit::singleline(&mut self.nom)
+                .id_salt("nom-du-style")
                 .hint_text(t.nom)
                 .char_limit(64),
         );

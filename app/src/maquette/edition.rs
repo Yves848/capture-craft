@@ -69,6 +69,7 @@ fn propriete(ui: &mut egui::Ui, o: &mut Operation, candidats: &[Candidat]) {
         }
         ui.add(
             egui::TextEdit::multiline(&mut o.texte)
+                .id_salt("libelle-de-la-retouche")
                 .desired_width(f32::INFINITY)
                 .desired_rows(2)
                 .hint_text(t.libelle),
@@ -252,6 +253,7 @@ impl Atelier {
             if ui
                 .add(
                     egui::TextEdit::singleline(&mut self.projet.variantes[self.active].nom)
+                        .id_salt("nom-de-la-variante")
                         .desired_width(92.),
                 )
                 .changed()
@@ -454,11 +456,13 @@ impl Atelier {
             let propose = e.titre_propose(en());
             ui.add(
                 egui::TextEdit::singleline(&mut e.titre)
+                    .id_salt("titre-du-ticket")
                     .hint_text(propose)
                     .desired_width(f32::INFINITY),
             );
             ui.add(
                 egui::TextEdit::multiline(&mut e.description)
+                    .id_salt("description-du-ticket")
                     .desired_rows(3)
                     .desired_width(f32::INFINITY),
             );
@@ -472,6 +476,7 @@ impl Atelier {
             if ui
                 .add(
                     egui::TextEdit::multiline(&mut liste)
+                        .id_salt("liste-du-ticket")
                         .desired_rows(3)
                         .desired_width(f32::INFINITY),
                 )

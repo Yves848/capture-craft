@@ -581,6 +581,7 @@ impl Travail {
                 modifie |= ui
                     .add(
                         egui::TextEdit::singleline(&mut p.roles[j])
+                            .id_salt(("role", j))
                             .hint_text(t.personnalise)
                             .char_limit(48),
                     )
@@ -603,6 +604,7 @@ fn champ(ui: &mut egui::Ui, nom: &str, champ: &mut Champ, p: &Politique, finalis
         && ui
             .add(
                 egui::TextEdit::singleline(&mut champ.brut)
+                    .id_salt(("exemple", nom))
                     .desired_width(f32::INFINITY)
                     .char_limit(2048),
             )

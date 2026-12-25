@@ -123,6 +123,21 @@ pub fn prise(cible: &Cible) -> Result<ImageRvba, String> {
     isoler(cible, None)
 }
 
+/// La fenêtre entière et la densité de son écran : les repères qu'on y pose en prennent la
+/// taille.
+pub fn prise_a_annoter(cible: &Cible) -> Result<ImageRvba, String> {
+    let echelle = natif::dimensions_cible(cible).map(|(_, k)| k);
+    Ok(dense(prise(cible)?, echelle))
+}
+
+/// À 1×, l'image ne porte pas de densité, comme toute capture (ADR 0028).
+fn dense(image: ImageRvba, echelle: Option<f64>) -> ImageRvba {
+    let ppp = echelle
+        .filter(|k| *k > 1.)
+        .map(|k| k * crate::plateforme::PPP_DE_BASE);
+    image.avec_densite(ppp.and_then(ccraft_coeur::Densite::depuis_ppp))
+}
+
 /// La fenêtre entière, lue pour cette `zone` seulement : notre panneau peut la couvrir ailleurs.
 pub fn prise_autour(cible: &Cible, zone: [f64; 4]) -> Result<ImageRvba, String> {
     isoler(cible, Some(zone))
@@ -149,6 +164,19 @@ fn isoler(cible: &Cible, zone: Option<[f64; 4]>) -> Result<ImageRvba, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 109.2 : sans densité, le numéro d'une étape prise à 2× paraît deux fois trop petit.
+    #[test]
+    fn une_fenetre_a_annoter_garde_la_densite_de_son_ecran() {
+        let ppp = |echelle| {
+            let image = ImageRvba::new(4, 4, vec![255; 64]).unwrap();
+            dense(image, echelle).densite().map(|d| d.ppp().round())
+        };
+        assert_eq!(ppp(Some(2.)), Some(2. * crate::plateforme::PPP_DE_BASE));
+        assert_eq!(ppp(Some(1.)), None);
+        assert_eq!(ppp(None), None);
+    }
+
     #[test]
     fn couverture_disparition_et_reutilisation_d_un_identifiant_suspendent_la_session() {
         let a = Cible {
@@ -179,6 +207,71 @@ mod tests {
         ));
         assert!(!visible(&a, &[a.clone(), a.clone()]));
         assert!(prise(&a).is_err());
+    }
+
+    /// 114.2, 114.7 : ce qui arrête la vérification l'arrête toujours, et dit maintenant quoi.
+    #[test]
+    fn chaque_changement_depuis_l_accord_a_sa_raison() {
+        let cible = Cible {
+            id: "1".into(),
+            pid: 3,
+            application: "boutique".into(),
+            titre: "Boutique".into(),
+            cadre: [20., 60., 700., 420.],
+        };
+        let p = Perimetre {
+            cible: cible.clone(),
+            pixels: [700, 420],
+            echelle: 1.,
+        };
+        let dans = |cadre| Cible {
+            cadre,
+            ..cible.clone()
+        };
+        let mesure = Some(([700, 420], 1.));
+        assert_eq!(p.empechement(std::slice::from_ref(&cible), mesure), None);
+        let notification = Cible {
+            id: "2".into(),
+            pid: 0,
+            cadre: [600., 40., 300., 80.],
+            ..cible.clone()
+        };
+        let reprise = Cible {
+            pid: 9,
+            ..cible.clone()
+        };
+        let renommee = Cible {
+            titre: "Boutique (2)".into(),
+            ..cible.clone()
+        };
+        for (pile, mesure, attendu) in [
+            (
+                vec![notification, cible.clone()],
+                mesure,
+                Empechement::Couverte,
+            ),
+            (
+                vec![dans([21., 60., 700., 420.])],
+                mesure,
+                Empechement::Deplacee,
+            ),
+            (
+                vec![dans([20., 60., 700., 421.])],
+                mesure,
+                Empechement::Redimensionnee,
+            ),
+            (
+                vec![cible.clone()],
+                Some(([1400, 840], 2.)),
+                Empechement::Echelle,
+            ),
+            (vec![], mesure, Empechement::Fermee),
+            (vec![reprise], mesure, Empechement::Fermee),
+            (vec![renommee], mesure, Empechement::Autre),
+            (vec![cible.clone()], None, Empechement::Illisible),
+        ] {
+            assert_eq!(p.empechement(&pile, mesure), Some(attendu));
+        }
     }
 
     /// Une fenêtre en plein écran passe forcément sous le panneau : il ne gêne que sur la zone
@@ -247,18 +340,70 @@ impl Perimetre {
             echelle,
         })
     }
-    pub fn controler(self) -> Option<ImageRvba> {
-        if factice() || natif::dimensions_cible(&self.cible)? != (self.pixels, self.echelle) {
-            return None;
+    pub fn controler(self) -> Result<ImageRvba, Empechement> {
+        if factice() {
+            return Err(Empechement::Illisible);
         }
-        let image = prise(&self.cible).ok()?;
-        if [image.largeur(), image.hauteur()] != self.pixels
-            || natif::dimensions_cible(&self.cible)? != (self.pixels, self.echelle)
-        {
-            return None;
+        let intacte = || {
+            let mesure = natif::dimensions_cible(&self.cible);
+            match self.empechement(&natif::cibles(), mesure) {
+                Some(e) => Err(e),
+                None => Ok(()),
+            }
+        };
+        intacte()?;
+        // Refusée malgré tout : ce qui a changé pendant la prise se dit mieux que « illisible ».
+        let image = prise(&self.cible).or_else(|_| {
+            intacte()?;
+            Err(Empechement::Illisible)
+        })?;
+        intacte()?;
+        if [image.largeur(), image.hauteur()] != self.pixels {
+            return Err(Empechement::Illisible);
         }
-        Some(image)
+        Ok(image)
     }
+
+    /// Ce qui a changé depuis l'accord, `pile` allant de la fenêtre de devant à celle du fond.
+    fn empechement(&self, pile: &[Cible], mesure: Option<([u32; 2], f64)>) -> Option<Empechement> {
+        let c = &self.cible;
+        let actuelle = pile.iter().find(|f| f.id == c.id && f.pid == c.pid);
+        let Some(actuelle) = actuelle else {
+            return Some(Empechement::Fermee);
+        };
+        if actuelle.cadre[2..] != c.cadre[2..] {
+            return Some(Empechement::Redimensionnee);
+        }
+        if actuelle.cadre != c.cadre {
+            return Some(Empechement::Deplacee);
+        }
+        match mesure {
+            Some((_, echelle)) if echelle != self.echelle => return Some(Empechement::Echelle),
+            Some((pixels, _)) if pixels != self.pixels => {
+                return Some(Empechement::Redimensionnee);
+            }
+            Some(_) => {}
+            None => return Some(Empechement::Illisible),
+        }
+        if actuelle != c {
+            return Some(Empechement::Autre);
+        }
+        obstacle(c, None, pile, std::process::id()).map(|_| Empechement::Couverte)
+    }
+}
+
+/// Pourquoi une fenêtre choisie ne se prend plus. L'ordre est celui des textes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Empechement {
+    Couverte,
+    Deplacee,
+    Redimensionnee,
+    Echelle,
+    Fermee,
+    /// Le même cadre, sous un autre titre ou une autre application.
+    Autre,
+    /// Le système n'a pas donné l'image.
+    Illisible,
 }
 
 /// Vérifie les deux coins avant de lier le suivi à cette seule fenêtre.

@@ -296,14 +296,22 @@ impl Interface {
         }
         if self.onglet == Onglet::Preparer {
             ui.strong(t.dossier);
-            let mut change = ui.text_edit_singleline(&mut d.titre).changed();
+            let mut change = ui
+                .add(egui::TextEdit::singleline(&mut d.titre).id_salt("titre-de-la-relecture"))
+                .changed();
             ui.separator();
             ui.strong(t.nom);
             let v = &mut d.vues[self.vue];
-            change |= ui.text_edit_singleline(&mut v.nom).changed();
+            change |= ui
+                .add(egui::TextEdit::singleline(&mut v.nom).id_salt("nom-de-la-vue"))
+                .changed();
             ui.label(t.legende);
             change |= ui
-                .add(egui::TextEdit::multiline(&mut v.legende).desired_rows(2))
+                .add(
+                    egui::TextEdit::multiline(&mut v.legende)
+                        .id_salt("legende-de-la-vue")
+                        .desired_rows(2),
+                )
                 .changed();
             if change {
                 self.modifier(d)

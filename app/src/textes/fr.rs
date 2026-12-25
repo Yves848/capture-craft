@@ -782,6 +782,12 @@ pub static TEXTES: Textes = Textes {
         suivant: "Suivant",
         legende: "Les exclusions restent visibles. Vérifie les masques de chaque capture séparément.",
         incompatible: "Dimensions différentes. Vérifie le cadrage ou essaie l’alignement automatique.",
+        cadrage: |[l, h], [lb, hb]| {
+            format!(
+                "Cadrages différents : à la même échelle, « Après » mesure {lb} × {hb} px au lieu de {l} × {h}. Reprends la même zone, ou compare côte à côte."
+            )
+        },
+        sans_ressemblance: "Les images ne se ressemblent pas assez pour être recalées. Reprends la même zone, ou compare côte à côte.",
         attente: "Calcul des écarts…",
         verdicts: [
             "Identique",
@@ -800,6 +806,8 @@ pub static TEXTES: Textes = Textes {
             "La zone stricte exige les pixels d’origine à la même échelle",
             "Trop de régions distinctes",
             "Image trop grande",
+            "Cadrages différents",
+            "Les densités ne sont pas du simple au double. Reprends la capture à la même échelle, ou compare côte à côte.",
         ],
         exporter: "Exporter le rapport PNG…",
         exporte: "Rapport exporté",
@@ -2308,6 +2316,7 @@ pub static TEXTES: Textes = Textes {
         prive: "La capture confidentielle reste en mémoire. Aucun guide ne peut la conserver.",
         consigne: "Consigne",
         echelle: "Échelle des annotations",
+        echelle_a_verifier: "Aucune densité ne la confirme. Vérifie la taille des objets.",
         lot: "Actualiser la série",
         suspendre: "Suspendre",
         reprendre: "Reprendre la série",
@@ -2427,6 +2436,10 @@ pub static TEXTES: Textes = Textes {
         charge: "Chargement en cours",
         aucun: "Aucune réponse certaine. Décris ce que tu observes.",
         controle: "La suggestion reste à confirmer. Un clic seul ne prouve pas le résultat.",
+        texte_dans_la_zone: "Il se trouve dans la zone stricte.",
+        texte_hors_zone: "Il est hors de la zone stricte. Il peut venir d’une autre application.",
+        texte_sans_zone: "Il peut venir d’une autre application. Vérifie sa place dans l’image, ou trace une zone stricte.",
+        texte_repris: "Texte repris. La réponse reste non vérifiée : indique toi-même ce que tu as observé.",
         adopter: "Utiliser ce message",
         manque: "La destination de ce choix n’existe plus.",
         impasse: "Ce parcours ne permet pas de sortir.",
@@ -2454,6 +2467,24 @@ pub static TEXTES: Textes = Textes {
         verifier: "Vérifier une fenêtre…",
         confirmer: "Vérifier une seule fois",
         portee: "Toute la fenêtre choisie sera capturée une seule fois. La comparaison reste en mémoire.",
+        sans_fenetre: "Aucune fenêtre à proposer.",
+        empechements: [
+            "La fenêtre est couverte, même en partie. Dégage-la et recommence.",
+            "La fenêtre a bougé depuis ton accord. Choisis-la à nouveau.",
+            "La fenêtre a changé de taille depuis ton accord. Choisis-la à nouveau.",
+            "L’échelle de l’écran a changé depuis ton accord. Choisis à nouveau la fenêtre.",
+            "La fenêtre a été fermée. Rouvre-la et recommence.",
+            "La fenêtre a changé de titre depuis ton accord. Choisis-la à nouveau.",
+            "Le système n’a pas donné l’image de cette fenêtre.",
+        ],
+        sans_reference: "L’image du résultat manque dans cette version du guide.",
+        reference_masquee: "Un masque couvre une partie de l’image du résultat : elle ne se compare pas.",
+        autre_taille: |[a, b], [c, d]| {
+            format!(
+                "Tailles différentes : {a} × {b} px dans le guide, {c} × {d} px pour cette fenêtre."
+            )
+        },
+        rien_a_comparer: "Les zones gardées dans le guide ne laissent rien à comparer.",
         impossible: "Vérification impossible. Indique la réponse à la main.",
         different: "Résultat inconnu. Indique la réponse à la main.",
         correspond: "L’image correspond au résultat attendu.",
@@ -3745,7 +3776,7 @@ pub static TEXTES: Textes = Textes {
         etape_retiree: "étape retirée",
 
         guides: "Guides et versions",
-        guide_invalide: "Guide incomplet ou modifié. Vérifie les fichiers de cette révision.",
+        guide_invalide: "Guide incomplet ou modifié. Vérifie les fichiers de cette version.",
         prive: "Les guides sont indisponibles en mode Confidentiel.",
         validee: "Version validée",
         brouillon: "Brouillon",
@@ -3753,7 +3784,7 @@ pub static TEXTES: Textes = Textes {
         sauver: "Garder un brouillon",
         approuver: "Créer la version validée",
         revision_requise: "Vérifie chaque étape puis crée une version validée avant d’exporter.",
-        enregistre: "Nouvelle révision enregistrée dans tes guides privés.",
+        enregistre: "Nouvelle version enregistrée dans tes guides privés.",
         dupliquer: "Dupliquer cette étape",
         ajouter: "Ajouter une capture…",
         rattacher: "Rattacher…",

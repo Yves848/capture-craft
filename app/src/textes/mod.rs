@@ -1876,6 +1876,7 @@ pub struct Actualisation {
     pub prive: S,
     pub consigne: S,
     pub echelle: S,
+    pub echelle_a_verifier: S,
     pub lot: S,
     pub suspendre: S,
     pub reprendre: S,
@@ -1967,6 +1968,11 @@ pub struct LectureGuide {
     pub aucun: S,
     pub controle: S,
     /// Reprendre le message lu dans l’image du résultat.
+    /// D'où vient le message proposé : sa place dans l'image, par rapport à la zone choisie.
+    pub texte_dans_la_zone: S,
+    pub texte_hors_zone: S,
+    pub texte_sans_zone: S,
+    pub texte_repris: S,
     pub adopter: S,
     pub manque: S,
     pub impasse: S,
@@ -1994,6 +2000,14 @@ pub struct LectureGuide {
     pub verifier: S,
     pub confirmer: S,
     pub portee: S,
+    pub sans_fenetre: S,
+    /// Dans l'ordre de `ciblee::Empechement`.
+    pub empechements: [S; 7],
+    pub sans_reference: S,
+    pub reference_masquee: S,
+    /// Le contenu de l'image du guide, puis la fenêtre.
+    pub autre_taille: fn([u32; 2], [u32; 2]) -> String,
+    pub rien_a_comparer: S,
     pub impossible: S,
     pub different: S,
     pub correspond: S,
@@ -3200,11 +3214,14 @@ pub struct Comparaison {
     pub suivant: S,
     pub legende: S,
     pub incompatible: S,
+    /// La taille de la référence, puis celle de l'autre ramenée à la même échelle.
+    pub cadrage: fn([u32; 2], [u32; 2]) -> String,
+    pub sans_ressemblance: S,
     pub attente: S,
     pub verdicts: [S; 4],
     /// Entre deux propositions, à la place d'une régression.
     pub differences: S,
-    pub erreurs: [S; 9],
+    pub erreurs: [S; 11],
     pub exporter: S,
     pub exporte: S,
     pub original: S,

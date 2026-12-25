@@ -241,9 +241,11 @@ impl Atelier {
             return;
         }
         let entree = if self.mode == Mode::Journaux && x == 3 {
-            egui::TextEdit::multiline(&mut self.valeur).desired_rows(3)
+            egui::TextEdit::multiline(&mut self.valeur)
+                .id_salt("valeur-de-la-case")
+                .desired_rows(3)
         } else {
-            egui::TextEdit::singleline(&mut self.valeur)
+            egui::TextEdit::singleline(&mut self.valeur).id_salt("valeur-de-la-case")
         };
         let rep = ui.add(entree.desired_width(f32::INFINITY));
         let appliquer = rep.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));

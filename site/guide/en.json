@@ -603,8 +603,8 @@
       "titre": "Refresh images and Markdown",
       "intro": "Update a procedure after an interface change without losing text edits.",
       "etapes": [
-        "In the document, refresh the capture and supply the new image. Check masks first, then reposition each annotation. If a button named in the instruction has a new label, write the new one or keep the old one. In an illustration, each shape is marked in place, moved, ambiguous or missing. A standalone PNG has no editable objects.",
-        "In the draft, refresh the series. Pause if needed and revisit skipped steps. Relink the source if its identity is uncertain.",
+        "In the document, refresh the capture and supply the new image. Check masks first, then reposition each annotation. If a button named in the instruction has a new label, write the new one or keep the old one. In an illustration, each shape is marked in place, moved, ambiguous or missing. A standalone PNG has no editable objects. If the new screen has another pixel density, annotations are resized with the image. **Annotation scale** lets you correct this.",
+        "In the draft, refresh the series. Pause if needed and revisit skipped steps, which a single new draft keeps marked as unverified. Relink the source if its identity is uncertain.",
         "Reconcile the edited README with the new guide. Compare captions and manual additions. Links to a moved step follow it, and uncertain ones are flagged. Resolve conflicts before creating the revision."
       ],
       "note": "If the README changes after preview, review it again before exporting."
@@ -615,7 +615,7 @@
       "etapes": [
         "In guides and versions, choose to record a procedure. Authorise only the intended window, or start with library images and mark gestures manually.",
         "Click, then drag. Pause before sensitive forms. If the window is covered, moved or changes scale, check the target before resuming.",
-        "Stop recording. Supply an image for any gesture whose capture failed. Correct gestures and captions, create a draft and choose **Annotate** to move a number or redact a value."
+        "Stop recording. Each gesture has its number and arrow next to the target. Supply an image for any gesture whose capture failed. Correct gestures and captions, create a draft and choose **Annotate** to move a number or redact a value."
       ],
       "note": "Capture options depend on permissions. On Hyprland, use on-demand capture when offered or provide the images yourself."
     },
@@ -624,7 +624,7 @@
       "intro": "Guide the reader according to what appears after each action.",
       "etapes": [
         "Attach an expected result image to a step. Compare it with the starting image and exclude variable areas such as a clock.",
-        "Add concrete choices such as “File ready” and “Access denied”. Link the latter to a troubleshooting step.",
+        "Add concrete choices such as “File ready” and “Access denied”. When a message read in the image is suggested, look at the excerpt that shows where it is: it may come from a notification. Link the latter to a troubleshooting step.",
         "Provide a way back or an exit. Follow each branch in preview and repair broken links after deleting steps."
       ],
       "note": "Check Markdown separately if people will also read the guide outside the interactive reader."
@@ -635,7 +635,7 @@
       "etapes": [
         "Choose the language, then open the approved revision in the reader. Navigate with the arrows, choose the branch matching your screen and skip optional steps if needed.",
         "Pause and reopen the same revision to resume. Reading alone requires no screen capture permission.",
-        "To check an on-screen result, select the window and trigger a capture. If it moved, select it again."
+        "To check an on-screen result, select the window and trigger a capture. If the check stops, read the reason: the window is covered, has moved or has another size. Clear it or select it again."
       ],
       "note": "The comparison reports a possible match. You always perform the action yourself in the target window."
     },
@@ -733,7 +733,7 @@
       "titre": "Compare two captures",
       "intro": "Locate a change between two annotated renders.",
       "etapes": [
-        "In the library, select two images with **⌘** or **Ctrl** and click, then choose **Compare**. Check the side order and masks on each image.",
+        "In the library, select two images with **⌘** or **Ctrl** and click, then choose **Compare**. Check the side order and masks on each image. Between a 1× and a 2× screen, choose automatic alignment.",
         "Move the divider with left and right arrows. Try the overlay, zoom with the wheel and navigate changed regions with up and down.",
         "Set a strict region for a button and exclude the clock. Remove overlaps before drawing a conclusion, then export the report under a new name."
       ],

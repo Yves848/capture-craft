@@ -293,6 +293,7 @@ impl Atelier {
                                 ui.strong(t.explication);
                                 ui.add(
                                     egui::TextEdit::multiline(&mut a.texte)
+                                        .id_salt("explication")
                                         .code_editor()
                                         .desired_rows(16)
                                         .desired_width(f32::INFINITY),

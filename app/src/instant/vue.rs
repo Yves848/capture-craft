@@ -447,6 +447,7 @@ impl Atelier {
         if r.critere == Critere::Texte {
             ui.add(
                 egui::TextEdit::singleline(&mut r.texte)
+                    .id_salt("texte-attendu")
                     .char_limit(128)
                     .hint_text(t.lecture),
             );

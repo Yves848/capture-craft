@@ -344,7 +344,11 @@ impl Atelier {
         for (libelle, v) in [(t.nom, &mut f.nom), (t.categorie, &mut f.categorie)] {
             ui.horizontal_wrapped(|ui| {
                 ui.label(libelle);
-                ui.add(egui::TextEdit::singleline(v).desired_width(152.));
+                ui.add(
+                    egui::TextEdit::singleline(v)
+                        .id_salt(("modele", libelle))
+                        .desired_width(152.),
+                );
             });
         }
         let categorie = f.categorie.is_empty() || nom_rangeable(&f.categorie);

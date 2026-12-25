@@ -174,6 +174,37 @@ pub fn adapter(d: &mut Document, k: f32) {
     }
 }
 
+/// Ramène dans l'image ce que quelques pixels de moins en font sortir : la zone gardée, les
+/// repères, les cotes et les formes de l'illustration. Une image nettement plus petite reste
+/// refusée par le document : on montrerait autre chose que ce qu'il dit garder.
+pub fn border(d: &mut Document) {
+    let (l, h) = (d.origine.largeur, d.origine.hauteur);
+    let ramener = |z: &mut RectPx| {
+        z.x = z.x.min(l.saturating_sub(1));
+        z.y = z.y.min(h.saturating_sub(1));
+        z.largeur = z.largeur.min(l - z.x);
+        z.hauteur = z.hauteur.min(h - z.y);
+    };
+    if let Some(z) = &mut d.rognage {
+        ramener(z);
+    }
+    for objet in d.illustration.iter_mut().flat_map(|i| &mut i.objets) {
+        ramener(&mut objet.cadre);
+    }
+    if let Some(r) = &mut d.reperes {
+        for (valeurs, max) in [(&mut r.verticaux, l), (&mut r.horizontaux, h)] {
+            for v in valeurs {
+                *v = v.min(max as f32);
+            }
+        }
+    }
+    for c in &mut d.cotes {
+        for p in [&mut c.a, &mut c.b, &mut c.c] {
+            *p = [p[0].min(l), p[1].min(h)];
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Proposition {
     pub point: Point,

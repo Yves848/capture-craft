@@ -148,6 +148,15 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   (#117, #119).
 - **Actualiser la capture** signale un bouton qui a changé de nom et demande quoi faire de
   chaque citation (#120).
+- Une étape reprise sur un écran d’une autre densité garde ses annotations à la bonne taille,
+  et l’échelle se règle. L’alignement automatique marche entre 1× et 2×, et un refus dit
+  pourquoi (#99, #103, #104).
+- **Enregistreur de procédure** : numéros et flèches ont la même taille apparente sur tous les
+  écrans et évitent les textes. Un message proposé comme résultat montre où il a été lu, et ne
+  vaut preuve que dans la zone choisie (#109, #111).
+- **Suivre le guide** reconnaît une fenêtre capturée avec son cadre et son ombre. Un refus dit
+  sa raison (#114).
+- Un champ de texte garde le clavier quand un message apparaît ou s’efface au-dessus (#112).
 - Un préréglage modifié se propose aux illustrations qui le suivaient, sans rien changer
   seul (#118). Une version plus ancienne de l’application ne lit plus les préréglages une
   fois l’un d’eux modifié.

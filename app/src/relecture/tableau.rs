@@ -95,6 +95,7 @@ impl Interface {
             let b = &mut self.tableau;
             ui.add(
                 egui::TextEdit::singleline(&mut b.auteur)
+                    .id_salt("auteur-cherche")
                     .hint_text(t.participant)
                     .desired_width(95.),
             );
@@ -252,7 +253,11 @@ impl Interface {
             ui.separator();
         }
         ui.label(t.motif);
-        ui.add(egui::TextEdit::multiline(&mut b.motif).desired_rows(2));
+        ui.add(
+            egui::TextEdit::multiline(&mut b.motif)
+                .id_salt("motif")
+                .desired_rows(2),
+        );
         ui.horizontal_wrapped(|ui| {
             for (choix, label) in [
                 (Choix::Accepter, t.accepter),
@@ -270,9 +275,14 @@ impl Interface {
         ui.collapsing(t.historique, |ui| historique(ui, f));
         let mut repondre = false;
         ui.collapsing(t.repondre, |ui| {
-            ui.add(egui::TextEdit::singleline(&mut b.signature).hint_text(t.participant));
+            ui.add(
+                egui::TextEdit::singleline(&mut b.signature)
+                    .id_salt("signature")
+                    .hint_text(t.participant),
+            );
             ui.add(
                 egui::TextEdit::multiline(&mut b.reponse)
+                    .id_salt("reponse")
                     .hint_text(t.reponse)
                     .desired_rows(2),
             );

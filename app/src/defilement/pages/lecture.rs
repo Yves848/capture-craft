@@ -188,6 +188,7 @@ impl Lecture {
             ui.strong(t.suivi);
             ui.add(
                 egui::TextEdit::singleline(&mut self.requete)
+                    .id_salt("texte-cherche")
                     .hint_text(t.recherche)
                     .desired_width(f32::INFINITY),
             );

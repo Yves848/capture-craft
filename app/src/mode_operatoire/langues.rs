@@ -96,14 +96,19 @@ impl Edition {
                     ui.label(nom);
                     ui.add(
                         egui::TextEdit::multiline(champ)
+                            .id_salt(("traduction", nom))
                             .desired_rows(1)
                             .desired_width(f32::INFINITY),
                     );
                 }
                 v.choix.resize(p.choix.len(), String::new());
-                for (choix, nom) in p.choix.iter().zip(&mut v.choix) {
+                for (i, (choix, nom)) in p.choix.iter().zip(&mut v.choix).enumerate() {
                     ui.label(&choix.libelle);
-                    ui.add(egui::TextEdit::singleline(nom).desired_width(f32::INFINITY));
+                    ui.add(
+                        egui::TextEdit::singleline(nom)
+                            .id_salt(("choix-traduit", i))
+                            .desired_width(f32::INFINITY),
+                    );
                 }
                 let relue = v.valide(code, &info);
                 if v.sensible() {

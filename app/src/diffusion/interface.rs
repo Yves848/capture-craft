@@ -13,7 +13,11 @@ fn etat(e: Etat) -> &'static str {
 }
 fn champ(ui: &mut egui::Ui, label: &str, valeur: &mut String) {
     ui.label(label);
-    ui.add(egui::TextEdit::singleline(valeur).desired_width(f32::INFINITY));
+    ui.add(
+        egui::TextEdit::singleline(valeur)
+            .id_salt(("diffusion", label))
+            .desired_width(f32::INFINITY),
+    );
 }
 impl Atelier {
     pub fn afficher(&mut self, ui: &mut egui::Ui, c: &Partage) -> bool {

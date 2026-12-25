@@ -23,9 +23,11 @@ mod lecture;
 mod markdown;
 mod numeros;
 mod parcours;
+mod placement;
 mod procedure;
 mod restants;
 mod revision;
+mod verification;
 mod versions;
 use crate::{bibliotheque::Inventaire, configuration::Partage};
 use ccraft_coeur::guide::Etat;
@@ -337,6 +339,7 @@ impl Dialogue {
                             ui.add_enabled(
                                 !en_cours,
                                 egui::TextEdit::singleline(&mut self.titre)
+                                    .id_salt("titre-du-guide")
                                     .hint_text(t.titre_par_defaut)
                                     .desired_width(f32::INFINITY),
                             );
@@ -566,6 +569,7 @@ fn ligne(
             ui.add_enabled(
                 !en_cours,
                 egui::TextEdit::multiline(&mut etape.legende)
+                    .id_salt(("consigne", &etape.id))
                     .hint_text(t.invite_de_legende)
                     .desired_rows(2)
                     .desired_width(f32::INFINITY),

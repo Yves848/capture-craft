@@ -34,13 +34,9 @@ pub fn prendre(cible: Cible) -> Result<Prise, String> {
     }
     let perimetre = ciblee::Perimetre::proposer(actuelle).ok_or_else(erreur)?;
     let k = perimetre.echelle;
-    let image =
-        perimetre
-            .controler()
-            .ok_or_else(erreur)?
-            .avec_densite(ccraft_coeur::Densite::depuis_ppp(
-                k * plateforme::PPP_DE_BASE,
-            ));
+    let image = perimetre.controler().map_err(|_| erreur())?.avec_densite(
+        ccraft_coeur::Densite::depuis_ppp(k * plateforme::PPP_DE_BASE),
+    );
     Prise::image(&image)
 }
 fn echelle(i: &ImageRvba) -> f64 {

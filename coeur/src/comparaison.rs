@@ -3,7 +3,7 @@
 
 use crate::{
     Alignement, Annotation, Couleur, Document, Graisse, ImageRvba, OrigineChargee, Point, Rect,
-    RectPx, Trace,
+    RectPx, Trace, echelle::echelle,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -101,6 +101,18 @@ pub struct Bilan {
     pub regions: Vec<Ecart>,
 }
 
+impl Bilan {
+    /// Les pixels de la candidate pour un de la référence : 1, 2 ou 0,5. Le rapport des
+    /// tailles s'en écarte quand la zone a été retracée à la main.
+    pub fn facteur(&self) -> f32 {
+        match self.transformation.reechelonnee {
+            false => 1.,
+            true if self.apres[0] > self.avant[0] => 2.,
+            true => 0.5,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Refus {
@@ -113,6 +125,10 @@ pub enum Refus {
     ZoneStricteIncomparable,
     TropDeRegions,
     TropGrand,
+    /// À la même échelle, les deux images ne montrent pas la même zone.
+    Cadrage,
+    /// Le passage d'une densité à l'autre n'est pas du simple au double.
+    Densite,
 }
 
 impl std::fmt::Display for Refus {
@@ -131,6 +147,12 @@ impl std::fmt::Display for Refus {
             }
             Self::TropDeRegions => "trop de régions distinctes, vérifier le cadrage",
             Self::TropGrand => "image trop grande pour cette opération",
+            Self::Cadrage => {
+                "à la même échelle, les deux images n’ont pas le même cadrage, reprendre la même zone"
+            }
+            Self::Densite => {
+                "seules des densités du simple au double se comparent, reprendre à la même échelle"
+            }
         })
     }
 }
@@ -187,13 +209,16 @@ fn couleur(image: &ImageRvba, x: u32, y: u32) -> [u8; 4] {
     if p[3] == 0 { [0; 4] } else { p }
 }
 
-pub(crate) fn ramener(b: &ImageRvba, [l, h]: [u32; 2]) -> Result<ImageRvba, Refus> {
+/// L'image doublée, ou réduite de moitié par une moyenne prémultipliée par l'alpha, posée au
+/// coin d'une image de cette taille. Ce qui dépasse tombe, ce qui manque reste transparent.
+pub(crate) fn ramener(b: &ImageRvba, [l, h]: [u32; 2], doubler: bool) -> Result<ImageRvba, Refus> {
     let mut pixels = Vec::with_capacity(l as usize * h as usize * 4);
-    // Seuls les rapports entiers 1:2 et 2:1 confirmés par les densités
-    // sont acceptés. En réduction, moyenne prémultipliée par l'alpha.
+    let [lb, hb] = a_l_echelle(dimensions(b), doubler);
     for y in 0..h {
         for x in 0..l {
-            if b.largeur() < l {
+            if x >= lb || y >= hb {
+                pixels.extend_from_slice(&[0; 4]);
+            } else if doubler {
                 pixels.extend_from_slice(&couleur(b, x / 2, y / 2));
             } else {
                 let mut sommes = [0u32; 4];
@@ -216,6 +241,102 @@ pub(crate) fn ramener(b: &ImageRvba, [l, h]: [u32; 2]) -> Result<ImageRvba, Refu
     }
     ImageRvba::new(l, h, pixels).map_err(|_| Refus::Dimensions)
 }
+
+/// Une rangée impaire n'a pas de moitié : elle reste sans correspondance.
+fn a_l_echelle([l, h]: [u32; 2], doubler: bool) -> [u32; 2] {
+    if doubler {
+        [l.saturating_mul(2), h.saturating_mul(2)]
+    } else {
+        [l / 2, h / 2]
+    }
+}
+
+/// Le décalage de `b` par rapport à `a`, prises à deux densités ou retracées à la main. Le
+/// système ne lisse pas le texte pareil d'une densité à l'autre : les contours se rapprochent
+/// donc sans devoir être égaux. Un décalage n'est rendu que s'il est net.
+pub fn caler(a: &ImageRvba, b: &ImageRvba, zones: &[Zone]) -> Result<(i32, i32), Refus> {
+    let ([l, h], [lb, hb]) = (dimensions(a), dimensions(b));
+    let ignore = |x, y| {
+        let point = RectPx {
+            x,
+            y,
+            largeur: 1,
+            hauteur: 1,
+        };
+        zones
+            .iter()
+            .any(|z| z.regle == Regle::Ignoree && intersectent(z.cadre, point))
+    };
+    let opaque = |p: [u8; 4]| {
+        // La transparence compte comme une teinte : une ombre ne vaut pas un fond noir.
+        [p[0], p[1], p[2]].map(|c| (u32::from(c) * u32::from(p[3]) / 255) as i32)
+    };
+    let ecart =
+        |p: [i32; 3], q: [i32; 3]| (0..3).map(|i| (p[i] - q[i]).unsigned_abs()).sum::<u32>();
+    let mut points = Vec::new();
+    for y in 1..h {
+        for x in 1..l {
+            let p = opaque(couleur(a, x, y));
+            let voisins = [couleur(a, x - 1, y), couleur(a, x, y - 1)].map(opaque);
+            if voisins.iter().any(|q| ecart(p, *q) > CONTOUR) && !ignore(x, y) {
+                points.push((x as i32, y as i32, p));
+            }
+        }
+    }
+    if points.len() < 32 {
+        return Err(Refus::CalageIncertain);
+    }
+    let points: Vec<_> = points
+        .iter()
+        .step_by(points.len().div_ceil(4096))
+        .copied()
+        .collect();
+    // L'écart moyen des contours, entre 0 et `PLAFOND`. Un point tombé hors de `b` ne compte
+    // pas, mais un décalage qui en perd un quart n'explique plus l'image.
+    let score = |dx: i32, dy: i32| {
+        let (mut somme, mut vus) = (0u64, 0u64);
+        for &(x, y, p) in &points {
+            let (u, v) = (x + dx, y + dy);
+            if u >= 0 && v >= 0 && u < lb as i32 && v < hb as i32 {
+                somme += u64::from(ecart(p, opaque(couleur(b, u as u32, v as u32))).min(PLAFOND));
+                vus += 1;
+            }
+        }
+        (vus as usize * 4 >= points.len() * 3).then(|| somme as f64 / vus as f64)
+    };
+    let r = 32.min(l.min(h) / 5) as i32;
+    let mut notes = Vec::with_capacity(((2 * r + 1) * (2 * r + 1)) as usize);
+    for dy in -r..=r {
+        for dx in -r..=r {
+            if let Some(n) = score(dx, dy) {
+                notes.push((n, dx.abs() + dy.abs(), dx, dy));
+            }
+        }
+    }
+    notes.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    let Some(&(mieux, _, dx, dy)) = notes.first() else {
+        return Err(Refus::CalageIncertain);
+    };
+    let second = notes
+        .iter()
+        .find(|n| (n.2 - dx).abs().max((n.3 - dy).abs()) > 1)
+        .map_or(f64::from(PLAFOND), |n| n.0);
+    if mieux > ACCORD || second < mieux * NETTETE + 1. {
+        return Err(Refus::CalageIncertain);
+    }
+    Ok((dx, dy))
+}
+
+/// Un bord, en somme des écarts des trois composantes.
+const CONTOUR: u32 = 60;
+/// Au-delà, deux pixels sont simplement différents.
+const PLAFOND: u32 = 300;
+/// L'écart moyen toléré aux contours. Mesuré sur quatre écrans pris à 1× et à 2×, retracés de
+/// quatre façons : de 58 à 76 pour le même écran, 119 au moins pour un autre.
+const ACCORD: f64 = 100.;
+/// De combien le deuxième décalage doit être plus mauvais : 1,56 fois au moins pour le même
+/// écran, 1,24 au plus pour un autre.
+const NETTETE: f64 = 1.35;
 
 /// Un déplacement global doit expliquer des détails répartis sur l'image.
 /// L'égalité à l'origine reste le choix par défaut quand seul un objet bouge.
@@ -314,34 +435,50 @@ pub fn comparer(a: &ImageRvba, b: &ImageRvba, regles: &Regles) -> Result<Bilan, 
     let reechelonnee = avant != apres;
     let candidate = b;
     let ramenee;
+    let mut doubler = false;
+    let mut certaine = false;
     let b = if reechelonnee {
-        let [lb, hb] = apres;
-        let rapport = lb as f64 / l as f64;
-        if regles.calage != Calage::Automatique
-            || (rapport != 2. && rapport != 0.5)
-            || hb as f64 / h as f64 != rapport
-            || !a
-                .densite()
-                .zip(b.densite())
-                .is_some_and(|(da, db)| (db.ppp() / da.ppp() - rapport).abs() < 0.01)
-        {
+        if regles.calage != Calage::Automatique {
             return Err(Refus::Dimensions);
         }
-        ramenee = ramener(b, avant)?;
+        let e = echelle(a.into(), b.into());
+        if e.k != 1. && e.k != 2. && e.k != 0.5 {
+            return Err(Refus::Densite);
+        }
+        if e.k == 1. || !e.meme_cadrage {
+            return Err(Refus::Cadrage);
+        }
+        doubler = e.k == 0.5;
+        // Une densité et des tailles exactes suffisent. Sans elles, les images doivent
+        // elles-mêmes montrer qu'elles se correspondent.
+        certaine = (a.densite().is_some() || b.densite().is_some())
+            && if doubler {
+                a_l_echelle(apres, true) == avant
+            } else {
+                a_l_echelle(avant, true) == apres
+            };
+        ramenee = ramener(b, a_l_echelle(apres, doubler), doubler)?;
         &ramenee
     } else {
         b
     };
     let (dx, dy) = match regles.calage {
         Calage::Aucun => (0, 0),
-        // Ramenée à 2×, une image à 1× répète chaque pixel : décalée d'un pixel, elle se
-        // ressemble autant qu'à sa place, et le calage paraît douteux. Le déplacement se
-        // cherche donc à la plus petite des deux tailles, dans un sens comme dans l'autre.
-        Calage::Automatique if apres[0] < avant[0] => {
-            let reduite = ramener(a, apres)?;
-            let zones: Vec<_> = regles.zones.iter().map(Zone::reduite).collect();
-            let (dx, dy) = translation(&reduite, candidate, &zones)?;
-            (dx * 2, dy * 2)
+        Calage::Automatique if reechelonnee => {
+            // Ramenée à 2×, une image à 1× répète chaque pixel : décalée d'un pixel, elle se
+            // ressemble autant qu'à sa place. Le déplacement se cherche donc à la plus petite
+            // des deux tailles, dans un sens comme dans l'autre.
+            let trouve = if doubler {
+                let reduite = ramener(a, a_l_echelle(avant, false), false)?;
+                let zones: Vec<_> = regles.zones.iter().map(Zone::reduite).collect();
+                caler(&reduite, candidate, &zones).map(|(dx, dy)| (dx * 2, dy * 2))
+            } else {
+                caler(a, b, &regles.zones)
+            };
+            match trouve {
+                Err(_) if certaine => (0, 0),
+                trouve => trouve?,
+            }
         }
         Calage::Automatique => translation(a, b, &regles.zones)?,
         Calage::Manuel { dx, dy } => (dx, dy),
@@ -351,11 +488,19 @@ pub fn comparer(a: &ImageRvba, b: &ImageRvba, regles: &Regles) -> Result<Bilan, 
         dy,
         reechelonnee,
     };
+    // Ce que les deux images montrent toutes les deux, dans le repère de la référence.
+    let [lb, hb] = dimensions(b);
+    let commune = |cote: u32, autre: u32, d: i32| {
+        let debut = d.saturating_neg().max(0) as u32;
+        let fin = (i64::from(autre) - i64::from(d)).clamp(0, i64::from(cote)) as u32;
+        (debut, fin.saturating_sub(debut))
+    };
+    let ((x, largeur), (y, hauteur)) = (commune(l, lb, dx), commune(h, hb, dy));
     let intersection = RectPx {
-        x: dx.saturating_neg().max(0) as u32,
-        y: dy.saturating_neg().max(0) as u32,
-        largeur: l.saturating_sub(dx.unsigned_abs()),
-        hauteur: h.saturating_sub(dy.unsigned_abs()),
+        x,
+        y,
+        largeur,
+        hauteur,
     };
     let commun = u64::from(intersection.largeur) * u64::from(intersection.hauteur);
     if commun == 0 {
@@ -678,7 +823,7 @@ pub fn rapport(
     let t = bilan.transformation;
     let ramenee;
     let b = if t.reechelonnee {
-        ramenee = ramener(b, bilan.avant).map_err(|e| e.to_string())?;
+        ramenee = ramener(b, bilan.avant, bilan.facteur() < 1.).map_err(|e| e.to_string())?;
         &ramenee
     } else {
         b
@@ -1043,6 +1188,62 @@ mod tests {
             let bilan = comparer(a, b, &r).unwrap();
             let t = bilan.transformation;
             assert_eq!((t.dx, t.dy, bilan.differents), (dx, dy, 0));
+        }
+    }
+
+    const COMMANDE: [&str; 4] = [
+        "Commande 4821",
+        "Casque audio",
+        "Étui rigide",
+        "Total 129,90",
+    ];
+    fn morceau(i: &ImageRvba, x: u32, y: u32, largeur: u32, hauteur: u32) -> ImageRvba {
+        let pixels = (y..y + hauteur)
+            .flat_map(|v| (x..x + largeur).flat_map(move |u| i.pixel(u, v)))
+            .collect();
+        ImageRvba::new(largeur, hauteur, pixels)
+            .unwrap()
+            .avec_densite(i.densite())
+    }
+    fn auto(seuil_pourcent: f64) -> Regles {
+        Regles {
+            calage: Calage::Automatique,
+            seuil_pourcent,
+            ..Default::default()
+        }
+    }
+
+    /// 99.6 : une capture à 1× ne dit pas sa densité. Celle à 2× et les tailles suffisent.
+    #[test]
+    fn une_prise_a_1x_sans_densite_se_compare_a_la_meme_a_2x() {
+        let une = ecran(1, &COMMANDE, 280., 0., 0.).avec_densite(None);
+        let deux = ecran(2, &COMMANDE, 280., 0., 0.);
+        for (a, b) in [(&une, &deux), (&deux, &une)] {
+            let bilan = comparer(a, b, &auto(6.)).unwrap();
+            assert_eq!(bilan.verdict, Verdict::AccepteAvecEcarts, "{bilan:?}");
+            assert!(bilan.transformation.reechelonnee);
+        }
+    }
+
+    /// 99.6 : la zone retracée à la main se retrouve, déplacée et de quelques pixels plus
+    /// grande ou plus petite.
+    #[test]
+    fn une_zone_retracee_a_2x_se_recale_sur_celle_a_1x() {
+        let une = morceau(&ecran(1, &COMMANDE, 280., 0., 0.), 12, 10, 370, 230).avec_densite(None);
+        let deux = ecran(2, &COMMANDE, 280., 0., 0.);
+        for (x, y, l, h, dx, dy) in [
+            (20, 16, 744, 463, 2, 2),
+            (28, 22, 736, 457, -2, -1),
+            (24, 20, 741, 460, 0, 0),
+        ] {
+            let b = comparer(&une, &morceau(&deux, x, y, l, h), &auto(8.)).unwrap();
+            let t = b.transformation;
+            assert_eq!((t.dx, t.dy, t.reechelonnee), (dx, dy, true), "{x}, {y}");
+            assert_eq!(b.verdict, Verdict::AccepteAvecEcarts, "{}", b.pourcentage);
+            // La même paire, dans l'autre sens.
+            let b = comparer(&morceau(&deux, x, y, l, h), &une, &auto(8.)).unwrap();
+            let t = b.transformation;
+            assert_eq!((t.dx, t.dy), (-2 * dx, -2 * dy), "{x}, {y}");
         }
     }
 

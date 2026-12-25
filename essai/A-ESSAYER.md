@@ -48,11 +48,20 @@ Chaque ligne dit sur quel système elle se regarde.
   juste avant, et rien ne bouge d'un pixel. Il se décalait d'une ligne.
 - **PC et Mac : l'arrêt imprévu.** Rien à provoquer. Si l'outil s'arrête tout seul, il revient et
   l'accueil le dit ; joins `incidents.log`, rangé à côté de la configuration.
-
 - **PC et Mac : un nombre à virgule.** Dans **Mesurer**, **Étalonner**, tape `1,5`. Il compte ;
   il était ignoré sans un mot.
 - **PC et Mac : une liste.** Ouvre n'importe quelle liste déroulante : le choix courant est blanc sur
   bleu, il se lit.
+- **PC et Mac : une très longue capture.** Ouvre dans l'éditeur une capture en défilant de plus de
+  10 000 pixels de haut. Elle s'affiche en entier et se parcourt sans à-coup ; elle restait sur une
+  roue sans fin.
+- **PC et Mac : quitter sans perdre.** Dans la bibliothèque, tape une note dans **Classer** sans
+  l'appliquer, puis **Quitter** depuis le menu de l'icône. La bibliothèque passe devant et dit ce
+  qui se perdrait. Un second **Quitter** quitte.
+- **PC et Mac : un modèle de visuel.** Studio, onglet **Charte** : enregistre un modèle, duplique-le,
+  puis repars de lui. La composition de départ ne change pas.
+- **PC et Mac : un bouton recopié.** **Retoucher une copie**, **Fond uni** sur un bouton arrondi avec
+  une icône : le fond change, ni ses coins ni son icône.
 
 ## Un geste par atelier, quand tu en ouvres un
 

@@ -85,6 +85,7 @@ impl Atelier {
             ui.label(t.groupe);
             ui.add(
                 egui::TextEdit::singleline(&mut self.bureau.nom)
+                    .id_salt("nom-du-groupe")
                     .char_limit(64)
                     .desired_width(145.),
             );

@@ -1318,6 +1318,15 @@ pub fn question(ui: &mut Ui, posee: &mut bool, question: &str, oui: &str, non: &
     accord
 }
 
+/// Une place dont l'identité ne dépend pas de ce qui la précède. Un nombre n'a pas d'identité à
+/// lui dans egui : sous un message qui apparaît, il perdrait le clavier au milieu de la frappe,
+/// ou la souris au milieu d'un glisser.
+pub fn fixe<R>(ui: &mut Ui, nom: &str, contenu: impl FnOnce(&mut Ui) -> R) -> R {
+    let id = ui.scope_id().with(nom);
+    ui.scope_builder(egui::UiBuilder::new().scope_id(id), contenu)
+        .inner
+}
+
 /// Une fenêtre simulée, pour les tests qui cliquent et tapent.
 #[cfg(test)]
 pub mod banc {
@@ -1477,5 +1486,65 @@ pub mod banc {
             }
             self.passe(vec![], &mut contenu);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    /// 112.2 : sans identité à lui, un champ de texte prend un numéro d'ordre. Un message qui
+    /// apparaît ou s'efface au-dessus le décale : le clavier est perdu, et les lettres suivantes
+    /// avec. Chaque champ de l'application se nomme donc.
+    #[test]
+    fn chaque_champ_de_texte_garde_le_clavier_quand_un_message_bouge() {
+        fn relever(dossier: &Path, sans_nom: &mut Vec<String>) {
+            for e in std::fs::read_dir(dossier).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    relever(&p, sans_nom);
+                    continue;
+                }
+                if p.extension().is_none_or(|x| x != "rs") {
+                    continue;
+                }
+                let source = std::fs::read_to_string(&p).unwrap();
+                for (motif, nomme) in [
+                    (["TextEdit::", "singleline("].concat(), true),
+                    (["TextEdit::", "multiline("].concat(), true),
+                    (["text_edit_", "singleline("].concat(), false),
+                    (["text_edit_", "multiline("].concat(), false),
+                ] {
+                    for (i, _) in source.match_indices(&motif) {
+                        // L'argument, puis ce qui le suit aussitôt.
+                        let mut ouvertes = 1;
+                        let suite = &source[i + motif.len()..];
+                        let fin = suite.find(|c| {
+                            ouvertes += match c {
+                                '(' => 1,
+                                ')' => -1,
+                                _ => 0,
+                            };
+                            ouvertes == 0
+                        });
+                        let apres = suite[fin.unwrap() + 1..].trim_start();
+                        if !nomme || !(apres.starts_with(".id(") || apres.starts_with(".id_salt("))
+                        {
+                            let ligne = source[..i].lines().count();
+                            sans_nom.push(format!("{}:{ligne}", p.display()));
+                        }
+                    }
+                }
+            }
+        }
+        let mut sans_nom = Vec::new();
+        relever(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut sans_nom,
+        );
+        assert!(
+            sans_nom.is_empty(),
+            "champs sans identité, à nommer par `.id_salt(…)` : {sans_nom:#?}"
+        );
     }
 }

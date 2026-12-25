@@ -26,6 +26,7 @@ fn champ(ui: &mut egui::Ui, nom: &str, s: &mut String) -> bool {
         ui.label(nom);
         ui.add(
             egui::TextEdit::singleline(s)
+                .id_salt(("mesures", nom))
                 .desired_width(135.)
                 .char_limit(56),
         )

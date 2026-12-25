@@ -15,6 +15,7 @@ use crate::{
 use ccraft_coeur::{
     Document, ImageRvba, RectPx, SortieDeLImage,
     comparaison::{self, Bilan, Calage, Refus, Regle, Regles, Verdict, Zone},
+    echelle::echelle,
 };
 use eframe::egui::{
     self, Color32, Frame, Key, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2,
@@ -111,7 +112,35 @@ fn erreur(e: Refus) -> &'static str {
         Refus::ZoneStricteIncomparable => 6,
         Refus::TropDeRegions => 7,
         Refus::TropGrand => 8,
+        Refus::Cadrage => 9,
+        Refus::Densite => 10,
     }]
+}
+
+/// Pourquoi les deux images ne se comparent pas, et ce qui reste possible. L'alignement
+/// automatique ne se conseille que s'il peut réussir.
+fn raison(e: Refus, [a, b]: [&ImageRvba; 2]) -> String {
+    let t = &tr().comparaison;
+    let taille = comparaison::dimensions;
+    if taille(a) == taille(b) {
+        return erreur(e).into();
+    }
+    let passage = echelle(a.into(), b.into());
+    let entiere = [1., 2., 0.5].contains(&passage.k);
+    match e {
+        Refus::Dimensions if entiere && passage.k != 1. && passage.meme_cadrage => {
+            t.incompatible.into()
+        }
+        Refus::Dimensions | Refus::Densite if !entiere => erreur(Refus::Densite).into(),
+        Refus::Dimensions | Refus::Cadrage => {
+            let ramene = |v: u32| (v as f32 / passage.k).round() as u32;
+            let [l, h] = taille(a);
+            let [lb, hb] = taille(b).map(ramene);
+            (t.cadrage)([l, h], [lb, hb])
+        }
+        Refus::CalageIncertain => t.sans_ressemblance.into(),
+        _ => erreur(e).into(),
+    }
 }
 
 struct Calcul {
@@ -578,11 +607,7 @@ impl Comparaison {
                     }
                     Some(Err(e)) => {
                         ui.colored_label(j.erreur, t.verdicts[3]);
-                        ui.label(if *e == Refus::Dimensions {
-                            t.incompatible
-                        } else {
-                            erreur(*e)
-                        });
+                        ui.label(raison(*e, self.sources.each_ref().map(|s| &*s.image)));
                     }
                     None if self.essais.invalide => {
                         ui.colored_label(j.erreur, t.verdicts[3]);
@@ -639,6 +664,7 @@ impl Comparaison {
             .resultat()
             .map(|b| b.transformation)
             .unwrap_or_default();
+        let facteur = self.resultat().map_or(1., Bilan::facteur);
         let taille = if transformation.reechelonnee {
             tailles[0]
         } else {
@@ -682,11 +708,7 @@ impl Comparaison {
                 }
             }
             let peintre = ui.painter().with_clip_rect(clip);
-            let echelle = if i == 1 && transformation.reechelonnee {
-                tailles[0].x / tailles[1].x
-            } else {
-                1.
-            };
+            let echelle = if i == 1 { 1. / facteur } else { 1. };
             let offset = if i == 1 {
                 Vec2::new(transformation.dx as f32, transformation.dy as f32)
             } else {
@@ -887,4 +909,48 @@ fn contour(p: &egui::Painter, r: Rect, c: Color32, s: String, choisi: bool) {
     let fond = Rect::from_min_size(at, g.size() + Vec2::new(8., 4.));
     p.rect_filled(fond, 3, c);
     p.galley(at + Vec2::new(4., 2.), g, Color32::BLACK);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 99.6 : « essaie l'alignement automatique » ne se dit ni quand il vient d'échouer, ni
+    /// quand il échouerait. Le refus donne sa vraie raison.
+    #[test]
+    fn un_refus_ne_conseille_l_alignement_que_s_il_peut_aboutir() {
+        let image = |l: u32, h: u32, ppp: Option<f64>| {
+            ImageRvba::new(l, h, [240, 242, 246, 255].repeat((l * h) as usize))
+                .unwrap()
+                .avec_densite(ppp.and_then(ccraft_coeur::Densite::depuis_ppp))
+        };
+        let une = image(690, 410, None);
+        let t = &tr().comparaison;
+        for (b, sans, avec) in [
+            (
+                image(1376, 822, Some(192.)),
+                t.incompatible.to_string(),
+                t.sans_ressemblance.to_string(),
+            ),
+            (
+                image(700, 300, None),
+                (t.cadrage)([690, 410], [700, 300]),
+                (t.cadrage)([690, 410], [700, 300]),
+            ),
+            (
+                image(1035, 615, Some(144.)),
+                erreur(Refus::Densite).into(),
+                erreur(Refus::Densite).into(),
+            ),
+        ] {
+            for (calage, attendu) in [(Calage::Aucun, sans), (Calage::Automatique, avec)] {
+                let regles = Regles {
+                    calage,
+                    ..Default::default()
+                };
+                let e = comparaison::comparer(&une, &b, &regles).unwrap_err();
+                assert_eq!(raison(e, [&une, &b]), attendu, "{calage:?} {e:?}");
+            }
+        }
+    }
 }

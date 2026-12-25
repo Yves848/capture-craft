@@ -186,6 +186,7 @@ impl Appli {
         if nb > 6 || !self.poste.filtre.is_empty() {
             ui.add(
                 TextEdit::singleline(&mut self.poste.filtre)
+                    .id_salt("filtre-des-objets")
                     .hint_text(t.filtrer)
                     .desired_width(f32::INFINITY)
                     .char_limit(90),

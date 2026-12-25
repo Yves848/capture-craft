@@ -356,6 +356,7 @@ impl Inspecteur {
         self.densite(ui);
         ui.add(
             egui::TextEdit::singleline(&mut self.selection.libelle)
+                .id_salt("libelle-de-la-cote")
                 .hint_text(t.libelle)
                 .char_limit(96),
         );

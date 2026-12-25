@@ -603,8 +603,8 @@
       "titre": "Actualiser les images et le Markdown",
       "intro": "Mettez une procédure à jour après un changement d’interface, sans perdre les corrections de texte.",
       "etapes": [
-        "Dans le document, choisissez **Actualiser la capture** et donnez la nouvelle prise. Contrôlez les masques, puis replacez chaque annotation. Si un bouton cité par la consigne a changé de nom, écrivez le nouveau ou gardez l’ancien. Pour une illustration, chaque forme est dite en place, déplacée, ambiguë ou manquante. Un PNG isolé ne contient aucun objet modifiable.",
-        "Dans le brouillon, utilisez **Actualiser la série**. Suspendez si nécessaire et reprenez les étapes sautées. Si une source est ambiguë, utilisez **Rattacher**.",
+        "Dans le document, choisissez **Actualiser la capture** et donnez la nouvelle prise. Contrôlez les masques, puis replacez chaque annotation. Si un bouton cité par la consigne a changé de nom, écrivez le nouveau ou gardez l’ancien. Pour une illustration, chaque forme est dite en place, déplacée, ambiguë ou manquante. Un PNG isolé ne contient aucun objet modifiable. Si le nouvel écran a une autre densité, les annotations changent de taille avec l’image. **Échelle des annotations** corrige ce choix.",
+        "Dans le brouillon, utilisez **Actualiser la série**. Suspendez si nécessaire et reprenez les étapes sautées, qu’un seul nouveau brouillon garde à vérifier. Si une source est ambiguë, utilisez **Rattacher**.",
         "Rapprochez le README modifié du nouveau guide. Comparez légendes et ajouts manuels. Les liens vers une étape déplacée suivent, et ceux qui restent incertains sont signalés. Résolvez les désaccords avant de créer la révision."
       ],
       "note": "Si le README change après la prévisualisation, relisez-le avant de relancer l’export."
@@ -615,7 +615,7 @@
       "etapes": [
         "Dans **Guides et versions**, choisissez **Enregistrer une procédure**. Autorisez uniquement la fenêtre voulue ou partez d’images de la bibliothèque et indiquez les gestes manuellement.",
         "Effectuez un clic puis un glissement. Suspendez avant un formulaire sensible. Si la fenêtre est recouverte, déplacée ou change d’échelle, vérifiez la cible avant de reprendre.",
-        "Arrêtez la prise. Donnez une image aux gestes dont la prise a manqué. Corrigez les gestes et les légendes, créez un brouillon puis choisissez **Annoter** pour déplacer un numéro ou masquer une valeur."
+        "Arrêtez la prise. Chaque geste a son numéro et sa flèche à côté de la cible. Donnez une image aux gestes dont la prise a manqué. Corrigez les gestes et les légendes, créez un brouillon puis choisissez **Annoter** pour déplacer un numéro ou masquer une valeur."
       ],
       "note": "Les possibilités de prise dépendent des permissions. Sur Hyprland, utilisez la prise à la demande si elle est proposée ou fournissez les images vous-même."
     },
@@ -624,7 +624,7 @@
       "intro": "Guidez le lecteur selon ce qui apparaît après son geste.",
       "etapes": [
         "Associez une image du résultat attendu à une étape. Comparez-la à l’image de départ et excluez les parties variables comme l’horloge.",
-        "Ajoutez des choix concrets, par exemple « Fichier prêt » et « Accès refusé ». Reliez le second à une étape de dépannage.",
+        "Ajoutez des choix concrets, par exemple « Fichier prêt » et « Accès refusé ». Si un message lu dans l’image est proposé, regardez l’extrait qui le situe : il peut venir d’une notification. Reliez le second à une étape de dépannage.",
         "Prévoyez un retour ou une sortie. Parcourez les branches dans l’aperçu et corrigez les renvois cassés après toute suppression."
       ],
       "note": "Vérifiez le Markdown séparément si le guide doit aussi être lu en dehors du lecteur interactif."
@@ -635,7 +635,7 @@
       "etapes": [
         "Choisissez la langue, puis ouvrez la révision validée dans le lecteur. Parcourez-la avec les flèches, choisissez la branche correspondant à votre écran et passez les étapes facultatives si besoin.",
         "Mettez en pause puis rouvrez la même révision pour reprendre. La lecture seule ne demande aucune autorisation de capture.",
-        "Pour vérifier un résultat à l’écran, choisissez la fenêtre et déclenchez la prise. Si elle a bougé, sélectionnez-la à nouveau."
+        "Pour vérifier un résultat à l’écran, choisissez la fenêtre et déclenchez la prise. Si la vérification s’arrête, lisez sa raison : fenêtre couverte, déplacée ou d’une autre taille. Dégagez-la ou sélectionnez-la à nouveau."
       ],
       "note": "La comparaison indique une correspondance éventuelle. C’est toujours vous qui effectuez l’action dans la fenêtre cible."
     },
@@ -733,7 +733,7 @@
       "titre": "Comparer deux captures",
       "intro": "Localisez un changement entre deux rendus annotés.",
       "etapes": [
-        "Dans la bibliothèque, choisissez deux images avec **⌘** ou **Ctrl** et un clic puis **Comparer**. Vérifiez l’ordre des côtés et les masques de chaque image.",
+        "Dans la bibliothèque, choisissez deux images avec **⌘** ou **Ctrl** et un clic puis **Comparer**. Vérifiez l’ordre des côtés et les masques de chaque image. Entre un écran à 1× et un autre à 2×, choisissez l’alignement automatique.",
         "Déplacez le volet avec les flèches gauche et droite. Essayez la superposition, zoomez à la molette puis parcourez les régions modifiées avec haut et bas.",
         "Définissez une zone stricte pour le bouton et une exclusion pour l’heure. Retirez les chevauchements avant de conclure puis exportez le rapport sous un nom neuf."
       ],

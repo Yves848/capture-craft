@@ -94,6 +94,7 @@ impl Personnalisation {
                 ui.label(t.nom);
                 ui.add(
                     TextEdit::singleline(&mut profil.nom)
+                        .id_salt("nom-du-profil")
                         .char_limit(40)
                         .desired_width(240.0),
                 );

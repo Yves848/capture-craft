@@ -29,8 +29,24 @@ hauteur. `--standard` suit le seuil global. `--strict` impose zéro différence.
 une zone stricte, une zone hors image et une surface entièrement exclue sont refusées.
 
 `--aligner aucun` exige les mêmes dimensions. `--aligner auto` recherche un déplacement
-global dans une limite de 32 pixels ou un rapport de densité 1×/2× confirmé par les deux
-PNG, dans un sens comme dans l’autre. `--aligner DX,DY` situe le contenu de la seconde image par rapport à la première.
+global dans une limite de 32 pixels. Entre une capture à 1× et une à 2×, il ramène d’abord la
+seconde image à la taille de la première, puis cherche le déplacement, dans un sens comme
+dans l’autre. Une capture à 1× ne dit pas sa densité : celle de l’autre suffit. Une zone
+retracée à la main peut avoir quelques pixels de plus ou de moins. Le déplacement est alors
+retenu si les contours des deux images le montrent nettement. `--aligner DX,DY` situe le
+contenu de la seconde image par rapport à la première.
+
+Les autres cas sont refusés, avec leur raison :
+
+| Champ JSON `motif` | Raison | Ce qui reste possible |
+| --- | --- | --- |
+| `dimensions` | Tailles différentes, sans alignement automatique | `--aligner auto`, si l’une est à 1× et l’autre à 2× |
+| `cadrage` | À la même échelle, les images ne montrent pas la même zone | Reprendre la même zone |
+| `densite` | Densités qui ne sont pas du simple au double | Reprendre la capture à la même échelle |
+| `calage_incertain` | Aucun déplacement ne se détache | Reprendre la même zone |
+
+Dans l’application, la vue côte à côte reste disponible. L’alignement automatique n’est
+conseillé que s’il peut aboutir.
 Les bords sans correspondance sont comptés séparément. La zone stricte doit rester
 entièrement comparable sans rééchantillonnage.
 

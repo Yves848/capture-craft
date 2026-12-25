@@ -1398,6 +1398,7 @@ impl Appli {
                 ui.add_space(12.0);
                 let champ = ui.add(
                     TextEdit::singleline(nom)
+                        .id_salt("nom-du-theme")
                         .char_limit(NOM_MAX_DE_THEME)
                         .hint_text(t.nom)
                         .desired_width(f32::INFINITY),
@@ -5205,6 +5206,7 @@ impl Appli {
                 };
                 let champ = ui.add(
                     TextEdit::multiline(&mut texte.contenu)
+                        .id_salt("texte-a-l-ecran")
                         .desired_rows(2)
                         .desired_width(300.0)
                         .hint_text(tr().editeur.ton_texte)
