@@ -47,6 +47,9 @@ fonction, version par version, est dans `essai/NOTES-PAR-VERSION.md`.
 
 Chaque ligne dit sur quel système elle se regarde.
 
+- **Mac : les boutons de la fenêtre.** Dans l'éditeur, `⌘K`, puis **Studio de présentation**. Le
+  titre se lit en entier, sous les boutons rouge, jaune et vert ; la bande qui les porte déplace la
+  fenêtre. Même chose pour **Comparer** depuis la bibliothèque. (#308)
 - **PC : l'écran figé.** `Impr. écran` devant un tableur ou du code. Le texte reste aussi net que
   juste avant, et rien ne bouge d'un pixel. Il se décalait d'une ligne.
 - **PC et Mac : l'arrêt imprévu.** Rien à provoquer. Si l'outil s'arrête tout seul, il revient et

@@ -212,6 +212,10 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
   `studio` (#142).
 - **Studio** et **Mesurer** : deux projets dont le nom porte une espace ou un accent ne se
   confondent plus (#147).
+- Sur Mac, les boutons rouge, jaune et vert ne recouvrent plus le titre ni les
+  premières commandes des pages ouvertes à la place de l’éditeur ou de la
+  bibliothèque : Studio de présentation, comparaison, montage, aperçu de sortie
+  et les autres. La bande qui porte ces boutons déplace la fenêtre (#308).
 
 ## [1.0.2] — 2026-12-23
 

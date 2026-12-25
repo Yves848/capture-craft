@@ -2153,16 +2153,9 @@ impl Gestionnaire {
         !self.fermer
     }
 
-    fn dessiner(&mut self, ui: &mut egui::Ui) {
+    /// Dessine la page ouverte à la place de la bibliothèque, s'il y en a une.
+    fn page(&mut self, ui: &mut egui::Ui) -> Option<()> {
         let ctx = ui.ctx().clone();
-        if ctx.input(|i| i.viewport().close_requested()) {
-            if self.retient_la_fermeture() {
-                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            } else {
-                self.fermer = true;
-            }
-        }
-        self.suivre_le_disque(&ctx);
         if let Some(a) = &mut self.relecture {
             if self.fermer
                 || !egui::CentralPanel::default()
@@ -2172,7 +2165,7 @@ impl Gestionnaire {
                 self.relecture = None;
                 ctx.request_repaint();
             }
-            return;
+            return Some(());
         }
         if let Some(a) = &mut self.diffusion {
             if self.fermer
@@ -2183,7 +2176,7 @@ impl Gestionnaire {
                 self.diffusion = None;
                 ctx.request_repaint();
             }
-            return;
+            return Some(());
         }
         if let Some(a) = &mut self.instant {
             if self.fermer
@@ -2198,7 +2191,7 @@ impl Gestionnaire {
                 }
                 ctx.request_repaint();
             }
-            return;
+            return Some(());
         }
         if let Some(p) = &mut self.direct {
             use crate::instant::direct::Suite;
@@ -2218,10 +2211,10 @@ impl Gestionnaire {
                     }
                 }
                 Suite::Demo(a) => self.instant = Some(*a),
-                Suite::Attendre => return,
+                Suite::Attendre => return Some(()),
             }
             ctx.request_repaint();
-            return;
+            return Some(());
         }
         if let Some(a) = &mut self.recette {
             if !egui::CentralPanel::default()
@@ -2231,7 +2224,7 @@ impl Gestionnaire {
                 self.recette = None;
                 ctx.request_repaint();
             }
-            return;
+            return Some(());
         }
         if self.configuration.profils().confidentiel() {
             self.synthese = None;
@@ -2244,7 +2237,7 @@ impl Gestionnaire {
                 self.synthese = None;
                 ctx.request_repaint();
             }
-            return;
+            return Some(());
         }
         if let Some(v) = &mut self.extraction {
             if !egui::CentralPanel::default()
@@ -2254,7 +2247,7 @@ impl Gestionnaire {
                 self.extraction = None;
                 ctx.request_repaint();
             }
-            return;
+            return Some(());
         }
         if let Some(v) = &mut self.studio {
             let retenu = v.retenu();
@@ -2269,16 +2262,32 @@ impl Gestionnaire {
                 }
                 ctx.request_repaint();
             }
-            return;
+            return Some(());
         }
         if let Some(v) = &mut self.comparaison {
             if !v.afficher(ui, &self.configuration) {
                 self.comparaison = None;
                 ctx.request_repaint();
             }
-            return;
+            return Some(());
         }
         if self.rapide(ui) {
+            return Some(());
+        }
+        None
+    }
+
+    fn dessiner(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        if ctx.input(|i| i.viewport().close_requested()) {
+            if self.retient_la_fermeture() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            } else {
+                self.fermer = true;
+            }
+        }
+        self.suivre_le_disque(&ctx);
+        if chrome::page(ui, |ui| self.page(ui)).is_some() {
             return;
         }
         self.clavier(&ctx);
@@ -3181,6 +3190,82 @@ mod tests {
                 .iter()
                 .any(|j| j.file_name() == mail.file_name() && j != &mail)
         );
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Sous macOS, les pages ouvertes depuis la bibliothèque laissent libres les boutons de la
+    /// fenêtre, comme celles de l'éditeur (issue #308).
+    #[test]
+    fn aucune_page_n_ecrit_sous_les_boutons_de_la_fenetre() {
+        if !chrome::sous_l_allure_de_macos(
+            "gestionnaire::tests::aucune_page_n_ecrit_sous_les_boutons_de_la_fenetre",
+        ) {
+            return;
+        }
+        let racine = dossier("pages-sous-les-boutons");
+        let bibliotheque = Bibliotheque::a(racine.clone());
+        let captures = [
+            ranger(&bibliotheque, 5, "Safari"),
+            ranger(&bibliotheque, 6, "Mail"),
+        ];
+        let ctx = egui::Context::default();
+        apparence::installer(&ctx);
+        let configuration = Partage::depuis(Err("pas de configuration".into()));
+        let mut g = Gestionnaire::new(&ctx, &racine, configuration);
+        lire(&mut g);
+        for (nom, geste) in [("studio", Geste::Studio), ("comparaison", Geste::Comparer)] {
+            g.choisies = captures.to_vec();
+            g.faire(geste);
+            let mut formes = Vec::new();
+            for _ in 0..2 {
+                let entree = egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        Vec2::new(1080.0, 720.0),
+                    )),
+                    ..Default::default()
+                };
+                let mut sortie = ctx.run_ui(entree, |ui| {
+                    g.afficher(ui);
+                });
+                sortie.textures_delta.clear();
+                formes = sortie.shapes.into_iter().map(|c| c.shape).collect();
+            }
+            // La bande des boutons déplace la fenêtre, comme la tête qu'elle remplace.
+            let bouton = |pressed| egui::Event::PointerButton {
+                pos: egui::pos2(600.0, 20.0),
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            };
+            let mut deplacee = false;
+            for evenement in [
+                egui::Event::PointerMoved(egui::pos2(600.0, 20.0)),
+                bouton(true),
+                egui::Event::PointerMoved(egui::pos2(640.0, 30.0)),
+                bouton(false),
+            ] {
+                let entree = egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        Vec2::new(1080.0, 720.0),
+                    )),
+                    events: vec![evenement],
+                    ..Default::default()
+                };
+                let mut sortie = ctx.run_ui(entree, |ui| {
+                    g.afficher(ui);
+                });
+                sortie.textures_delta.clear();
+                deplacee |= sortie.viewport_output[&egui::ViewportId::ROOT]
+                    .commands
+                    .contains(&egui::ViewportCommand::StartDrag);
+            }
+            assert!(deplacee, "{nom} : la bande ne déplace pas la fenêtre");
+            let ouvertes = (g.studio.take().is_some(), g.comparaison.take().is_some());
+            assert!(ouvertes.0 != ouvertes.1, "{nom} : la page est ouverte");
+            chrome::rien_sous_les_boutons(nom, &formes);
+        }
         let _ = std::fs::remove_dir_all(&racine);
     }
 
