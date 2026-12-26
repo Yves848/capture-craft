@@ -7,5 +7,6 @@
   "flux": "https://gitlab.yg-devworks.com/yves/capture-craft/-/tags?format=atom",
   "issues": "https://gitlab.yg-devworks.com/yves/capture-craft/-/issues",
   "version": "1.1.0",
+  "systemes": ["macOS 14", "Windows 11", "Linux"],
   "pages": ["accueil", "guide", "telecharger"]
 }

@@ -174,6 +174,38 @@ function alternatives(config, dictionnaires, page, chemin) {
   return { alternatives: liens.join('\n    '), langues: choix.join('') };
 }
 
+/**
+ * L'application décrite aux moteurs (schema.org/SoftwareApplication), en JSON-LD. Rien n'y est
+ * écrit à la main que la page ne dise déjà : version et systèmes viennent de site.json, le texte
+ * du dictionnaire. Aucune note ni avis : il n'y en a pas, et en inventer ferait écarter le site.
+ */
+function donneesStructurees(config, dictionnaire, langue) {
+  const adresse = (chemin) => `https://${config.domaine}/${chemin}`;
+  const editeur = { '@type': 'Organization', name: config.editeur };
+  const application = {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    '@id': adresse('#application'),
+    name: 'Capture-Craft',
+    description: valeurA(dictionnaire, 'pages.accueil.description'),
+    url: adresse(cheminDePage(dictionnaire, langue, 'accueil')),
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: config.systemes.join(', '),
+    softwareVersion: config.version,
+    downloadUrl: adresse(cheminDePage(dictionnaire, langue, 'telecharger')),
+    image: adresse('actifs/images/icone-512.png'),
+    screenshot: adresse(`actifs/images/captures/editeur-${langue}.png`),
+    inLanguage: config.langues,
+    license: ['https://opensource.org/license/mit', 'https://www.apache.org/licenses/LICENSE-2.0'],
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+    author: editeur,
+    publisher: editeur,
+  };
+  // « < » échappé : un texte qui porterait « </script> » fermerait le bloc avant sa fin.
+  return `<script type="application/ld+json">${JSON.stringify(application).replaceAll('<', '\\u003c')}</script>`;
+}
+
 /** Construit tout le site en mémoire : { 'fr/index.html': '…', … }. */
 export function construire(racine = ICI) {
   const { config, dictionnaires } = lireConfiguration(racine);
@@ -201,6 +233,7 @@ export function construire(racine = ICI) {
         description: echapper(description),
         alternatives: alt,
         langues,
+        structurees: page === 'accueil' ? donneesStructurees(config, dictionnaire, langue) : '',
         canonique: `https://${config.domaine}/${chemin}`,
         contenu: rendre(corps, contexte, `${langue}/${page}.html`),
       };
@@ -218,7 +251,10 @@ export function construire(racine = ICI) {
       dictionnaire: dictionnaires[config.langueSource], langue: config.langueSource, chemin, config, fragments,
       icones: lesIcones,
       absolu: nom === '404',
-      variables: Object.fromEntries(config.langues.map((l) => [`accueil-${l}`, cheminDePage(dictionnaires[l], l, 'accueil')])),
+      variables: {
+        ...Object.fromEntries(config.langues.map((l) => [`accueil-${l}`, cheminDePage(dictionnaires[l], l, 'accueil')])),
+        structurees: donneesStructurees(config, dictionnaires[config.langueSource], config.langueSource),
+      },
     };
     fichiers[chemin] = rendre(gabarit, contexte, `${nom}.html`);
   }
