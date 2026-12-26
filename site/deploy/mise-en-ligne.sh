@@ -199,6 +199,8 @@ cat >>"$neuf" <<BLOC
 
 $debut
 $domaine {
+	# Visites comptées et pages annoncées aux moteurs (dépôt referencement). Fichier absent : Caddy avertit, sans plus.
+	import /etc/caddy/partages/referencement-*.caddy
 	root * $racine/current
 	file_server
 	encode zstd gzip
