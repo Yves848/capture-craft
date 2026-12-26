@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, existsSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, existsSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -390,6 +390,74 @@ test('un bloc en double arrête la mise en ligne', unix, () => {
   const tour = reecrire(bloc + VOISIN + bloc);
   assert.notEqual(tour.code, 0);
   assert.equal(tour.caddyfile, bloc + VOISIN + bloc);
+});
+
+// --- La clé que la mise en ligne présente au proxy (#314).
+
+/**
+ * Joue mise-en-ligne.sh en entier sur une copie de site/, avec de faux ssh, scp, curl, dig et
+ * git : rien ne sort du poste. `reglages` complète deploy.env ; `cle` est une clé qui existe.
+ * Rend le code de sortie, les messages, et les arguments de chaque appel à scp et à ssh.
+ */
+function mettreEnLigne(reglages) {
+  const dossier = mkdtempSync(join(tmpdir(), 'cc-cle-'));
+  try {
+    const outils = join(dossier, 'outils');
+    const cle = join(dossier, 'une clé');
+    const appels = join(dossier, 'appels');
+    cpSync(RACINE, join(dossier, 'site'), {
+      recursive: true, filter: (source) => ![join(RACINE, 'dist'), join(RACINE, 'deploy', 'deploy.env')].includes(source),
+    });
+    mkdirSync(outils);
+    writeFileSync(cle, '');
+    writeFileSync(appels, '');
+    writeFileSync(join(dossier, 'site', 'deploy', 'deploy.env'), `SITE_HOST=root@proxy.invalid\n${reglages(cle)}\n`);
+    const note = `printf '%s\\n' "\${0##*/}" "$@" --- >>"${appels}"`;
+    const faux = {
+      scp: note,
+      ssh: `${note}\ncat >/dev/null`,
+      git: ':',
+      dig: 'echo 192.0.2.10',
+      curl: 'while [ $# -gt 0 ]; do [ "$1" = --dump-header ] && echo "content-security-policy: x" >"$2"; shift; done',
+      // Les contrôles du site sont ce fichier même : le script les relancerait sans fin.
+      node: `[ "$1" = --test ] && exit 0\nexec "${process.execPath}" "$@"`,
+    };
+    for (const [nom, corps] of Object.entries(faux)) writeFileSync(join(outils, nom), `#!/usr/bin/env bash\n${corps}\n`, { mode: 0o755 });
+    const { NODE, SITE_SSH_KEY, ...env } = process.env;
+    const tour = spawnSync('bash', [join(dossier, 'site', 'deploy', 'mise-en-ligne.sh')],
+      { encoding: 'utf8', env: { ...env, PATH: `${outils}:${env.PATH}` } });
+    return { code: tour.status, messages: tour.stdout + tour.stderr, cle,
+      appels: readFileSync(appels, 'utf8').split('---\n').filter(Boolean).map((a) => a.trimEnd().split('\n')) };
+  } finally {
+    rmSync(dossier, { recursive: true, force: true });
+  }
+}
+
+test('SITE_SSH_KEY nomme la seule clé que la mise en ligne présente, à scp comme à ssh', unix, () => {
+  const { code, messages, cle, appels } = mettreEnLigne((c) => `SITE_SSH_KEY="${c}"`);
+  assert.equal(code, 0, messages);
+  assert.deepEqual(appels.map(([outil]) => outil), ['scp', 'ssh']);
+  for (const appel of appels) {
+    assert.equal(appel[appel.indexOf('-i') + 1], cle, appel.join(' '));
+    // Sans IdentitiesOnly, un agent chargé proposerait d'abord ses propres clés.
+    assert.ok(appel.includes('IdentitiesOnly=yes'), appel.join(' '));
+  }
+});
+
+test('sans SITE_SSH_KEY, ssh choisit ses clés comme avant', unix, () => {
+  for (const reglage of ['', 'SITE_SSH_KEY=']) {
+    const { code, messages, appels } = mettreEnLigne(() => reglage);
+    assert.equal(code, 0, messages);
+    assert.equal(appels.length, 2);
+    for (const appel of appels) assert.ok(!appel.includes('-i') && !appel.includes('IdentitiesOnly=yes'), appel.join(' '));
+  }
+});
+
+test('une clé introuvable arrête la mise en ligne avant tout envoi, et le message la nomme', unix, () => {
+  const { code, messages, cle, appels } = mettreEnLigne((c) => `SITE_SSH_KEY="${c}-absente"`);
+  assert.notEqual(code, 0);
+  assert.ok(messages.includes(`${cle}-absente`), messages);
+  assert.deepEqual(appels, []);
 });
 
 const plan = JSON.parse(readFileSync(join(RACINE, 'guide', 'plan.json'), 'utf8'));

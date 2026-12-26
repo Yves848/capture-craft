@@ -115,7 +115,8 @@ Les contrôles de `test/` tiennent ces règles, et aussi les suivantes :
 - les deux blocs du mode sombre (choix du visiteur, système) déclarent les mêmes jetons ;
 - `mode.js` se charge dans `<head>`, sans `defer`, avant la feuille de style ;
 - `version` a sa section dans `CHANGELOG.md`, donc un tag ;
-- la réécriture du bloc Caddy, rejouée sur un Caddyfile partagé.
+- la réécriture du bloc Caddy, rejouée sur un Caddyfile partagé ;
+- la clé de `SITE_SSH_KEY`, seule présentée à chaque connexion, et refusée si elle manque.
 
 ## Ajouter une langue
 
@@ -156,8 +157,13 @@ cp site/deploy/deploy.env.example site/deploy/deploy.env   # puis y écrire SITE
 bash site/deploy/mise-en-ligne.sh
 ```
 
-Le script refuse de publier dans cinq cas :
+Si l'hôte refuse la clé par défaut du poste (`Permission denied (publickey)`), `deploy.env` nomme
+la bonne dans `SITE_SSH_KEY`, par exemple `"$HOME/.ssh/id_ed25519_homelab"`. Elle seule est alors
+présentée. Vide, ssh choisit parmi ses clés et celles de l'agent.
 
+Le script refuse de publier dans six cas :
+
+- `SITE_SSH_KEY` ne nomme pas un fichier lisible ;
 - le domaine ne résout pas ;
 - `site/` a des modifications non commitées ;
 - un contrôle échoue ;
