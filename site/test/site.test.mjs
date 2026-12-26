@@ -139,7 +139,10 @@ test('les versions d\'une page se désignent les unes les autres (hreflang)', ()
 test('aucun script ni style en ligne : la CSP les bloquerait en ligne', () => {
   const fautes = [];
   for (const [chemin, html] of pagesHtml) {
-    for (const m of html.matchAll(/<script\b([^>]*)>/g)) if (!/\ssrc=/.test(m[1])) fautes.push(`${chemin} : <script> en ligne`);
+    for (const m of html.matchAll(/<script\b([^>]*)>/g)) {
+      // Un bloc JSON-LD est une donnée : le navigateur ne l'exécute pas, la CSP ne le regarde pas.
+      if (!/\ssrc=/.test(m[1]) && m[1] !== ' type="application/ld+json"') fautes.push(`${chemin} : <script> en ligne`);
+    }
     if (/<style\b/.test(html)) fautes.push(`${chemin} : <style>`);
     if (/\sstyle="/.test(html)) fautes.push(`${chemin} : attribut style`);
     const evenement = html.match(/\son[a-z]+="/);
@@ -236,6 +239,51 @@ test('la page Télécharger mène aux archives de cette version, sous les noms q
     }
   }
   assert.deepEqual(fautes, []);
+});
+
+// --- Les données structurées : ce qu'un moteur lit de l'application, sans rien afficher.
+
+/** Les blocs JSON-LD d'une page, lus comme un moteur les lit. */
+function structurees(html) {
+  return [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+}
+
+test('la racine et chaque accueil décrivent l\'application en données structurées', () => {
+  // La racine compte autant que les accueils : c'est l'adresse que les moteurs et l'audit lisent.
+  const origine = `https://${config.domaine}/`;
+  const accueils = config.langues.map((l) => [`${cheminDePage(dictionnaires[l], l, 'accueil')}index.html`, l]);
+  for (const [chemin, langue] of [['index.html', config.langueSource], ...accueils]) {
+    const blocs = structurees(fichiers[chemin]);
+    assert.equal(blocs.length, 1, `${chemin} : un bloc JSON-LD`);
+    const [app] = blocs;
+    assert.equal(app['@context'], 'https://schema.org', chemin);
+    assert.equal(app['@type'], 'SoftwareApplication', chemin);
+    assert.equal(app.name, 'Capture-Craft', chemin);
+    assert.equal(app.softwareVersion, config.version, chemin);
+    assert.equal(app.description, dictionnaires[langue].pages.accueil.description, chemin);
+    assert.deepEqual([app.offers.price, app.offers.priceCurrency], ['0', 'EUR'], chemin);
+    assert.equal(app.publisher.name, config.editeur, chemin);
+    for (const adresse of [app.url, app.downloadUrl, app.image, app.screenshot]) {
+      assert.ok(adresse.startsWith(origine), `${chemin} : ${adresse}`);
+      assert.ok(existe(cible('index.html', `/${adresse.slice(origine.length)}`)), `${chemin} : ${adresse} n'existe pas`);
+    }
+  }
+});
+
+test('les systèmes des données structurées sont ceux de la page Télécharger', () => {
+  // Personne ne voit ce bloc : un système relevé dans les textes y resterait à l'ancien.
+  const [app] = structurees(fichiers['index.html']);
+  assert.ok(app, 'la racine n\'a pas de données structurées');
+  assert.equal(app.operatingSystem, config.systemes.join(', '));
+  assert.equal(config.systemes.length, 3);
+  for (const langue of config.langues) {
+    const page = fichiers[`${cheminDePage(dictionnaires[langue], langue, 'telecharger')}index.html`];
+    const cartes = [...page.matchAll(/<article class="systeme [\s\S]*?<\/article>/g)].map((m) => m[0]);
+    assert.equal(cartes.length, config.systemes.length, langue);
+    cartes.forEach((carte, i) => {
+      assert.match(carte, new RegExp(`>${config.systemes[i]}\\b`), `${langue} : ${config.systemes[i]}`);
+    });
+  }
 });
 
 test('aucun tiret cadratin dans le texte visible', () => {
