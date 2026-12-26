@@ -28,7 +28,7 @@ l'enfreint casse donc dès l'aperçu, dans la console du navigateur.
 
 | Chemin | Rôle |
 |---|---|
-| `site.json` | Le domaine, l’éditeur affiché dans les deux langues, les pages, les adresses du dépôt et du flux des versions, et `version`, la version publiée que le site propose |
+| `site.json` | Le domaine, l’éditeur affiché dans les deux langues, les pages, les adresses du dépôt et du flux des versions, `version`, la version publiée que le site propose, et `systemes`, ceux que les données structurées annoncent |
 | `langues/fr.json`, `langues/en.json` | Textes communs, pages et fiches à mise en page spécifique. Le français est la langue source |
 | `guide/plan.json` | Rubriques, ordre, état de publication, illustrations, commandes et renvois |
 | `guide/fr.json`, `guide/en.json` | Procédures pas à pas et noms des rubriques |
@@ -96,6 +96,8 @@ Un texte de dictionnaire peut lui-même contenir `{{lien …}}` ou `{{config …
 - **Pas de script, de `<style>`, d'attribut `style` ni d'attribut `on…` dans le HTML.** La
   politique de sécurité (`default-src 'self'`) les bloque en ligne, sans erreur visible ailleurs
   que dans la console. Le script pose les styles par `element.style.setProperty`.
+  Seule exception, `<script type="application/ld+json">` : une donnée, que le navigateur
+  n'exécute pas.
 - **Pas de lien vers un exécutable, ni vers une release, hors de la version de `site.json`.**
   Les boutons de Télécharger mènent aux archives de son tag, sous les noms que leur donne
   `scripts/publier-version.sh` ([ADR 0015](../docs/adr/0015-une-version-se-publie-par-un-tag-le-pipeline-construit-les-t.md)).
@@ -115,6 +117,8 @@ Les contrôles de `test/` tiennent ces règles, et aussi les suivantes :
 - les deux blocs du mode sombre (choix du visiteur, système) déclarent les mêmes jetons ;
 - `mode.js` se charge dans `<head>`, sans `defer`, avant la feuille de style ;
 - `version` a sa section dans `CHANGELOG.md`, donc un tag ;
+- la racine et les deux accueils décrivent l'application en JSON-LD, avec la version et les
+  systèmes que la page Télécharger annonce ;
 - la réécriture du bloc Caddy, rejouée sur un Caddyfile partagé.
 
 ## Ajouter une langue
@@ -134,11 +138,12 @@ page *Releases* du projet, par une demande de fusion :
 
 1. `version` reçoit le numéro publié dans `site.json`, sans le `v` (`"0.2.0"`). Les boutons
    de téléchargement mènent aux archives de ce tag ; les textes qui citent la version
-   (`{{config version}}`) la suivent ;
+   (`{{config version}}`) et les données structurées la suivent ;
 2. si la version change ce que le site décrit (un système de plus, la signature sous
    Windows, la capture sous Linux), les textes changent dans la même demande, en français et
    en anglais : `telecharger.*`, `accueil.ouverture`, `accueil.plaque`, `accueil.etat`,
-   `accueil.questions`.
+   `accueil.questions`. Un système exigé qui change se corrige aussi dans `systemes` de
+   `site.json`.
 3. Dans `guide/plan.json`, passer à `"essai": false` les seules fiches dont les fonctions sont
    désormais publiées. Conserver leurs numéros de tickets, retirer le repère des liens
    correspondants sur l’accueil et revérifier textes et captures dans les deux langues.
