@@ -361,6 +361,7 @@ test('la mise en ligne réécrit son bloc sans en ajouter un, ni toucher aux voi
   assert.ok(trois.caddyfile.includes(VOISIN) && trois.caddyfile.includes(SUIVANT), 'les sites voisins restent');
   assert.ok(trois.caddyfile.includes(`Content-Security-Policy "${ENTETES['Content-Security-Policy']}"`));
   assert.match(trois.caddyfile, /rewrite \* \/404\.html/);
+  assert.match(trois.caddyfile, /^\timport \/etc\/caddy\/partages\/referencement-\*\.caddy$/m, 'sans cette ligne, les visites du site ne sont plus comptées');
 });
 
 test('un repère de fin abîmé arrête la mise en ligne au lieu d\'effacer les sites qui suivent', unix, () => {
