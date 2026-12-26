@@ -132,6 +132,36 @@ test('chaque image du HTML possède une source non vide et un attribut alt', () 
   }
 });
 
+/** Largeur et hauteur d'un JPEG, lues dans son premier segment SOF. */
+function tailleJpeg(octets) {
+  assert.equal(octets.readUInt16BE(0), 0xffd8, 'pas un JPEG');
+  for (let i = 2; i < octets.length; i += 2 + octets.readUInt16BE(i + 2)) {
+    const marqueur = octets[i + 1];
+    if (marqueur >= 0xc0 && marqueur <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marqueur)) {
+      return [octets.readUInt16BE(i + 7), octets.readUInt16BE(i + 5)];
+    }
+  }
+  throw new Error('JPEG sans dimensions');
+}
+
+test('un lien partagé montre un aperçu, à la racine comme sur chaque page', () => {
+  const origine = `https://${config.domaine}/`;
+  for (const [chemin, html] of pagesHtml) {
+    if (chemin === '404.html') continue;
+    const metas = Object.fromEntries([...html.matchAll(/<meta (?:property|name)="((?:og|twitter):[\w:]+)" content="([^"]*)">/g)].map((m) => [m[1], m[2]]));
+    for (const nom of ['og:title', 'og:description', 'og:image', 'og:image:alt']) assert.ok(metas[nom], `${chemin} : ${nom} manque`);
+    assert.equal(metas['og:url'], origine + chemin.replace(/index\.html$/, ''), chemin);
+    assert.equal(metas['twitter:card'], 'summary_large_image', chemin);
+    // Une messagerie ne résout pas une adresse relative : elle n'afficherait rien, sans le dire.
+    const langue = html.match(/<html lang="(\w+)"/)[1];
+    assert.equal(metas['og:image'], `${origine}actifs/images/partage-${langue}.jpg`, chemin);
+    const image = readFileSync(join(ACTIFS, 'images', `partage-${langue}.jpg`));
+    assert.deepEqual(tailleJpeg(image), [1200, 630], chemin);
+    assert.deepEqual([metas['og:image:width'], metas['og:image:height']], ['1200', '630'], chemin);
+    assert.ok(image.length < 300_000, `partage-${langue}.jpg pèse ${image.length} octets : des messageries l'ignoreraient`);
+  }
+});
+
 test('les versions d\'une page se désignent les unes les autres (hreflang)', () => {
   const origine = `https://${config.domaine}/`;
   const ecarts = [];
@@ -216,7 +246,7 @@ test('chaque page pose son mode avant la feuille de style, sans attendre', () =>
   assert.deepEqual(fautes, []);
 });
 
-test('la mise en ligne empreinte chaque script et chaque feuille que les pages chargent', () => {
+test('la mise en ligne empreinte chaque script, feuille et image de partage que les pages citent', () => {
   // Un actif chargé sans empreinte resterait en cache chez le visiteur après une mise à jour.
   const script = readFileSync(join(RACINE, 'deploy', 'mise-en-ligne.sh'), 'utf8');
   const boucle = script.match(/^for rel in ([^;]+); do$/m);
@@ -224,7 +254,7 @@ test('la mise en ligne empreinte chaque script et chaque feuille que les pages c
   const empreintes = new Set(boucle[1].trim().split(/\s+/));
   const charges = new Set();
   for (const [, html] of pagesHtml) {
-    for (const m of html.matchAll(/(?:src|href)="[^"]*actifs\/([\w./-]+\.(?:js|css))"/g)) charges.add(m[1]);
+    for (const m of html.matchAll(/(?:src|href|content)="[^"]*actifs\/([\w./-]+\.(?:js|css|jpg))"/g)) charges.add(m[1]);
   }
   assert.deepEqual([...charges].filter((f) => !empreintes.has(f)).sort(), []);
 });

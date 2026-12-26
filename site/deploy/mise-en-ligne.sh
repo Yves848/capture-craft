@@ -8,7 +8,8 @@
 # Repris du script de Lineside, qui en a payé les leçons :
 #   — une release datée et un lien « current » : ce qui est en ligne reste servi pendant la
 #     copie, et revenir en arrière est un lien à refaire, pas une publication à relancer ;
-#   — une empreinte du contenu dans l'URL du CSS et du JS, posée sur la copie publiée, jamais
+#   — une empreinte du contenu dans l'URL du CSS, du JS et de l'image de partage, que les
+#     messageries gardent des semaines sous la même adresse ; posée sur la copie publiée, jamais
 #     dans le dépôt ;
 #   — le refus de partir quand le domaine ne résout pas, ou quand site/ n'est pas commité ;
 #   — le bloc Caddy entre deux lignes repères, réécrit à chaque publication : écrit seulement
@@ -109,7 +110,7 @@ PUBLIE="$WORK_DIR/site"
   ecrire(sortie, racine);
 ' "$SITE_SRC" "$PUBLIE"
 
-for rel in site.css site.js mode.js guide.js; do
+for rel in site.css site.js mode.js guide.js images/partage-fr.jpg images/partage-en.jpg; do
   v="$(empreinte "$PUBLIE/actifs/$rel")"
   motif="$(printf '%s' "actifs/$rel" | sed 's/[.]/[.]/g')"
   echo "Empreinte : $rel?v=$v"

@@ -42,6 +42,7 @@ l'enfreint casse donc dès l'aperçu, dans la console du navigateur.
 | `actifs/icones/` | Les licences des deux jeux d'icônes, liées depuis le pied de page |
 | `actifs/mode.js` | Le mode clair ou sombre, posé dans `<head>` avant le premier rendu : le système, ou le choix du bouton de l'en-tête |
 | `actifs/images/captures/` | Les vues principales issues de [capturer.mjs](../scripts/captures/README.md) et les captures des ateliers sur des exemples fictifs |
+| `actifs/images/partage-fr.jpg`, `partage-en.jpg` | L'image que montre un lien partagé, faite par [partage.mjs](../scripts/captures/README.md#limage-dun-lien-partagé). À refaire quand l'ouverture de l'accueil change |
 | `actifs/polices/` | Inter pour le texte et les titres, JetBrains Mono pour les noms de fichiers et le code. `licences.txt` renvoie aux licences OFL 1.1 |
 | `test/site.test.mjs` | Les contrôles |
 | `deploy/` | La mise en ligne |
@@ -114,7 +115,8 @@ Les contrôles de `test/` tiennent ces règles, et aussi les suivantes :
 - `hreflang` réciproques ;
 - chaque page donne sa propre adresse de référence (`canonical`), la racine comprise ;
 - même politique de sécurité dans `servir.mjs` et dans `deploy/mise-en-ligne.sh` ;
-- chaque script et feuille que les pages chargent reçoit son empreinte à la mise en ligne ;
+- chaque script, feuille et image de partage que les pages citent reçoit son empreinte à la mise en ligne ;
+- chaque page, la racine comprise, porte le titre, le texte et l'image (1200 × 630) d'un lien partagé ;
 - les deux blocs du mode sombre (choix du visiteur, système) déclarent les mêmes jetons ;
 - `mode.js` se charge dans `<head>`, sans `defer`, avant la feuille de style ;
 - `version` a sa section dans `CHANGELOG.md`, donc un tag ;

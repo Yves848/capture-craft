@@ -56,6 +56,21 @@ Il faut une machine où Hyprland est installé, avec Chromium et ce que demande 
 changement, l'image refaite est identique à l'octet sur la même machine ; sur une autre, la police
 de la page peut différer.
 
+## L'image d'un lien partagé
+
+Une messagerie ou un réseau montre une image à côté d'un lien vers le site :
+[`partage-fr.jpg`](../../site/actifs/images/partage-fr.jpg) ou
+[`partage-en.jpg`](../../site/actifs/images/partage-en.jpg), en 1200 × 630.
+[`partage.mjs`](partage.mjs) construit le site, ouvre l'accueil et le recompose à ce format : le
+titre et l'exemple sont ceux de la page. À refaire quand son ouverture change.
+
+```sh
+node scripts/captures/partage.mjs
+```
+
+Il faut Chromium et `puppeteer-core` (`npm install --global puppeteer-core`). Le script s'arrête si
+un titre trop long sort du cadre.
+
 ## Pourquoi de l'extérieur
 
 Sous Linux, Capture-Craft ne se capture que dans une session Hyprland, et le script doit tourner
