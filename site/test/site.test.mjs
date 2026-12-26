@@ -91,6 +91,22 @@ test('chaque page existe dans chaque langue, plus la racine, la 404 et le plan d
   for (const f of ['index.html', '404.html', 'sitemap.xml', 'robots.txt']) assert.ok(f in fichiers, f);
 });
 
+// Le titre est la ligne bleue des résultats de recherche (#310). La racine compte aussi : c'est
+// elle que lit un moteur à l'adresse du site, et son titre ne doit pas être celui de /fr/.
+test('chaque titre tient entre 15 et 65 caractères et n\'appartient qu\'à sa page', () => {
+  const vus = new Map();
+  const ecarts = [];
+  for (const [chemin, html] of pagesHtml) {
+    if (chemin === '404.html') continue; // jamais indexée
+    const titre = (html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '')
+      .replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    if (titre.length < 15 || titre.length > 65) ecarts.push(`${chemin} : « ${titre} » (${titre.length} caractères)`);
+    if (vus.has(titre)) ecarts.push(`${chemin} : même titre que ${vus.get(titre)}`);
+    vus.set(titre, chemin);
+  }
+  assert.deepEqual(ecarts, []);
+});
+
 test('chaque lien interne mène à une page, un actif ou une ancre qui existe', () => {
   const morts = [];
   for (const [chemin, html] of pagesHtml) {

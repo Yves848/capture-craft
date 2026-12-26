@@ -110,6 +110,7 @@ Les contrôles de `test/` tiennent ces règles, et aussi les suivantes :
 
 - mêmes clés dans chaque langue, aucune clé inutilisée ;
 - tous les liens et ancres internes résolus ;
+- chaque titre, racine comprise, long de 15 à 65 caractères et propre à sa page ;
 - `hreflang` réciproques ;
 - chaque page donne sa propre adresse de référence (`canonical`), la racine comprise ;
 - même politique de sécurité dans `servir.mjs` et dans `deploy/mise-en-ligne.sh` ;
