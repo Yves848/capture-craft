@@ -46,6 +46,13 @@ HOTE="${SITE_HOST:?SITE_HOST est vide dans site/deploy/deploy.env}"
 DOMAINE="${SITE_DOMAIN:-capture-craft.yg-devworks.com}"
 RACINE="/var/www/capture-craft"
 GARDER=5
+# Sans agent qui la tienne, ssh ne propose que ses clés par défaut, que le proxy du homelab
+# refuse : SITE_SSH_KEY nomme celle qu'il accepte, et elle seule est présentée.
+CLE="${SITE_SSH_KEY:-}"
+if [ -n "$CLE" ] && { [ ! -f "$CLE" ] || [ ! -r "$CLE" ]; }; then
+  echo "SITE_SSH_KEY ne nomme pas un fichier lisible ($CLE) : rien n'est publié." >&2
+  exit 1
+fi
 
 # Le domaine doit exister avant qu'on publie. Sans enregistrement DNS, tout se passe bien
 # jusqu'au bout, puis le certificat ne s'obtient pas et la vérification échoue sur un message
@@ -82,6 +89,7 @@ SSH_OPTIONS=(
   -o ControlPersist=60
   -o "ControlPath=$CONTROL_DIR/%C"
 )
+[ -z "$CLE" ] || SSH_OPTIONS+=(-i "$CLE" -o IdentitiesOnly=yes)
 
 echo "Contrôles avant publication…"
 "$NODE" --test "$SITE_SRC/test/" >"$WORK_DIR/controles.txt" 2>&1 || {

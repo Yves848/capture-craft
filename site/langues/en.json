@@ -6,7 +6,7 @@
   "pages": {
     "accueil": {
       "chemin": "",
-      "titre": "Capture-Craft · Screenshots and annotations for macOS, Windows and Linux",
+      "titre": "Capture-Craft · Annotated screenshots for macOS, Windows, Linux",
       "description": "Capture a region or window, hide sensitive details and annotate your images. A free, open-source tool for macOS, Windows and Linux with Hyprland."
     },
     "guide": {

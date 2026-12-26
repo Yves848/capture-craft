@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, existsSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, existsSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -91,6 +91,22 @@ test('chaque page existe dans chaque langue, plus la racine, la 404 et le plan d
   for (const f of ['index.html', '404.html', 'sitemap.xml', 'robots.txt']) assert.ok(f in fichiers, f);
 });
 
+// Le titre est la ligne bleue des résultats de recherche (#310). La racine compte aussi : c'est
+// elle que lit un moteur à l'adresse du site, et son titre ne doit pas être celui de /fr/.
+test('chaque titre tient entre 15 et 65 caractères et n\'appartient qu\'à sa page', () => {
+  const vus = new Map();
+  const ecarts = [];
+  for (const [chemin, html] of pagesHtml) {
+    if (chemin === '404.html') continue; // jamais indexée
+    const titre = (html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '')
+      .replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    if (titre.length < 15 || titre.length > 65) ecarts.push(`${chemin} : « ${titre} » (${titre.length} caractères)`);
+    if (vus.has(titre)) ecarts.push(`${chemin} : même titre que ${vus.get(titre)}`);
+    vus.set(titre, chemin);
+  }
+  assert.deepEqual(ecarts, []);
+});
+
 test('chaque lien interne mène à une page, un actif ou une ancre qui existe', () => {
   const morts = [];
   for (const [chemin, html] of pagesHtml) {
@@ -166,10 +182,25 @@ test('les versions d\'une page se désignent les unes les autres (hreflang)', ()
   assert.deepEqual(ecarts, []);
 });
 
+test('chaque page donne sa propre adresse de référence, la racine comprise ; la 404 n\'en donne pas', () => {
+  // La racine a son gabarit à elle : elle est restée sans adresse de référence quand toutes les
+  // autres pages en avaient une (#312). La 404 est servie à n'importe quelle adresse.
+  const ecarts = [];
+  for (const [chemin, html] of pagesHtml) {
+    const attendues = chemin === '404.html' ? [] : [`https://${config.domaine}/${chemin.replace(/index\.html$/, '')}`];
+    const donnees = [...html.matchAll(/<link rel="canonical" href="([^"]*)">/g)].map((m) => m[1]);
+    if (donnees.join() !== attendues.join()) ecarts.push(`${chemin} : ${donnees.join(', ') || 'absente'}`);
+  }
+  assert.deepEqual(ecarts, []);
+});
+
 test('aucun script ni style en ligne : la CSP les bloquerait en ligne', () => {
   const fautes = [];
   for (const [chemin, html] of pagesHtml) {
-    for (const m of html.matchAll(/<script\b([^>]*)>/g)) if (!/\ssrc=/.test(m[1])) fautes.push(`${chemin} : <script> en ligne`);
+    for (const m of html.matchAll(/<script\b([^>]*)>/g)) {
+      // Un bloc JSON-LD est une donnée : le navigateur ne l'exécute pas, la CSP ne le regarde pas.
+      if (!/\ssrc=/.test(m[1]) && m[1] !== ' type="application/ld+json"') fautes.push(`${chemin} : <script> en ligne`);
+    }
     if (/<style\b/.test(html)) fautes.push(`${chemin} : <style>`);
     if (/\sstyle="/.test(html)) fautes.push(`${chemin} : attribut style`);
     const evenement = html.match(/\son[a-z]+="/);
@@ -266,6 +297,51 @@ test('la page Télécharger mène aux archives de cette version, sous les noms q
     }
   }
   assert.deepEqual(fautes, []);
+});
+
+// --- Les données structurées : ce qu'un moteur lit de l'application, sans rien afficher.
+
+/** Les blocs JSON-LD d'une page, lus comme un moteur les lit. */
+function structurees(html) {
+  return [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+}
+
+test('la racine et chaque accueil décrivent l\'application en données structurées', () => {
+  // La racine compte autant que les accueils : c'est l'adresse que les moteurs et l'audit lisent.
+  const origine = `https://${config.domaine}/`;
+  const accueils = config.langues.map((l) => [`${cheminDePage(dictionnaires[l], l, 'accueil')}index.html`, l]);
+  for (const [chemin, langue] of [['index.html', config.langueSource], ...accueils]) {
+    const blocs = structurees(fichiers[chemin]);
+    assert.equal(blocs.length, 1, `${chemin} : un bloc JSON-LD`);
+    const [app] = blocs;
+    assert.equal(app['@context'], 'https://schema.org', chemin);
+    assert.equal(app['@type'], 'SoftwareApplication', chemin);
+    assert.equal(app.name, 'Capture-Craft', chemin);
+    assert.equal(app.softwareVersion, config.version, chemin);
+    assert.equal(app.description, dictionnaires[langue].pages.accueil.description, chemin);
+    assert.deepEqual([app.offers.price, app.offers.priceCurrency], ['0', 'EUR'], chemin);
+    assert.equal(app.publisher.name, config.editeur, chemin);
+    for (const adresse of [app.url, app.downloadUrl, app.image, app.screenshot]) {
+      assert.ok(adresse.startsWith(origine), `${chemin} : ${adresse}`);
+      assert.ok(existe(cible('index.html', `/${adresse.slice(origine.length)}`)), `${chemin} : ${adresse} n'existe pas`);
+    }
+  }
+});
+
+test('les systèmes des données structurées sont ceux de la page Télécharger', () => {
+  // Personne ne voit ce bloc : un système relevé dans les textes y resterait à l'ancien.
+  const [app] = structurees(fichiers['index.html']);
+  assert.ok(app, 'la racine n\'a pas de données structurées');
+  assert.equal(app.operatingSystem, config.systemes.join(', '));
+  assert.equal(config.systemes.length, 3);
+  for (const langue of config.langues) {
+    const page = fichiers[`${cheminDePage(dictionnaires[langue], langue, 'telecharger')}index.html`];
+    const cartes = [...page.matchAll(/<article class="systeme [\s\S]*?<\/article>/g)].map((m) => m[0]);
+    assert.equal(cartes.length, config.systemes.length, langue);
+    cartes.forEach((carte, i) => {
+      assert.match(carte, new RegExp(`>${config.systemes[i]}\\b`), `${langue} : ${config.systemes[i]}`);
+    });
+  }
 });
 
 test('aucun tiret cadratin dans le texte visible', () => {
@@ -408,6 +484,74 @@ test('un bloc en double arrête la mise en ligne', unix, () => {
   const tour = reecrire(bloc + VOISIN + bloc);
   assert.notEqual(tour.code, 0);
   assert.equal(tour.caddyfile, bloc + VOISIN + bloc);
+});
+
+// --- La clé que la mise en ligne présente au proxy (#314).
+
+/**
+ * Joue mise-en-ligne.sh en entier sur une copie de site/, avec de faux ssh, scp, curl, dig et
+ * git : rien ne sort du poste. `reglages` complète deploy.env ; `cle` est une clé qui existe.
+ * Rend le code de sortie, les messages, et les arguments de chaque appel à scp et à ssh.
+ */
+function mettreEnLigne(reglages) {
+  const dossier = mkdtempSync(join(tmpdir(), 'cc-cle-'));
+  try {
+    const outils = join(dossier, 'outils');
+    const cle = join(dossier, 'une clé');
+    const appels = join(dossier, 'appels');
+    cpSync(RACINE, join(dossier, 'site'), {
+      recursive: true, filter: (source) => ![join(RACINE, 'dist'), join(RACINE, 'deploy', 'deploy.env')].includes(source),
+    });
+    mkdirSync(outils);
+    writeFileSync(cle, '');
+    writeFileSync(appels, '');
+    writeFileSync(join(dossier, 'site', 'deploy', 'deploy.env'), `SITE_HOST=root@proxy.invalid\n${reglages(cle)}\n`);
+    const note = `printf '%s\\n' "\${0##*/}" "$@" --- >>"${appels}"`;
+    const faux = {
+      scp: note,
+      ssh: `${note}\ncat >/dev/null`,
+      git: ':',
+      dig: 'echo 192.0.2.10',
+      curl: 'while [ $# -gt 0 ]; do [ "$1" = --dump-header ] && echo "content-security-policy: x" >"$2"; shift; done',
+      // Les contrôles du site sont ce fichier même : le script les relancerait sans fin.
+      node: `[ "$1" = --test ] && exit 0\nexec "${process.execPath}" "$@"`,
+    };
+    for (const [nom, corps] of Object.entries(faux)) writeFileSync(join(outils, nom), `#!/usr/bin/env bash\n${corps}\n`, { mode: 0o755 });
+    const { NODE, SITE_SSH_KEY, ...env } = process.env;
+    const tour = spawnSync('bash', [join(dossier, 'site', 'deploy', 'mise-en-ligne.sh')],
+      { encoding: 'utf8', env: { ...env, PATH: `${outils}:${env.PATH}` } });
+    return { code: tour.status, messages: tour.stdout + tour.stderr, cle,
+      appels: readFileSync(appels, 'utf8').split('---\n').filter(Boolean).map((a) => a.trimEnd().split('\n')) };
+  } finally {
+    rmSync(dossier, { recursive: true, force: true });
+  }
+}
+
+test('SITE_SSH_KEY nomme la seule clé que la mise en ligne présente, à scp comme à ssh', unix, () => {
+  const { code, messages, cle, appels } = mettreEnLigne((c) => `SITE_SSH_KEY="${c}"`);
+  assert.equal(code, 0, messages);
+  assert.deepEqual(appels.map(([outil]) => outil), ['scp', 'ssh']);
+  for (const appel of appels) {
+    assert.equal(appel[appel.indexOf('-i') + 1], cle, appel.join(' '));
+    // Sans IdentitiesOnly, un agent chargé proposerait d'abord ses propres clés.
+    assert.ok(appel.includes('IdentitiesOnly=yes'), appel.join(' '));
+  }
+});
+
+test('sans SITE_SSH_KEY, ssh choisit ses clés comme avant', unix, () => {
+  for (const reglage of ['', 'SITE_SSH_KEY=']) {
+    const { code, messages, appels } = mettreEnLigne(() => reglage);
+    assert.equal(code, 0, messages);
+    assert.equal(appels.length, 2);
+    for (const appel of appels) assert.ok(!appel.includes('-i') && !appel.includes('IdentitiesOnly=yes'), appel.join(' '));
+  }
+});
+
+test('une clé introuvable arrête la mise en ligne avant tout envoi, et le message la nomme', unix, () => {
+  const { code, messages, cle, appels } = mettreEnLigne((c) => `SITE_SSH_KEY="${c}-absente"`);
+  assert.notEqual(code, 0);
+  assert.ok(messages.includes(`${cle}-absente`), messages);
+  assert.deepEqual(appels, []);
 });
 
 const plan = JSON.parse(readFileSync(join(RACINE, 'guide', 'plan.json'), 'utf8'));
