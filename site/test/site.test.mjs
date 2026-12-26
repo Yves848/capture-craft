@@ -136,6 +136,18 @@ test('les versions d\'une page se désignent les unes les autres (hreflang)', ()
   assert.deepEqual(ecarts, []);
 });
 
+test('chaque page donne sa propre adresse de référence, la racine comprise ; la 404 n\'en donne pas', () => {
+  // La racine a son gabarit à elle : elle est restée sans adresse de référence quand toutes les
+  // autres pages en avaient une (#312). La 404 est servie à n'importe quelle adresse.
+  const ecarts = [];
+  for (const [chemin, html] of pagesHtml) {
+    const attendues = chemin === '404.html' ? [] : [`https://${config.domaine}/${chemin.replace(/index\.html$/, '')}`];
+    const donnees = [...html.matchAll(/<link rel="canonical" href="([^"]*)">/g)].map((m) => m[1]);
+    if (donnees.join() !== attendues.join()) ecarts.push(`${chemin} : ${donnees.join(', ') || 'absente'}`);
+  }
+  assert.deepEqual(ecarts, []);
+});
+
 test('aucun script ni style en ligne : la CSP les bloquerait en ligne', () => {
   const fautes = [];
   for (const [chemin, html] of pagesHtml) {

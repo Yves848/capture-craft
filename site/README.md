@@ -109,6 +109,7 @@ Les contrôles de `test/` tiennent ces règles, et aussi les suivantes :
 - mêmes clés dans chaque langue, aucune clé inutilisée ;
 - tous les liens et ancres internes résolus ;
 - `hreflang` réciproques ;
+- chaque page donne sa propre adresse de référence (`canonical`), la racine comprise ;
 - même politique de sécurité dans `servir.mjs` et dans `deploy/mise-en-ligne.sh` ;
 - chaque script et feuille que les pages chargent reçoit son empreinte à la mise en ligne ;
 - les deux blocs du mode sombre (choix du visiteur, système) déclarent les mêmes jetons ;
