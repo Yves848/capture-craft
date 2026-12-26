@@ -218,7 +218,13 @@ export function construire(racine = ICI) {
       dictionnaire: dictionnaires[config.langueSource], langue: config.langueSource, chemin, config, fragments,
       icones: lesIcones,
       absolu: nom === '404',
-      variables: Object.fromEntries(config.langues.map((l) => [`accueil-${l}`, cheminDePage(dictionnaires[l], l, 'accueil')])),
+      variables: {
+        ...Object.fromEntries(config.langues.map((l) => [`accueil-${l}`, cheminDePage(dictionnaires[l], l, 'accueil')])),
+        // L'aperçu d'un lien partagé vers la racine : celui de l'accueil, dans la langue source.
+        titre: echapper(dictionnaires[config.langueSource].pages.accueil.titre),
+        description: echapper(dictionnaires[config.langueSource].pages.accueil.description),
+        canonique: `https://${config.domaine}/`,
+      },
     };
     fichiers[chemin] = rendre(gabarit, contexte, `${nom}.html`);
   }
