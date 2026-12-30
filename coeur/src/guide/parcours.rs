@@ -296,6 +296,7 @@ mod tests {
             parent: None,
             date: String::new(),
             titre: "Test".into(),
+            titres: Default::default(),
             terme: "Étape".into(),
             fusion: None,
             etapes,

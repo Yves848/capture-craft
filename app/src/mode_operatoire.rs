@@ -79,6 +79,8 @@ pub enum Issue {
 /// dernier échec.
 pub struct Dialogue {
     pub titre: String,
+    /// Le titre dans les autres langues (#307).
+    titres: std::collections::BTreeMap<String, ccraft_coeur::guide::langues::TitreTraduit>,
     pub etapes: Vec<Etape>,
     atelier: versions::Atelier,
     travail: Option<Receiver<Result<PathBuf, String>>>,
@@ -102,6 +104,7 @@ impl Dialogue {
     pub fn new(etapes: Vec<Etape>) -> Dialogue {
         let mut dialogue = Dialogue {
             titre: String::new(),
+            titres: Default::default(),
             etapes,
             atelier: Default::default(),
             travail: None,
@@ -728,7 +731,7 @@ pub(crate) fn enregistrer_presentation(
         c,
         versions::identifiant(),
         None,
-        titre,
+        titre.as_str().into(),
         &etapes,
         None,
         false,

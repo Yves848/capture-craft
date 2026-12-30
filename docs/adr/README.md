@@ -87,5 +87,6 @@ du contenu réel, et un index faux coûte plus cher à relire que pas d'index.
 | [0081](0081-le-lanceur-d-artcraft-recoit-ses-paquets-refaits-de-gitlab.md) | Le lanceur d'ArtCraft reçoit ses propres paquets, refaits de ceux de GitLab | proposé | 2026-12-24 |
 | [0082](0082-les-modeles-d-un-projet-se-rangent-a-cote-du-registre-au-f.md) | Les modèles d'un projet se rangent à côté du registre, au format du Studio | proposé | 2026-12-24 |
 | [0083](0083-une-langue-montre-sa-propre-capture-dans-l-etape-du-guide.md) | Une langue montre sa propre capture dans l'étape du guide | proposé | 2026-12-25 |
+| [0084](0084-le-titre-traduit-appartient-au-guide-et-ne-ferme-pas-l-expor.md) | Le titre traduit appartient au guide, et ne ferme pas l'export | proposé | 2026-12-30 |
 
-<!-- Dernier numéro attribué : 83 -->
+<!-- Dernier numéro attribué : 84 -->

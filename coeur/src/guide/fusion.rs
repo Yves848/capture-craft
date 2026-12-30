@@ -269,6 +269,7 @@ mod tests {
             parent: None,
             date: String::new(),
             titre: "Exporter".into(),
+            titres: Default::default(),
             terme: "Étape".into(),
             fusion: None,
             etapes,

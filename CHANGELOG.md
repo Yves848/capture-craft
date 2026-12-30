@@ -5,6 +5,13 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+### Ajouté
+
+- **Guides** : le titre se traduit dans l’atelier de traduction et sort traduit dans les
+  exports. Un titre non traduit est signalé avant l’export, et celui d’origine sert. Une version
+  plus ancienne de l’application refuse un guide au titre traduit
+  ([manuel](docs/guides.md#décliner-une-étape-dans-plusieurs-langues), #307).
+
 ## [1.1.0] — 2026-12-25
 
 Capture-Craft 1.1.0 range les modèles du Studio par projet et laisse un guide montrer une

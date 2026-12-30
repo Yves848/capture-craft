@@ -13,7 +13,7 @@ use ccraft_coeur::{
     decoder_png, empreinte_sha256, encoder_png,
     guide::{
         self, Capture, Etat, Guide, Motif,
-        langues::{Ecran, ImageLue},
+        langues::{Ecran, ImageLue, TitreTraduit},
     },
 };
 use chrono::Local;
@@ -423,11 +423,25 @@ impl Images {
     }
 }
 
+/// Le titre d'un guide et ses traductions, tels qu'une version les garde.
+pub(super) struct Titre {
+    pub texte: String,
+    pub traductions: BTreeMap<String, TitreTraduit>,
+}
+impl From<&str> for Titre {
+    fn from(texte: &str) -> Self {
+        Self {
+            texte: texte.into(),
+            traductions: Default::default(),
+        }
+    }
+}
+
 pub(super) fn sauver(
     c: &Partage,
     id: String,
     parent: Option<String>,
-    titre: String,
+    titre: Titre,
     etapes: &[Etape],
     fusion: Option<guide::fusion::Fusion>,
     valider: bool,
@@ -444,7 +458,8 @@ pub(super) fn sauver(
         parent,
         revision: revision.clone(),
         date: format!("{} {}", date.format("%F"), date.format("%T")),
-        titre,
+        titre: titre.texte,
+        titres: titre.traductions,
         terme: t.etape.into(),
         etapes: vec![],
         fusion,
@@ -614,6 +629,7 @@ impl Dialogue {
     pub(super) fn ouvrir_version(&mut self, v: Version, inventaire: &Inventaire) {
         self.atelier.langue = None;
         self.titre = v.guide.titre.clone();
+        self.titres = v.guide.titres.clone();
         let validee = v.guide.valide();
         self.etapes = v
             .guide
@@ -701,7 +717,10 @@ impl Dialogue {
         let version = self.atelier.version.as_ref().map(|v| &v.guide);
         let id = version.map(|g| g.id.clone()).unwrap_or_else(identifiant);
         let parent = version.map(|g| g.revision.clone());
-        let titre = self.titre_ou_defaut();
+        let titre = Titre {
+            texte: self.titre_ou_defaut(),
+            traductions: self.titres.clone(),
+        };
         let etapes = self.etapes.clone();
         let fusion = self.atelier.fusion.clone();
         let c = c.clone();
@@ -779,6 +798,7 @@ impl Dialogue {
         v.guide.valide()
             && self.atelier.fusion == v.guide.fusion
             && self.titre_ou_defaut() == v.guide.titre
+            && self.titres == v.guide.titres
             && self.etapes.len() == v.guide.etapes.len()
             && self.etapes.iter().zip(&v.guide.etapes).all(|(e, info)| {
                 e.id == info.id

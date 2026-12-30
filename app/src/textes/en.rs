@@ -2336,6 +2336,13 @@ pub static TEXTES: Textes = Textes {
         revoir: "Translation missing or awaiting review",
         brouillon: "Save a revision before translating this step.",
         traduire: "Add this language",
+        titre_du_guide: "Guide title, shared by all steps",
+        valider_titre: "Confirm the title",
+        titre_valide: "Title confirmed",
+        titre_a_revoir: "Title to translate or confirm",
+        titre_non_traduit: |code| {
+            format!("{code}: title not translated, the original one will be exported.")
+        },
 
         titre: "Results and paths",
         resultat: "Expected result",

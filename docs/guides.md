@@ -52,7 +52,8 @@ reconnu, ni légende, ni image.
 
 Le dossier `guides` est à côté du fichier de configuration. Chaque sous-dossier
 `revision-…` contient son propre `guide.json` au format `capture-craft/guide`,
-version 2. Il passe en version 3 dès qu’une langue montre sa propre capture. Les guides
+version 2. Il passe en version 3 dès qu’une langue montre sa propre capture, et en version 4
+dès que son titre est traduit. Les guides
 linéaires de version 1 restent lisibles. Le bloc facultatif
 `parcours` porte les résultats, les zones et les choix. Une illustration de
 résultat est liée à l’identifiant de son étape et à l’empreinte de son rendu.
@@ -329,16 +330,24 @@ encore. Une illustration sur papier uni qui n’en garde aucun convient à toute
 Sinon, la lecture se fait en mémoire et peut manquer un libellé. Vérifie d’abord les masques :
 une image dont ils attendent une relecture n’est pas lue.
 
+Le titre du guide se traduit au même endroit, au-dessus des textes de l’étape : il est commun
+à toutes les étapes. Saisis-le, puis **Valider le titre**. Changer le titre d’origine ou sa
+traduction demande de le valider de nouveau. Un titre non traduit ne bloque pas l’export : celui
+d’origine sert, et **Guides et versions** le dit avant d’exporter.
+
 Une langue reste grisée tant qu’une étape l’attend. Son numéro s’affiche dans **Guides et
 versions**. **Retirer cette traduction** demande confirmation.
 
-Le guide range ces textes dans `parcours.traductions` par code. En version 3, `ecran` y
+Le guide range le titre traduit dans `titres` par code, et ces textes dans
+`parcours.traductions`. En version 3, `ecran` y
 décrit l’image propre à la langue, dont les fichiers sont dans le sous-dossier du code, par
-exemple `e1/de/rendu.png`. Une application antérieure à la version 3 refuse ce guide.
+exemple `e1/de/rendu.png`. Une application antérieure à la version 3 refuse ce guide, et une
+application antérieure à la version 4 refuse un guide au titre traduit.
 La validation de chaque traduction porte sur ses textes et la source commune.
 Un changement de la source impose une nouvelle relecture. Le texte Markdown
 manuel appartient à l’original et reste intact. L’export d’une traduction
-conserve le titre commun et emploie les textes saisis pour cette langue.
+emploie le titre et les textes saisis pour cette langue. `ccraft guide analyser` et `regenerer`
+nomment sous `titres_a_traduire` les langues dont le titre sortirait dans le texte d’origine.
 Un guide multilingue exige un choix explicite. Par exemple, lance
 `ccraft guide regenerer guide.json --langue de --sortie lecture-de`.
 Les autres choix sont `fr`, `en` et `original`. Une traduction manquante ou

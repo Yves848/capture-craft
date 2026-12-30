@@ -47,6 +47,9 @@ fonction, version par version, est dans `essai/NOTES-PAR-VERSION.md`.
 
 Chaque ligne dit sur quel système elle se regarde.
 
+- **PC et Mac : le titre d'un guide traduit.** Dans un guide enregistré, **Résultats et
+  parcours**, **Versions linguistiques** : saisis le titre en `EN`, **Valider le titre**. Exporte
+  en `EN` : le fichier commence par ce titre. Sans lui, **Guides et versions** le dit. (#307)
 - **Mac : les boutons de la fenêtre.** Dans l'éditeur, `⌘K`, puis **Studio de présentation**. Le
   titre se lit en entier, sous les boutons rouge, jaune et vert ; la bande qui les porte déplace la
   fenêtre. Même chose pour **Comparer** depuis la bibliothèque. (#308)

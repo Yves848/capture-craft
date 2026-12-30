@@ -445,6 +445,7 @@ fn le_guide_du_skill_ne_sort_que_sur_accord_en_cours() {
         revision: "r1".into(),
         parent: None,
         date: "2026-12-20".into(),
+        titres: Default::default(),
         titre: "Essai".into(),
         terme: "Étape".into(),
         approbation: None,
@@ -540,6 +541,28 @@ fn le_guide_du_skill_ne_sort_que_sur_accord_en_cours() {
         if code == "de" {
             assert!(texte.contains("Schritt 1") && texte.contains("Lieferadresse"));
         }
+    }
+    // Le titre : nommé tant qu'il manque, sorti traduit ensuite, sans rien fermer (#307).
+    assert_eq!(
+        appeler("analyser", &[]).1["titres_a_traduire"],
+        serde_json::json!(["fr", "en", "de"])
+    );
+    let mut titre = ccraft_coeur::guide::langues::TitreTraduit {
+        texte: "Versuch".into(),
+        accord: None,
+    };
+    assert!(titre.valider("de", &langues.titre));
+    langues.titres.insert("de".into(), titre);
+    assert!(langues.approuver());
+    ecrire(&langues);
+    for (code, attendu) in [("de", "# Versuch\n"), ("en", "# Essai\n")] {
+        let dossier = d.join(format!("{code}-titre"));
+        let sortie = ["--langue", code, "--sortie", dossier.to_str().unwrap()];
+        let (code_de_sortie, dit) = appeler("regenerer", &sortie);
+        assert_eq!(code_de_sortie, 0);
+        assert_eq!(dit["titres_a_traduire"], serde_json::json!(["fr", "en"]));
+        let texte = fs::read_to_string(dossier.join("README.md")).unwrap();
+        assert!(texte.starts_with(attendu), "{texte}");
     }
     // L'écran allemand : l'allemand seul le montre, et l'export le refuse s'il manque.
     let allemand =

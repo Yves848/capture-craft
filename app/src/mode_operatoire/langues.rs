@@ -2,9 +2,10 @@
 //! jamais la langue de Capture-Craft, les fichiers de travail ou le lecteur.
 use super::*;
 use ccraft_coeur::guide::{
-    langues::{LANGUES, Traduction},
+    langues::{LANGUES, TitreTraduit, Traduction},
     parcours::Parcours,
 };
+use std::collections::BTreeMap;
 
 /// Ce que la rédaction garde d'une passe à l'autre.
 #[derive(Default)]
@@ -15,6 +16,9 @@ pub(super) struct Edition {
 }
 
 pub(super) struct Entour<'a> {
+    /// Le titre d'origine du guide, et ses traductions.
+    pub titre: &'a str,
+    pub titres: &'a mut BTreeMap<String, TitreTraduit>,
     pub inventaire: &'a Inventaire,
     pub entieres: &'a mut Apercus,
     /// Dit ce qui se lit encore sur l'image de l'étape donnée.
@@ -70,6 +74,8 @@ impl Edition {
         if self.retrait != Some((rang, self.langue)) {
             self.retrait = None;
         }
+        titre(ui, code, entour.titre, entour.titres);
+        ui.separator();
         if !p.traductions.contains_key(code) {
             if ui.button(t.traduire).clicked() {
                 p.traductions.insert(code.to_owned(), Default::default());
@@ -148,6 +154,44 @@ impl Edition {
         }
         self.retrait = demande.then_some((rang, self.langue));
         choisie.map(|f| (code.to_owned(), f))
+    }
+}
+
+/// Le titre appartient au guide : chaque étape montre le même.
+fn titre(
+    ui: &mut egui::Ui,
+    code: &str,
+    origine: &str,
+    titres: &mut BTreeMap<String, TitreTraduit>,
+) {
+    let t = &tr().lecture_guide;
+    ui.label(t.titre_du_guide);
+    ui.weak(origine);
+    let mut v = titres.get(code).cloned().unwrap_or_default();
+    let saisie = egui::TextEdit::singleline(&mut v.texte)
+        .id_salt(("titre-traduit", code))
+        .desired_width(f32::INFINITY);
+    if ui.add(saisie).changed() {
+        if v.texte.is_empty() {
+            titres.remove(code);
+        } else {
+            titres.insert(code.to_owned(), v.clone());
+        }
+    }
+    let valide = v.valide(code, origine);
+    if v.sensible() {
+        ui.colored_label(apparence::jetons().erreur, t.sensible);
+    } else if valide {
+        ui.strong(t.titre_valide);
+    } else {
+        ui.label(t.titre_a_revoir);
+    }
+    // Il garde sa place une fois le titre validé, comme celui des textes.
+    let permis = !valide && !v.sensible() && !v.texte.trim().is_empty();
+    let valider = egui::Button::new(t.valider_titre);
+    if ui.add_enabled(permis, valider).clicked() {
+        v.valider(code, origine);
+        titres.insert(code.to_owned(), v);
     }
 }
 
@@ -254,6 +298,11 @@ impl Dialogue {
                 }
             }
         }
+        if let Some(g) = &g {
+            for code in g.titres_a_traduire() {
+                ui.label((t.titre_non_traduit)(&code.to_uppercase()));
+            }
+        }
         if !g.is_some_and(|g| g.lecture(self.atelier.langue.as_deref()).is_some()) {
             ui.label(t.manque_traduction);
         }
@@ -338,7 +387,10 @@ pub(super) mod tests {
                 &self.configuration,
                 "g".into(),
                 version.map(|v| v.guide.revision.clone()),
-                "Notice".into(),
+                versions::Titre {
+                    texte: "Notice".into(),
+                    traductions: self.dialogue.titres.clone(),
+                },
                 &self.dialogue.etapes,
                 None,
                 valider,
@@ -371,15 +423,77 @@ pub(super) mod tests {
             ..Default::default()
         };
         let mut entieres = None;
+        let mut titres = BTreeMap::new();
         let inventaire = Inventaire::default();
         move |ui| {
             let entour = Entour {
+                titre: "Notice",
+                titres: &mut titres,
                 inventaire: &inventaire,
                 entieres: super::super::revision::entieres(&mut entieres, ui.ctx()),
                 restants: &mut restants,
             };
             edition.editer(ui, etapes, 0, p, entour);
         }
+    }
+
+    /// #307 : le titre se traduit dans l'atelier, se garde avec la révision, et sort traduit.
+    /// Tant qu'il ne l'est pas, on le dit avant l'export.
+    #[test]
+    fn le_titre_se_traduit_dans_l_atelier_et_sort_traduit() {
+        let t = &tr().lecture_guide;
+        let mut b = Banc::nouveau("titre");
+        b.traduire(2, |_| {});
+        b.garder(false);
+        let signal = (t.titre_non_traduit)("DE");
+        let signale = |b: &mut Banc| {
+            let mut f = Fenetre::nouvelle();
+            f.passe(vec![], |ui| b.dialogue.choisir_langue(ui));
+            f.affiche(&signal)
+        };
+        assert!(signale(&mut b));
+
+        b.dialogue.atelier.parcours = Some(Default::default());
+        let mut f = Fenetre::nouvelle();
+        {
+            let (d, inventaire, c) = (&mut b.dialogue, &b.inventaire, &b.configuration);
+            let mut contenu = |ui: &mut egui::Ui| {
+                d.suivre_parcours(ui.ctx(), inventaire, c);
+            };
+            f.passe(vec![], &mut contenu);
+            f.cliquer(t.langues, &mut contenu);
+            for _ in 0..10 {
+                f.passe(vec![], &mut contenu);
+            }
+            f.cliquer("DE ✓", &mut contenu);
+            f.passe(vec![], &mut contenu);
+            assert!(f.affiche("Notice"), "le titre d'origine se lit à côté");
+            // Le champ est sous son intitulé et le texte d'origine.
+            let origine = f.texte("Notice").place;
+            f.cliquer_a(origine.left_bottom() + egui::vec2(20., 14.), &mut contenu);
+            f.passe(vec![egui::Event::Text("Anleitung".into())], &mut contenu);
+            f.passe(vec![], &mut contenu);
+            assert!(f.affiche(t.titre_a_revoir));
+            f.cliquer(t.valider_titre, &mut contenu);
+            f.passe(vec![], &mut contenu);
+            assert!(f.affiche(t.titre_valide));
+        }
+        assert!(!signale(&mut b));
+        b.dialogue.atelier.parcours = None;
+        b.garder(false);
+        for e in &mut b.dialogue.etapes {
+            assert!(e.suivi.as_mut().unwrap().info.valider());
+        }
+        b.garder(true);
+        assert!(b.dialogue.version_prete());
+        let version = b.dialogue.atelier.version.as_ref().unwrap();
+        let lecture = version.guide.lecture(Some("de")).unwrap();
+        assert!(lecture.plan.texte.starts_with("# Anleitung\n"));
+
+        // Retouché après la validation, le guide n'est plus celui qu'on a validé.
+        b.dialogue.titres.get_mut("de").unwrap().texte.push('!');
+        assert!(!b.dialogue.version_prete());
+        assert!(signale(&mut b));
     }
 
     /// 119.3 : une langue grisée dit quelle étape l'attend.

@@ -1,0 +1,54 @@
+{
+  "format": "capture-craft/guide",
+  "version": 2,
+  "id": "g1",
+  "revision": "r1",
+  "parent": null,
+  "date": "",
+  "titre": "Test",
+  "terme": "Étape",
+  "etapes": [
+    {
+      "id": "e1",
+      "nom": "Capture",
+      "legende": "Essayer",
+      "source": "abc.json",
+      "capture": {
+        "origine": "a",
+        "document": "d",
+        "rendu": "p",
+        "masques": 0
+      },
+      "etat": "validee",
+      "approbation": "96e1bb75b3579d32afe8470bab3127ed3405484aab798564554c0525d2fea1e3",
+      "masque_verifie": null,
+      "conflit": false,
+      "ajout": null,
+      "zone": null,
+      "parcours": {
+        "facultative": false,
+        "resultat": "",
+        "observation": "inconnue",
+        "depannage": "",
+        "image": null,
+        "zone": null,
+        "ignorer": [],
+        "choix": [],
+        "traductions": {
+          "de": {
+            "application": "de",
+            "consigne": "Klicke",
+            "legende": "",
+            "description": "Knopf",
+            "resultat": "",
+            "depannage": "",
+            "choix": [],
+            "illustration": null,
+            "accord": "091d77ecf2766fd67b269997c9e47603c1d8444e396d48ba0063a91528c9cef9"
+          }
+        }
+      }
+    }
+  ],
+  "approbation": "08e6e482ea15fd28f3bc86cf0ba7bcffa6c20f16899b21b0333edf35fd685756"
+}

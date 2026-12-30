@@ -18,6 +18,7 @@ impl Dialogue {
     pub(super) fn proposition(&self) -> Option<Guide> {
         let mut g = self.atelier.version.as_ref()?.guide.clone();
         g.titre = self.titre_ou_defaut();
+        g.titres = self.titres.clone();
         g.terme = tr().mode_operatoire.etape.into();
         g.fusion = None;
         g.etapes = self
@@ -216,8 +217,16 @@ mod tests {
         let garder = |d: &mut Dialogue, valider| {
             let parent = d.atelier.version.as_ref().map(|v| v.guide.revision.clone());
             let titre = "Notice".to_owned();
-            let v =
-                versions::sauver(&c, "g".into(), parent, titre, &d.etapes, None, valider).unwrap();
+            let v = versions::sauver(
+                &c,
+                "g".into(),
+                parent,
+                titre.as_str().into(),
+                &d.etapes,
+                None,
+                valider,
+            )
+            .unwrap();
             d.ouvrir_version(v, &inv);
         };
         garder(&mut d, false);

@@ -7,7 +7,7 @@ pub mod parcours;
 mod renvois;
 use crate::{Document, ModeOperatoire, empreinte_sha256, mode_operatoire};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 pub const FORMAT: &str = "capture-craft/guide";
@@ -15,6 +15,8 @@ pub const VERSION: u32 = 2;
 /// Un guide où une langue a sa propre image. Les autres gardent la version 2, qu'une
 /// application plus ancienne sait lire.
 pub const VERSION_DES_ECRANS: u32 = 3;
+/// Un guide dont le titre est traduit.
+pub const VERSION_DES_TITRES: u32 = 4;
 /// Une nouvelle prise approuvée ne dépend plus de la capture remplacée.
 pub const INTERNE: &str = "@revision";
 pub const MANIFESTE: &str = "guide.json";
@@ -29,6 +31,9 @@ pub struct Guide {
     pub parent: Option<String>,
     pub date: String,
     pub titre: String,
+    /// Le titre dans les autres langues, par code. `titre` reste celui d'origine.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub titres: BTreeMap<String, langues::TitreTraduit>,
     pub terme: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fusion: Option<fusion::Fusion>,
@@ -211,14 +216,18 @@ impl Guide {
         let mut vus = BTreeSet::new();
         if g.format != FORMAT
             || !match g.version {
-                1 => g.etapes.iter().all(|e| e.parcours.vide()),
-                VERSION => g.ecrans().next().is_none(),
-                v => v == VERSION_DES_ECRANS,
+                1 => g.titres.is_empty() && g.etapes.iter().all(|e| e.parcours.vide()),
+                VERSION => g.titres.is_empty() && g.ecrans().next().is_none(),
+                VERSION_DES_ECRANS => g.titres.is_empty(),
+                v => v == VERSION_DES_TITRES,
             }
             || !identifiant_valide(&g.id)
             || !identifiant_valide(&g.revision)
             || g.parent.as_deref().is_some_and(|p| !identifiant_valide(p))
             || g.etapes.is_empty()
+            || g.titres
+                .keys()
+                .any(|code| !langues::LANGUES.contains(&code.as_str()))
             || g.etapes.iter().any(|e| {
                 !identifiant_valide(&e.id)
                     || !vus.insert(e.id.to_ascii_lowercase())
@@ -245,7 +254,9 @@ impl Guide {
     pub fn ecrire(&self) -> Result<String, String> {
         let mut g = self.clone();
         if g.version >= VERSION {
-            g.version = if g.ecrans().next().is_some() {
+            g.version = if !g.titres.is_empty() {
+                VERSION_DES_TITRES
+            } else if g.ecrans().next().is_some() {
                 VERSION_DES_ECRANS
             } else {
                 VERSION
@@ -255,7 +266,9 @@ impl Guide {
             .etapes
             .iter()
             .flat_map(|e| e.parcours.traductions.values());
-        if traductions.any(langues::Traduction::sensible) {
+        if traductions.any(langues::Traduction::sensible)
+            || g.titres.values().any(langues::TitreTraduit::sensible)
+        {
             return Err("une traduction porte une donnée sensible".into());
         }
         let texte = serde_json::to_string_pretty(&g).map_err(|e| e.to_string())?;
@@ -272,10 +285,15 @@ impl Guide {
             &self.terme,
             &self.etapes,
         ));
-        if let Some(f) = &self.fusion {
-            marque(&(&initiale, f))
-        } else {
+        let initiale = match &self.fusion {
+            Some(f) => marque(&(&initiale, f)),
+            None => initiale,
+        };
+        // Sans titre traduit, l'empreinte reste celle d'avant : l'accord donné tient.
+        if self.titres.is_empty() {
             initiale
+        } else {
+            marque(&(&initiale, &self.titres))
         }
     }
 
@@ -363,11 +381,103 @@ mod tests {
             parent: None,
             date: String::new(),
             titre: "Test".into(),
+            titres: Default::default(),
             terme: "Étape".into(),
             fusion: None,
             etapes: vec![e],
             approbation: None,
         }
+    }
+
+    fn traduit(langue: &str, texte: &str, origine: &str) -> langues::TitreTraduit {
+        let mut t = langues::TitreTraduit {
+            texte: texte.into(),
+            accord: None,
+        };
+        assert!(t.valider(langue, origine));
+        t
+    }
+
+    fn traduite_en_allemand() -> Guide {
+        let mut g = exemple();
+        g.etapes[0].capture.masques = 0;
+        let mut t = langues::Traduction {
+            application: "de".into(),
+            consigne: "Klicke".into(),
+            description: "Knopf".into(),
+            ..Default::default()
+        };
+        assert!(t.valider("de", &g.etapes[0]));
+        g.etapes[0].parcours.traductions.insert("de".into(), t);
+        g
+    }
+
+    #[test]
+    fn le_titre_traduit_sort_a_la_place_de_celui_d_origine() {
+        let mut g = traduite_en_allemand();
+        g.titres
+            .insert("de".into(), traduit("de", "Prüfung", "Test"));
+        let l = g.lecture(Some("de")).unwrap();
+        assert_eq!(l.guide.titre, "Prüfung");
+        assert!(l.plan.texte.starts_with("# Prüfung\n"), "{}", l.plan.texte);
+        assert_eq!(g.lecture(Some("original")).unwrap().guide.titre, "Test");
+        assert!(g.titres_a_traduire().is_empty());
+    }
+
+    /// Sans traduction validée de ce titre-là, celui d'origine sert, et la langue est nommée.
+    #[test]
+    fn un_titre_non_traduit_se_signale_et_l_original_sert() {
+        let mut g = traduite_en_allemand();
+        let verifier = |g: &Guide| {
+            assert_eq!(g.titres_a_traduire(), ["de"]);
+            let l = g
+                .lecture(Some("de"))
+                .expect("le titre ne ferme pas l'export");
+            assert!(l.plan.texte.starts_with("# Test") || l.plan.texte.starts_with("# Autre"));
+            assert_eq!(l.guide.titre, g.titre);
+        };
+        verifier(&g);
+        let brouillon = langues::TitreTraduit {
+            texte: "Prüfung".into(),
+            accord: None,
+        };
+        g.titres.insert("de".into(), brouillon);
+        verifier(&g);
+        g.titres
+            .insert("de".into(), traduit("de", "Prüfung", "Test"));
+        g.titre = "Autre".into();
+        verifier(&g);
+    }
+
+    #[test]
+    fn le_titre_traduit_entre_dans_la_validation_et_dans_la_version() {
+        let mut g = traduite_en_allemand();
+        assert!(g.etapes[0].valider() && g.approuver());
+        g.titres
+            .insert("de".into(), traduit("de", "Prüfung", "Test"));
+        assert!(!g.valide(), "l'accord ne portait pas ce titre");
+        assert!(g.approuver());
+        let ecrit = g.ecrire().unwrap();
+        assert!(ecrit.contains("\"version\": 4"), "{ecrit}");
+        assert_eq!(Guide::lire(&ecrit).unwrap().titres, g.titres);
+        for ancienne in ["\"version\": 2", "\"version\": 3"] {
+            assert!(Guide::lire(&ecrit.replace("\"version\": 4", ancienne)).is_err());
+        }
+        assert!(
+            Guide::lire(&ecrit.replace("\"de\": {\n      \"texte", "\"xx\": {\n      \"texte"))
+                .is_err()
+        );
+        g.titres.get_mut("de").unwrap().texte = "jean.dupont@example.com".into();
+        assert!(g.ecrire().is_err());
+    }
+
+    /// Écrit et validé par la 1.1.0 : il se rouvre tel quel, et reste validé.
+    #[test]
+    fn un_guide_de_la_1_1_0_se_rouvre_sans_changement() {
+        let ecrit = include_str!("../tests/donnees/guide-1.1.0.json");
+        let g = Guide::lire(ecrit).unwrap();
+        assert!(g.valide() && g.titres.is_empty());
+        assert_eq!(g.ecrire().unwrap(), ecrit);
     }
 
     #[test]
