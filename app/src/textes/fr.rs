@@ -2440,6 +2440,13 @@ pub static TEXTES: Textes = Textes {
         revoir: "Traduction à compléter ou à revoir",
         brouillon: "Enregistre une révision avant de traduire cette étape.",
         traduire: "Ajouter cette langue",
+        titre_du_guide: "Titre du guide, commun à toutes les étapes",
+        valider_titre: "Valider le titre",
+        titre_valide: "Titre validé",
+        titre_a_revoir: "Titre à traduire ou à valider",
+        titre_non_traduit: |code| {
+            format!("{code} : titre non traduit, celui d’origine sera exporté.")
+        },
 
         titre: "Résultats et parcours",
         resultat: "Résultat attendu",

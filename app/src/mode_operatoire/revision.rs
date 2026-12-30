@@ -331,7 +331,9 @@ impl Dialogue {
     pub(super) fn previsualiser(&mut self, ui: &mut egui::Ui, hauteur: Option<f32>) {
         let langue = self.atelier.langue.as_deref();
         let lecture = self.proposition().and_then(|g| g.lecture(langue));
-        let titre = self.titre_ou_defaut();
+        let titre = lecture
+            .as_ref()
+            .map_or_else(|| self.titre_ou_defaut(), |l| l.guide.titre.clone());
         let entieres = entieres(&mut self.atelier.entieres, ui.ctx());
         super::defiler(ui, hauteur, |ui| {
             ui.heading(titre);

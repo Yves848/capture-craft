@@ -412,6 +412,7 @@ impl Auteur {
         let mut p = e.parcours.clone();
         ui.separator();
         ui.strong(&e.legende);
+        let titre = d.titre_ou_defaut();
         let dossier = d.atelier.version.as_ref().map(|v| v.dossier.as_path());
         let choisie = self.langue.editer(
             ui,
@@ -419,6 +420,8 @@ impl Auteur {
             self.rang,
             &mut p,
             super::langues::Entour {
+                titre: &titre,
+                titres: &mut d.titres,
                 inventaire,
                 entieres: super::revision::entieres(&mut d.atelier.entieres, ui.ctx()),
                 restants: &mut |ui, info| {

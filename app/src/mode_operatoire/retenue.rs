@@ -7,8 +7,8 @@
 //! referme, et la demande suivante la repose. Un bouton qui les abandonne pose la même. Une version
 //! qui s'écrit, elle, finit toujours : la fermeture attend, et reprend si l'écriture a réussi.
 use super::*;
-use ccraft_coeur::guide::{fusion::Fusion, parcours::Parcours};
-use std::collections::BTreeSet;
+use ccraft_coeur::guide::{fusion::Fusion, langues::TitreTraduit, parcours::Parcours};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Ce qu'on a demandé, et qui perdrait un travail.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +37,7 @@ pub(super) struct Retenue {
 #[derive(Clone, Default, PartialEq)]
 struct Releve {
     titre: String,
+    titres: BTreeMap<String, TitreTraduit>,
     etapes: Vec<EtapeRelevee>,
     fusion: Option<Fusion>,
     /// Les étapes validées et les masques vérifiés.
@@ -107,6 +108,7 @@ impl Dialogue {
             .filter_map(|e| Some(&e.suivi.as_ref()?.info));
         Releve {
             titre: self.titre.trim().to_owned(),
+            titres: self.titres.clone(),
             etapes: self.etapes.iter().map(EtapeRelevee::de).collect(),
             fusion: self.atelier.fusion.clone(),
             decisions: infos
@@ -129,6 +131,7 @@ impl Dialogue {
         let a = &self.atelier;
         let (r, garde) = (self.releve(), &self.retenue.garde);
         let change = r.titre != garde.titre
+            || r.titres != garde.titres
             || r.etapes != garde.etapes
             || r.fusion != garde.fusion
             // Rouvrir une étape ne se perd pas, la valider, si.
@@ -400,8 +403,12 @@ mod tests {
     #[test]
     fn fermer_retient_ce_qu_aucune_version_ne_porte() {
         type Travail = (&'static str, fn(&mut Dialogue));
-        let travaux: [Travail; 11] = [
+        let travaux: [Travail; 12] = [
             ("titre", |d| d.titre = "Autre notice".into()),
+            ("titre traduit", |d| {
+                let t = Default::default();
+                d.titres.insert("de".into(), t);
+            }),
             ("légende", |d| d.etapes[0].legende.push_str(" encore")),
             ("ordre", |d| d.monter(1)),
             ("retrait", |d| d.retirer(0)),

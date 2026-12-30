@@ -1952,6 +1952,12 @@ pub struct LectureGuide {
     pub revoir: S,
     pub brouillon: S,
     pub traduire: S,
+    pub titre_du_guide: S,
+    pub valider_titre: S,
+    pub titre_valide: S,
+    pub titre_a_revoir: S,
+    /// Le code de la langue dont le titre sortirait dans le texte d'origine.
+    pub titre_non_traduit: fn(&str) -> String,
 
     pub titre: S,
     pub resultat: S,

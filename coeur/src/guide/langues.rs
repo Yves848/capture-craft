@@ -83,6 +83,33 @@ impl Traduction {
         self.accord.is_some() && self.accord == self.identite(langue, e)
     }
 }
+/// Le titre du guide dans une langue. Comme celle d'une étape, sa validation porte sur le
+/// texte d'origine et sur la traduction : changer l'un ou l'autre la périme.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TitreTraduit {
+    pub texte: String,
+    pub accord: Option<String>,
+}
+impl TitreTraduit {
+    pub fn sensible(&self) -> bool {
+        sensible(&self.texte)
+    }
+    fn identite(&self, langue: &str, origine: &str) -> Option<String> {
+        if !LANGUES.contains(&langue) || self.sensible() || self.texte.trim().is_empty() {
+            return None;
+        }
+        Some(marque(&(langue, origine, &self.texte)))
+    }
+    pub fn valider(&mut self, langue: &str, origine: &str) -> bool {
+        self.accord = self.identite(langue, origine);
+        self.accord.is_some()
+    }
+    pub fn valide(&self, langue: &str, origine: &str) -> bool {
+        self.accord.is_some() && self.accord == self.identite(langue, origine)
+    }
+}
+
 /// L'image que montre une étape au lecteur.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ImageLue {
@@ -117,6 +144,23 @@ impl Guide {
         self.etapes
             .iter()
             .any(|e| !e.parcours.traductions.is_empty())
+    }
+    /// Le titre validé dans `langue`, pour le titre d'origine d'aujourd'hui.
+    fn titre_traduit(&self, langue: &str) -> Option<&str> {
+        let t = self.titres.get(langue)?;
+        t.valide(langue, &self.titre).then_some(t.texte.as_str())
+    }
+    /// Les langues commencées dont le titre sortirait dans le texte d'origine.
+    pub fn titres_a_traduire(&self) -> Vec<&'static str> {
+        let commencee = |code: &&str| {
+            let mut etapes = self.etapes.iter();
+            etapes.any(|e| e.parcours.traductions.contains_key(*code))
+        };
+        LANGUES
+            .into_iter()
+            .filter(commencee)
+            .filter(|code| self.titre_traduit(code).is_none())
+            .collect()
     }
     /// Les étapes que `langue` attend encore : sans traduction, ou dont l'accord est périmé.
     pub fn a_traduire(&self, langue: &str) -> Vec<usize> {
@@ -156,6 +200,11 @@ impl Guide {
         };
         let mut local = self.clone();
         local.terme = terme.into();
+        // Le titre ne ferme pas l'export : sans traduction, celui d'origine sert.
+        if let Some(titre) = self.titre_traduit(code) {
+            local.titre = titre.to_owned();
+        }
+        local.titres.clear();
         let mut images = vec![];
         let mut descriptions = vec![];
         for (e, v) in self.etapes.iter().zip(&mut local.etapes) {

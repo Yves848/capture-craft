@@ -203,7 +203,7 @@ fn executer(args: &[String]) -> Result<(Value, u8), Echec> {
         ecrit = true;
     }
     Ok((
-        json!({"commande":"guide","action":action,"langue":langue,"multilingue":g.multilingue(),"texte_verifie":texte_verifie,"guide":g.id,"revision":g.revision,
+        json!({"commande":"guide","action":action,"langue":langue,"multilingue":g.multilingue(),"texte_verifie":texte_verifie,"titres_a_traduire":g.titres_a_traduire(),"guide":g.id,"revision":g.revision,
         "verdict":if valide{"valide"}else{"revision_requise"},"etapes":etapes,"ecrit":ecrit}),
         if valide { 0 } else { 3 },
     ))

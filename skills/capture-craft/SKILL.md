@@ -369,10 +369,15 @@ Pour une révision multilingue, demande la langue voulue si elle manque.
 Indique obligatoirement `--langue original`, `fr`, `en` ou `de`. Ne remplace
 jamais une traduction absente ou périmée par une autre version.
 
+`titres_a_traduire` nomme les langues dont le titre n'est pas traduit et validé. L'export ne
+s'arrête pas pour autant : il porte le titre d'origine. Dis-le à la personne avant de lui
+remettre le dossier.
+
 Les guides linéaires de version 1 restent lisibles. En version 2, les
 alternatives suivent les identifiants des étapes et les images de résultat
 restent liées à leur empreinte. En version 3, une langue peut montrer sa propre
-capture à la place de l’image de l’étape : `--langue` la sort seulement pour elle. Un renvoi manquant, un parcours sans sortie ou
+capture à la place de l’image de l’étape : `--langue` la sort seulement pour elle.
+En version 4, le titre du guide est traduit. Un renvoi manquant, un parcours sans sortie ou
 une référence périmée impose une nouvelle révision dans l’application. Ne
 transfère jamais la progression du lecteur dans le dossier publié.
 
