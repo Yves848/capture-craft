@@ -69,6 +69,7 @@ use crate::selection::{
 use crate::textes;
 use crate::volante::Volante;
 
+mod enregistrement;
 mod sur_l_ecran;
 
 /// La taille de l'accueil, en points, quand il n'a rien à signaler. Sous macOS, les boutons de la
@@ -619,6 +620,8 @@ enum Etat {
     },
     /// La capture s'annote sur l'écran figé, là où on l'a prise (ADR 0060).
     SurLEcran(Box<sur_l_ecran::Annotation>),
+    /// Une région de l'écran s'enregistre (issue #317).
+    Enregistrement(Box<crate::enregistrement::commandes::Poste>),
 }
 
 /// Le système a-t-il refusé toutes les fenêtres de la sélection ? eframe n'en dit rien ; mais une
@@ -635,11 +638,15 @@ fn aucune_ouverte(ctx: &egui::Context, fenetres: &[Arc<Mutex<EcranFige>>]) -> bo
 }
 
 impl Etat {
-    /// L'écran figé est montré : rien d'autre ne doit paraître, ni une autre capture partir.
+    /// L'écran figé est montré, ou l'écran s'enregistre : rien d'autre ne doit paraître, ni une
+    /// autre capture partir.
     fn ecran_fige(&self) -> bool {
         matches!(
             self,
-            Etat::Selection { .. } | Etat::SurLEcran(_) | Etat::Defilement(_)
+            Etat::Selection { .. }
+                | Etat::SurLEcran(_)
+                | Etat::Defilement(_)
+                | Etat::Enregistrement(_)
         )
     }
 
@@ -861,6 +868,8 @@ pub struct Chaine {
     /// Le rapport ou la taille fixés dans la barre de la sélection, repris d'une sélection
     /// à l'autre.
     contrainte: Contrainte,
+    /// La cadence, la largeur et le son choisis dans cette barre, repris de même (issue #317).
+    preferences_d_enregistrement: crate::enregistrement::Preferences,
     /// Le texte des captures, lu en tâche de fond (issue #63, ADR 0048) : `None` sans
     /// bibliothèque.
     lecture_du_texte: Option<LectureDeFond>,
@@ -958,6 +967,7 @@ impl Chaine {
             reprise: Reprise::default(),
             ecart: Duration::ZERO,
             contrainte: Contrainte::Libre,
+            preferences_d_enregistrement: Default::default(),
             lecture_du_texte: None,
             textes_relus: (0, None),
         };
@@ -966,6 +976,11 @@ impl Chaine {
             .as_ref()
             .ok()
             .map(|b| lancer_la_lecture_du_texte(ctx, b.racine(), &chaine.configuration));
+        if let Ok(b) = &chaine.bibliotheque {
+            let b = b.clone();
+            // Hors du fil de l'interface : le dossier a une entrée par capture.
+            std::thread::spawn(move || crate::enregistrement::balayer(&b));
+        }
         if let Err(e) = densite {
             chaine.signaler((tr().accueil.densite_refusee)(&e));
         }
@@ -1039,6 +1054,10 @@ impl Chaine {
             self.ramener_le_defilement(ctx);
             return;
         }
+        // Il entrerait dans l'image. Ce qu'il avait à dire attend la fin de l'enregistrement.
+        if matches!(self.etat, Etat::Enregistrement(_)) {
+            return;
+        }
         self.etat = Etat::Accueil;
         Chaine::racine(ctx, ViewportCommand::WindowLevel(WindowLevel::Normal));
         Chaine::racine(ctx, ViewportCommand::Decorations(true));
@@ -1078,7 +1097,7 @@ impl Chaine {
     fn au_repos(&mut self, ctx: &egui::Context) {
         // Un résultat arrivé en retard ne pose pas la question d'une capture défilante, et n'y
         // répond pas : seul un geste le fait.
-        if matches!(self.etat, Etat::SurLEcran(_))
+        if matches!(self.etat, Etat::SurLEcran(_) | Etat::Enregistrement(_))
             || matches!(&self.etat, Etat::Defilement(d) if d.a_perdre())
         {
             return;
@@ -1162,6 +1181,9 @@ impl Chaine {
         }
         if let Some(carte) = &suite.ranger {
             self.ranger_la_volante(ctx, carte);
+        }
+        if let Some(fichier) = &suite.lire {
+            self.lire_l_enregistrement(ctx, fichier);
         }
         for carte in &suite.epingler {
             suite.changee |= self.epingler_la_carte(ctx, carte);
@@ -1389,6 +1411,9 @@ impl Chaine {
             ctx.request_repaint();
             return;
         }
+        if self.arreter_l_enregistrement(ctx) {
+            return;
+        }
         if self.etat.ecran_fige()
             || self
                 .capture_differee
@@ -1540,6 +1565,8 @@ impl Chaine {
                     }
                     // Ce que la sélection d'avant avait fixé, et sa zone, que `L` repose.
                     c.contrainte = self.contrainte;
+                    c.enregistrement = self.preferences_d_enregistrement;
+                    c.enregistrement_refuse = suite.confidentielle() || profils.confidentiel();
                     c.derniere = self
                         .derniere_zone
                         .as_ref()
@@ -1747,9 +1774,14 @@ impl Chaine {
             }
             ctx.request_repaint();
         }
-        let (decision, contrainte, presse_papiers) = {
+        let (decision, contrainte, presse_papiers, preferences) = {
             let mut c = verrou(commun);
-            (c.issue.take(), c.contrainte, c.presse_papiers)
+            (
+                c.issue.take(),
+                c.contrainte,
+                c.presse_papiers,
+                c.enregistrement,
+            )
         };
         if let Some((indice, Action::Montage)) = decision {
             plateforme::fermer_la_selection();
@@ -1832,6 +1864,7 @@ impl Chaine {
         }
         if decision.is_some() {
             self.contrainte = contrainte;
+            self.preferences_d_enregistrement = preferences;
         }
         self.derniere_zone =
             DerniereZone::apres(self.derniere_zone.take(), decision, &preparation.ecrans);
@@ -1941,6 +1974,9 @@ impl Chaine {
                 }
             }
             Some((_, Action::Couleur(couleur))) => self.copier_la_couleur(ctx, couleur),
+            Some((indice, Action::Enregistrer { zone, format })) => {
+                self.enregistrer(ctx, indice, zone, format)
+            }
             Some((_, Action::Annulee)) => {
                 let depuis_l_accueil = matches!(
                     self.etat,
@@ -1959,6 +1995,18 @@ impl Chaine {
             }
             Some((_, Action::Rien | Action::Montage)) | None => {}
         }
+    }
+
+    /// Seule une sélection validée active le profil du préréglage.
+    fn activer_le_profil(&mut self, rang: Option<usize>) -> Result<(), String> {
+        let Some(rang) = rang else {
+            return Ok(());
+        };
+        let mut profils = self.configuration.profils();
+        profils.actif = rang;
+        self.configuration
+            .enregistrer_les_profils(&profils)
+            .map_err(|raison| (tr().profils.echec)(&raison))
     }
 
     /// La zone est choisie : elle se range, ou, `presse_papiers` — ⌃ ou Ctrl tenue —, va au
@@ -1984,16 +2032,11 @@ impl Chaine {
         // Les fenêtres de sélection se ferment à la fin de cette passe, faute d'y avoir été
         // montrées ; les images des écrans partent avec elles.
         let suite = suite.proteger(&self.configuration.profils());
-        // Seule une sélection validée active le profil du préréglage.
-        if let Some(rang) = suite.profil {
-            let mut profils = self.configuration.profils();
-            profils.actif = rang;
-            if let Err(raison) = self.configuration.enregistrer_les_profils(&profils) {
-                plateforme::fermer_la_selection();
-                self.signaler((tr().profils.echec)(&raison));
-                self.montrer_l_accueil(ctx);
-                return;
-            }
+        if let Err(e) = self.activer_le_profil(suite.profil) {
+            plateforme::fermer_la_selection();
+            self.signaler(e);
+            self.montrer_l_accueil(ctx);
+            return;
         }
         // Un profil protégé revoit le montage en mémoire. Reprendre le plein écran
         // pour l’annotation sur place réintroduirait des données exclues.
@@ -2521,6 +2564,9 @@ impl Chaine {
                     }
                 }
             }
+            ActionDuMenu::ArreterLEnregistrement => {
+                self.arreter_l_enregistrement(ctx);
+            }
             ActionDuMenu::Copier(visible) => self.copier_une_recente(ctx, &visible),
             ActionDuMenu::Projet(projet) => self.choisir_le_projet(ctx, projet),
             ActionDuMenu::NouveauProjet => {
@@ -2648,6 +2694,7 @@ impl Chaine {
                 .any(|i| i.accord == accord && i.verdict.est_pret())
         };
         EtatDuMenu {
+            enregistrement: matches!(self.etat, Etat::Enregistrement(_)),
             mise_a_jour,
             principal_pret: self.raccourcis.verdict.est_pret(),
             prereglages: menu_de_l_icone::prereglages_du_menu(
@@ -2769,6 +2816,10 @@ impl Chaine {
             return;
         }
         if self.defilement_retient(ctx, Sortie::Quitter) {
+            return;
+        }
+        if !self.achever_l_enregistrement(ctx) {
+            self.relancer = false;
             return;
         }
         self.quitter = true;
@@ -3022,7 +3073,7 @@ impl Chaine {
             }
         } else if self.editeur.is_some()
             || (self.rayons.as_ref()).is_some_and(|r| verrou(r).ouvert)
-            || matches!(self.etat, Etat::SurLEcran(_))
+            || matches!(self.etat, Etat::SurLEcran(_) | Etat::Enregistrement(_))
             || matches!(&self.etat, Etat::Defilement(d) if d.a_perdre())
         {
             // La bibliothèque ouverte a peut-être, elle aussi, de quoi retenir.
@@ -3432,6 +3483,7 @@ impl eframe::App for Chaine {
                 ctx.request_repaint_after(quand - maintenant);
             }
         }
+        self.suivre_l_enregistrement(ctx);
         self.suivre_l_editeur(ctx);
         self.suivre_la_bibliotheque(ctx);
         self.suivre_la_lecture_du_texte(ctx);
@@ -3507,6 +3559,7 @@ impl eframe::App for Chaine {
             }
             Etat::Selection { .. } => self.selection(&ctx),
             Etat::SurLEcran(_) => self.suivre_l_annotation(&ctx),
+            Etat::Enregistrement(_) => self.montrer_l_enregistrement(&ctx),
             Etat::Repos => {}
         }
         self.suivre_la_pile(&ctx);

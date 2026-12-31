@@ -160,6 +160,10 @@ pub struct Moniteur {
     pub pointeur_dessine: bool,
     /// Un écran sans carte graphique derrière lui : celui d'un bureau à distance.
     pub sans_carte: bool,
+    /// Combien de pixels font un point.
+    pub echelle: f64,
+    /// Comment l'image est tournée ou retournée, dans l'ordre de `wl_output`.
+    pub transformation: i64,
 }
 
 impl Moniteur {
@@ -198,6 +202,8 @@ impl From<MoniteurDit> for Moniteur {
             // Un écran sans carte se dit « matériel » lui aussi, et le dessine pourtant.
             pointeur_dessine: !m.pointeur_materiel || sans_carte,
             sans_carte,
+            echelle,
+            transformation: m.transform,
         }
     }
 }
@@ -435,6 +441,17 @@ fn regles_permanentes() -> Vec<(&'static str, String)> {
                 "vignettes",
                 &Ephemere::Vignette.titre(numero),
                 &format!("float=true, pin=true, rounding={RAYON_DES_CARTES}, {NUE}"),
+            ),
+        ),
+        (
+            "panneaux",
+            regle(
+                "panneaux",
+                &Ephemere::Panneau.titre(numero),
+                &format!(
+                    "float=true, pin=true, no_initial_focus=true, \
+                     rounding={RAYON_DES_CARTES}, {NUE}"
+                ),
             ),
         ),
         // Une fenêtre de travail écartée passe par les coulisses : elle continue de se dessiner,

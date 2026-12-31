@@ -81,6 +81,15 @@ pub fn scrgb_vers_srgb(
     ImageRvba::new(largeur, hauteur, sortie).map_err(|e| e.to_string())
 }
 
+/// L'octet sRGB de chaque demi-flottant, pour ce blanc : un enregistrement convertit trente
+/// images par seconde, et n'a pas le temps d'une puissance par couleur.
+#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+pub fn table_vers_srgb(blanc_sdr: f32) -> Vec<u8> {
+    (0..=u16::MAX)
+        .map(|d| vers_srgb(demi(d) / blanc_sdr))
+        .collect()
+}
+
 /// La valeur scRGB du blanc SDR, d'après ce que rend `DisplayConfigGetDeviceInfo` : un
 /// niveau où 1000 vaut 80 nits.
 #[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
@@ -105,6 +114,16 @@ mod tests {
         assert_eq!(demi(0x0001), 2f32.powi(-24));
         assert_eq!(demi(0x7c00), f32::INFINITY);
         assert!(demi(0x7e00).is_nan());
+    }
+
+    #[test]
+    fn la_table_dit_la_meme_chose_que_la_conversion() {
+        let table = table_vers_srgb(2.5);
+        for d in (0..=u16::MAX).step_by(7) {
+            let [a, b] = d.to_le_bytes();
+            let image = scrgb_vers_srgb(&[a, b, a, b, a, b, 0, 0x3c], 1, 1, 2.5).unwrap();
+            assert_eq!(image.octets()[0], table[usize::from(d)], "{d:#x}");
+        }
     }
 
     fn pixel(r: f32, v: f32, b: f32) -> Vec<u8> {

@@ -76,6 +76,8 @@ Press one of these keys while the screen is frozen, before you draw:
 | <kbd>T</kbd> | Copy the text or QR code in the region you draw |
 | <kbd>D</kbd> | Capture a scrolling page |
 | <kbd>Z</kbd> | Capture several regions at once |
+| <kbd>G</kbd> | Record a region as an animated GIF |
+| <kbd>V</kbd> | Record a region as a video, with the desktop sound if you want it |
 | <kbd>M</kbd> | Measure distances on the screen |
 | <kbd>L</kbd> | Reuse the last region |
 | <kbd>C</kbd> | Copy the colour under the pointer |

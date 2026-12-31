@@ -73,6 +73,17 @@
       ],
       "note": "L’historique du presse-papiers du système peut garder une copie. Pour une donnée sensible, masquez-la avant de copier."
     },
+    "enregistrer": {
+      "titre": "Enregistrer l’écran en GIF ou en vidéo",
+      "intro": "Montrez un geste de quelques secondes dans un ticket, ou filmez une manipulation entière avec le son de l’ordinateur.",
+      "etapes": [
+        "Pendant la sélection, appuyez sur **G** pour un GIF animé ou sur **V** pour une vidéo. Tracez la région à enregistrer. Elle reste en place : déplacez-la ou tirez ses poignées.",
+        "Réglez l’enregistrement dans la barre. Un GIF a une cadence et une largeur. Pour une vidéo, le bouton **Son du bureau** ou la touche **S** prend le son. Le bouton affiche **oui** ou **non**.",
+        "Appuyez sur **Entrée** ou sur **Enregistrer**. Un contour rouge entoure la région. Le panneau affiche la durée et le poids du fichier. Ils n’apparaissent pas dans l’enregistrement.",
+        "Cliquez sur **Arrêter**, ou refaites le raccourci de capture. La carte permet de lire le fichier, de le copier ou de le glisser dans un message. La corbeille du panneau abandonne sans garder de fichier."
+      ],
+      "note": "Un enregistrement ne se modifie pas et ne se masque pas : relisez-le avant de l’envoyer. Retrouvez-le dans la vue **Enregistrements** de la bibliothèque. Le profil Confidentiel ne permet pas d’enregistrer. Sous Linux, l’enregistrement demande Hyprland."
+    },
     "defilement": {
       "titre": "Capturer une page qui défile",
       "intro": "Réunissez un long article ou un tableau plus large que l’écran en une seule image.",

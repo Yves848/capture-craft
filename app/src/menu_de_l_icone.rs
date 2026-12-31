@@ -64,10 +64,12 @@ pub enum ActionDuMenu {
     EpinglerLePressePapiers,
     MasquerLesEpingles,
     DeverrouillerLesEpingles,
+    /// Arrêter l'enregistrement en cours, et le garder (issue #317).
+    ArreterLEnregistrement,
 }
 
 /// Les choix sans paramètre, et leur nom dans l'identifiant.
-const SIMPLES: [(&str, ActionDuMenu); 17] = [
+const SIMPLES: [(&str, ActionDuMenu); 18] = [
     ("zone", ActionDuMenu::Capturer(Cible::Selection(Mode::Zone))),
     (
         "fenetre",
@@ -96,6 +98,10 @@ const SIMPLES: [(&str, ActionDuMenu); 17] = [
     (
         "deverrouiller-les-epingles",
         ActionDuMenu::DeverrouillerLesEpingles,
+    ),
+    (
+        "arreter-l-enregistrement",
+        ActionDuMenu::ArreterLEnregistrement,
     ),
 ];
 
@@ -148,6 +154,8 @@ pub fn est_du_menu(identifiant: &str) -> bool {
 /// Ce que le menu montre.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct EtatDuMenu {
+    /// Une région de l'écran s'enregistre : de quoi l'arrêter, en tête (issue #317).
+    pub enregistrement: bool,
     /// « Installer la version… », « Relancer pour passer à… », en tête ; rien quand tout
     /// est à jour.
     pub mise_a_jour: Option<String>,
@@ -229,6 +237,7 @@ fn actif(element: ElementDeMenu, oui: bool) -> ElementDeMenu {
 
 /// Le menu, de haut en bas :
 ///
+/// - de quoi arrêter l'enregistrement en cours ;
 /// - la mise à jour, s'il y en a une ;
 /// - les quatre captures, puis les préréglages, et le projet où elles se rangent ;
 /// - la dernière vignette fermée, grisée s'il n'y en a pas ; les dernières captures, la
@@ -239,6 +248,13 @@ fn actif(element: ElementDeMenu, oui: bool) -> ElementDeMenu {
 pub fn elements(etat: &EtatDuMenu) -> Vec<ElementDeMenu> {
     let (m, c, e) = (&tr().menu, &tr().commun, &tr().epingle);
     let mut elements = Vec::new();
+    if etat.enregistrement {
+        elements.push(choix(
+            ActionDuMenu::ArreterLEnregistrement,
+            tr().enregistrement.arreter_l_enregistrement,
+        ));
+        elements.push(ElementDeMenu::Separateur);
+    }
     if let Some(texte) = &etat.mise_a_jour {
         elements.push(choix(ActionDuMenu::MiseAJour, texte.clone()));
         elements.push(ElementDeMenu::Separateur);
@@ -491,6 +507,27 @@ mod tests {
                 .any(|p| p[0] == ElementDeMenu::Separateur && p[1] == ElementDeMenu::Separateur),
             "{sans:#?}"
         );
+    }
+
+    /// Pendant un enregistrement, l'arrêter est le premier choix ; il n'y est pas autrement
+    /// (issue #317).
+    #[test]
+    fn l_enregistrement_en_cours_s_arrete_depuis_l_icone() {
+        let premier = |enregistrement| {
+            let etat = EtatDuMenu {
+                enregistrement,
+                ..EtatDuMenu::default()
+            };
+            let choix = choix_de(&elements(&etat));
+            let arrets = (choix.iter())
+                .filter(|(_, a, ..)| *a == Some(ActionDuMenu::ArreterLEnregistrement))
+                .count();
+            (choix[0].1.clone(), choix[0].2, arrets)
+        };
+        let arreter = Some(ActionDuMenu::ArreterLEnregistrement);
+        assert_eq!(premier(true), (arreter.clone(), true, 1));
+        assert_ne!(premier(false).0, arreter);
+        assert_eq!(premier(false).2, 0);
     }
 
     /// La panne gardée : un raccourci refusé, ou gardé par le système, ne se montre pas ; le

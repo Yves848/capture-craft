@@ -1436,6 +1436,29 @@ pub fn montrer_dans_le_dossier(fichier: &Path) -> Result<(), String> {
         .map_err(|e| crate::textes::deux_points(format!("{:?}", commande.get_program()), e))
 }
 
+/// Tient la fenêtre titrée `titre` hors de toute capture de l'écran, là où cela se demande
+/// fenêtre par fenêtre : Windows. Sous macOS, l'enregistrement exclut les nôtres en les nommant ;
+/// Linux ne l'exclut pas, et elle doit se tenir ailleurs.
+#[cfg(target_os = "windows")]
+pub fn exclure_des_captures(titre: &str) -> Pose {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE,
+    };
+    let Ok(poignee) = Poignee::de_la_fenetre(titre) else {
+        return Pose::Attendue;
+    };
+    // SAFETY: une fenêtre à nous, sur le fil qui l'a créée.
+    match unsafe { SetWindowDisplayAffinity(poignee.hwnd(), WDA_EXCLUDEFROMCAPTURE) } {
+        Ok(()) => Pose::Posee,
+        Err(e) => Pose::Refusee(e.to_string()),
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn exclure_des_captures(_titre: &str) -> Pose {
+    Pose::Posee
+}
+
 /// Sous Windows, cache un dossier : le point en tête de nom n'y cache rien.
 #[cfg(target_os = "windows")]
 pub fn cacher(dossier: &Path) -> Result<(), String> {
@@ -1606,6 +1629,72 @@ pub fn copier_image_d_essai(interface: &eframe::egui::Context, image: &ccraft_co
     ));
 }
 
+/// Copie un fichier, comme le ferait le gestionnaire de fichiers : un enregistrement
+/// (issue #317).
+#[cfg(not(test))]
+pub fn copier_le_fichier(_interface: &eframe::egui::Context, fichier: &Path) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        ecrire_png_et_fichier(
+            &objc2_app_kit::NSPasteboard::generalPasteboard(),
+            None,
+            Some(fichier),
+        )
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use clipboard_win::{Clipboard, options::NoClear, raw};
+        let refus = |e: clipboard_win::ErrorCode| {
+            format!(
+                "{} — {e}",
+                crate::langue::tr().systeme.presse_papiers_refuse
+            )
+        };
+        let _ouvert = Clipboard::new_attempts(10).map_err(refus)?;
+        raw::empty().map_err(refus)?;
+        raw::set_file_list_with(&[chemin_ordinaire(fichier)], NoClear).map_err(refus)
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if sous_wayland() {
+            return crate::linux::presse_papiers::copier_le_fichier(fichier);
+        }
+        // X11 : l'adresse seule, que lisent les gestionnaires de fichiers.
+        _interface.copy_text(crate::linux::presse_papiers::adresse(fichier));
+        Ok(())
+    }
+}
+
+/// Sous test, par egui : les essais lisent ce qu'il reçoit.
+#[cfg(test)]
+pub fn copier_le_fichier(interface: &eframe::egui::Context, fichier: &Path) -> Result<(), String> {
+    interface.copy_text(fichier.display().to_string());
+    Ok(())
+}
+
+/// Sans le préfixe `\\?\` d'un chemin canonique, que l'Explorateur et les messageries ne lisent
+/// pas.
+#[cfg(target_os = "windows")]
+fn chemin_ordinaire(fichier: &Path) -> String {
+    let chemin = fichier.to_string_lossy();
+    match chemin.strip_prefix(r"\\?\") {
+        Some(reste) if !reste.starts_with("UNC") => reste.to_owned(),
+        _ => chemin.into_owned(),
+    }
+}
+
+/// Ouvre un fichier dans l'application que le système lui destine.
+pub fn ouvrir_fichier(fichier: &Path) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        ouvrir_dossier(Path::new(&chemin_ordinaire(fichier)))
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        ouvrir_dossier(fichier)
+    }
+}
+
 /// Copie du texte : le texte lu dans une zone (issue #35). Sous macOS et Windows, par le
 /// presse-papiers du système, qui dit s'il le refuse ; sous Linux, par celui de Wayland, ou
 /// celui d'egui hors de Wayland.
@@ -1695,7 +1784,7 @@ fn poser_la_copie(
 ) -> Result<(), String> {
     ecrire_png_et_fichier(
         &objc2_app_kit::NSPasteboard::generalPasteboard(),
-        png,
+        Some(png),
         fichier,
     )
 }
@@ -1705,7 +1794,7 @@ fn poser_la_copie(
 #[cfg(target_os = "macos")]
 fn ecrire_png_et_fichier(
     presse_papiers: &objc2_app_kit::NSPasteboard,
-    png: &[u8],
+    png: Option<&[u8]>,
     fichier: Option<&Path>,
 ) -> Result<(), String> {
     use objc2::runtime::ProtocolObject;
@@ -1717,7 +1806,9 @@ fn ecrire_png_et_fichier(
     let element = NSPasteboardItem::new();
     // SAFETY : des constantes d'AppKit, lues seulement.
     let (type_png, type_fichier) = unsafe { (NSPasteboardTypePNG, NSPasteboardTypeFileURL) };
-    if !element.setData_forType(&NSData::with_bytes(png), type_png) {
+    if let Some(png) = png
+        && !element.setData_forType(&NSData::with_bytes(png), type_png)
+    {
         return Err(refus());
     }
     if let Some(fichier) = fichier {
@@ -2322,7 +2413,7 @@ mod tests {
         .unwrap();
 
         let presse_papiers = NSPasteboard::pasteboardWithUniqueName();
-        let resultat = ecrire_png_et_fichier(&presse_papiers, &png, Some(&fichier));
+        let resultat = ecrire_png_et_fichier(&presse_papiers, Some(&png), Some(&fichier));
         let (type_png, type_tiff, type_fichier) = unsafe {
             (
                 NSPasteboardTypePNG,

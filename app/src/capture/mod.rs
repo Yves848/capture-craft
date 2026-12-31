@@ -13,12 +13,12 @@ pub mod factice;
 pub mod geometrie;
 pub mod hdr;
 #[cfg(target_os = "linux")]
-mod linux;
+pub(crate) mod linux;
 #[cfg(target_os = "macos")]
-mod macos;
+pub(crate) mod macos;
 pub mod nos_fenetres;
 #[cfg(target_os = "windows")]
-mod windows;
+pub(crate) mod windows;
 
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::thread::JoinHandle;
@@ -104,6 +104,11 @@ pub trait Capteur {
 
     /// Capture tous les écrans.
     fn capturer_tout(&self) -> Result<Vec<Prise>, String>;
+
+    /// L'écran est inventé : `--factice`, et les essais.
+    fn invente(&self) -> bool {
+        false
+    }
 
     /// Ce système peut-il refuser la capture sans le dire, par des images d'une seule couleur ?
     fn refuse_parfois_sans_le_dire(&self) -> bool {

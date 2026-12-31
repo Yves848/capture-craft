@@ -95,6 +95,18 @@ const DECLAREES: &[(&str, &str, Raison)] = &[
         "a_sa_place",
         Par("appli/sur_l_ecran.rs", "finir"),
     ),
+    (
+        "enregistrement/rayon.rs",
+        "ranger",
+        Libre(
+            "l'enregistrement achevé prend sa place dans la bibliothèque. Confidentiel refuse d'enregistrer, et rien n'en sort sans rayon::verifier",
+        ),
+    ),
+    (
+        "enregistrement/session.rs",
+        "enregistrer",
+        Libre("le fichier provisoire de la bibliothèque, que rayon::ranger range"),
+    ),
     ("epingle.rs", "de_la_sortie", Par("epingle.rs", "controlee")),
     (
         "epingle/atelier.rs",
@@ -110,6 +122,11 @@ const DECLAREES: &[(&str, &str, Raison)] = &[
         "extraction/mod.rs",
         "terminer",
         Par("extraction/mod.rs", "suivre"),
+    ),
+    (
+        "gestionnaire/enregistrements.rs",
+        "agir",
+        Par("enregistrement/rayon.rs", "verifier"),
     ),
     (
         "instant/demo/mod.rs",

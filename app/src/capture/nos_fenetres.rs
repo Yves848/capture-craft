@@ -25,15 +25,18 @@ pub enum Ephemere {
     Menu,
     /// Les commandes flottantes d'une épingle de l'atelier.
     Palette,
+    /// Les commandes d'un enregistrement (issue #317).
+    Panneau,
 }
 
 impl Ephemere {
-    const TOUTES: [Ephemere; 5] = [
+    const TOUTES: [Ephemere; 6] = [
         Ephemere::Vignette,
         Ephemere::Epingle,
         Ephemere::Selection,
         Ephemere::Menu,
         Ephemere::Palette,
+        Ephemere::Panneau,
     ];
 
     /// Le début de son titre, et des identifiants de son menu.
@@ -44,6 +47,7 @@ impl Ephemere {
             Ephemere::Selection => "capture-craft-selection",
             Ephemere::Menu => "capture-craft-menu",
             Ephemere::Palette => "capture-craft-palette",
+            Ephemere::Panneau => "capture-craft-enregistrement",
         }
     }
 

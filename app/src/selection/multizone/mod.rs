@@ -541,7 +541,7 @@ pub(super) fn vue(
         );
     }
     if let Some(b) = barre {
-        dessiner_la_barre(ui, &b, Mode::Multizone, false, e.pointeur);
+        dessiner_la_barre(ui, &b, c, e.pointeur);
     }
     if e.pressee || e.relachee || e.fleche != [0, 0] {
         c.repeindre_tout(&ctx);

@@ -5,6 +5,47 @@ use super::*;
 use crate::langue::Langue;
 
 pub static TEXTES: Textes = Textes {
+    enregistrement: Enregistrement {
+        interrompu: "The recording was interrupted. Nothing was kept.",
+        ecriture_impossible: |e| format!("The recording can’t be written: {e}. Nothing was kept."),
+        aucune_image: "The system gives no picture of this area.",
+        region_trop_petite: "This area is too small for a video.",
+        ecran_change: "The screen has changed.",
+        ecran_tourne: "Recording a rotated screen needs Hyprland 0.54 or newer.",
+        sans_copie_d_ecran: "Hyprland gives no access to the screen’s pictures.",
+        format_inconnu: "The screen gives its colors in an unknown format.",
+        arrete_par_une_panne: |e| format!("Stopped early. {e} What came before is kept."),
+        arrete_faute_de_place: "Stopped: the disk is almost full. What came before is kept.",
+        son_perdu: |e| format!("The sound was lost along the way. {e}"),
+        son_refuse: |e| format!("The sound server refuses: {e}"),
+        sans_serveur_de_son: "No sound server: neither PipeWire nor PulseAudio.",
+        sans_sortie_de_son: "No sound output.",
+        son_coupe: "The sound server has stopped.",
+        sans_son: |e| format!("The desktop sound cannot be recorded. {e}"),
+        sans_le_son: "Record without sound",
+        muet: "Muted",
+        muet_detail: "This video is recorded without the desktop sound",
+        arreter: "Stop",
+        abandonner: "Discard",
+        tout_perdre: "Delete everything?",
+        continuer: "Continue",
+        preparation: "Getting ready…",
+        finition: "Writing the file…",
+        poids: |octets| super::poids(octets, ["KB", "MB", "GB"], '.'),
+        illisible: "This file cannot be read.",
+        nom: "Recordings",
+        lire: "Play",
+        copier_le_fichier: "Copy the file",
+        fichier_copie: "File copied",
+        glisse_le_fichier: "Drag the file to another application, or double-click to play it",
+        sans_controle: "This profile requires a check before sharing, and a recording cannot be checked. The file stays in the library.",
+        aucun: "No recordings",
+        aucun_detail: "In the selection, G records a region as an animated GIF, V as a video.",
+        ne_se_lit_pas: |e| format!("Cannot play it: {e}"),
+        arreter_l_enregistrement: "Stop recording",
+        sans_arret: "Nothing could stop this recording: the region leaves no room for the controls, and the capture shortcut does not work. Draw a smaller region.",
+        range: |nom| format!("Recording saved: {nom}"),
+    },
     diffusion: Diffusion {
         titre: "Apply a correction",
         retour: "Back",
@@ -1280,6 +1321,24 @@ pub static TEXTES: Textes = Textes {
         hauteur: "height",
         imposer: "Set",
         taille_rognee: |l, h| format!("the screen is smaller than {l} × {h}"),
+        gif: "GIF",
+        video: "Video",
+        consigne_gif: "Draw the region to record as an animated GIF · L: the last one · Esc to cancel",
+        consigne_video: "Draw the region to record as a video · S: desktop sound · L: the last one · Esc to cancel",
+        consigne_enregistrer: "Enter or “Record”: start · Handles: resize · Drag: move · Esc to cancel",
+        consigne_sans_panneau: "Enter: start · No room for the controls outside the region: the capture shortcut will stop it · Esc to cancel",
+        enregistrement_refuse: "The Confidential profile does not record the screen · Esc to cancel",
+        enregistrer: "Record",
+        images_par_seconde: |n| format!("{n} fps"),
+        largeur_au_plus: |l| format!("{l} px at most"),
+        largeur_de_la_zone: "Width of the region",
+        son_du_bureau: |pris| {
+            if pris {
+                "Desktop sound: on"
+            } else {
+                "Desktop sound: off"
+            }
+        },
     },
     sur_l_ecran: SurLEcran {
         copier: "Copy the annotated image, file it in the library, and close",

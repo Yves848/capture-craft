@@ -292,6 +292,10 @@ pub fn signature_protegee(chemin: &Path) -> Option<Signature> {
     Some((h.finish(), s.1))
 }
 pub fn protegee(chemin: &Path) -> Result<ImageRvba, String> {
+    // Un enregistrement n'a pas de document : rien ne s'y masque (issue #317).
+    if crate::enregistrement::format_de(chemin).is_some() {
+        return crate::enregistrement::apercu(chemin).map(|a| a.image);
+    }
     if let Some((r, f)) = crate::bibliotheque::localiser(chemin) {
         return f
             .securiser(&r)

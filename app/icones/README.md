@@ -2,7 +2,7 @@
 
 Les icônes de toutes les fenêtres sont au trait, d'une seule couleur
 ([ADR 0067](../../docs/adr/0067-l-application-suit-relyohub-a-la-lettre-icones-au-trait.md),
-issue #89). Elles vivent dans `trait/` : 56 icônes, chacune en 16, 20 et 24 points.
+issue #89). Elles vivent dans `trait/` : 63 icônes, chacune en 16, 20 et 24 points.
 
 Un fichier de `trait/` n'est pas une image à montrer. C'est un masque, huit fois plus fin que sa
 taille : un gris par pixel, la part d'encre qui le couvre. L'application le réduit à la taille exacte

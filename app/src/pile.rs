@@ -30,6 +30,9 @@
 //! Elle ne s'épingle ni ne se glisse, et ne se rouvre pas : rien d'elle n'est écrit. Rangée
 //! par *Enregistrer*, elle devient une carte comme les autres.
 //!
+//! L'issue #317 y ajoute la carte d'un enregistrement, GIF ou vidéo : sa première image et sa
+//! durée. *Lire* prend la place d'*Annoter* ; c'est le fichier qui se copie et se glisse.
+//!
 //! La panne silencieuse gardée ici : **une carte rouverte hors de tout écran**. Rouverte
 //! longtemps après, une carte reviendrait sur un écran débranché depuis, sans que rien ne
 //! se voie. Son écran se vérifie ; parti, le système la pose où il veut. Et pour la carte du
@@ -54,6 +57,7 @@ use crate::capture::nos_fenetres::Ephemere;
 use crate::carte;
 use crate::configuration::{self, Tampon};
 use crate::dialogues::{Demande, Dialogue};
+use crate::enregistrement::{self, Fini};
 use crate::epingle;
 use crate::langue::tr;
 use crate::lecture::Lu;
@@ -129,6 +133,8 @@ pub struct Demandes {
     pub enregistrer: bool,
     /// Ranger dans la bibliothèque la capture faite pour le presse-papiers (issue #73).
     pub ranger: bool,
+    /// Lire l'enregistrement (issue #317).
+    pub lire: bool,
 }
 
 /// Ce qu'on fait d'une carte depuis le menu de son clic droit (issue #60).
@@ -143,12 +149,15 @@ pub enum Action {
     Ranger,
     Annoter,
     Epingler,
+    /// Lire l'enregistrement, le montrer dans son dossier (issue #317).
+    Lire,
+    Montrer,
     Fermer,
     ToutFermer,
 }
 
 /// Chaque action et son code, dans l'identifiant d'un choix du menu.
-const ACTIONS: [(Action, &str); 9] = [
+const ACTIONS: [(Action, &str); 11] = [
     (Action::Copier, "copier"),
     (Action::CopierEtFermer, "copier-et-fermer"),
     (Action::AutreVariante, "variante"),
@@ -156,6 +165,8 @@ const ACTIONS: [(Action, &str); 9] = [
     (Action::Ranger, "ranger"),
     (Action::Annoter, "annoter"),
     (Action::Epingler, "epingler"),
+    (Action::Lire, "lire"),
+    (Action::Montrer, "montrer"),
     (Action::Fermer, "fermer"),
     (Action::ToutFermer, "tout-fermer"),
 ];
@@ -217,6 +228,15 @@ pub struct Vignette {
 enum Contenu {
     Capture(Capture),
     Lecture(Lecture),
+    Enregistrement(Enregistre),
+}
+
+/// Un enregistrement rangé, et ce qu'en montre la carte (issue #317).
+struct Enregistre {
+    fini: Fini,
+    texture: egui::TextureHandle,
+    apercu: Vec<u8>,
+    deposee: Arc<AtomicBool>,
 }
 
 /// D'où vient une capture.
@@ -293,6 +313,8 @@ enum Rouvrable {
     Capture(Entree),
     /// Ce qu'elle a lu, ou la lecture qu'elle attend encore.
     Lecture(Lecture),
+    /// Son fichier : rouverte, elle le relit.
+    Enregistrement(PathBuf),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -378,7 +400,7 @@ impl Vignette {
             &entree,
             &configuration.tampon(SortieDeLImage::Enregistrement),
         )?;
-        let (texture, apercu) = Vignette::images(ctx, &sortie)?;
+        let (texture, apercu) = Vignette::images(ctx, &sortie.image)?;
         Ok(Vignette::avec(
             Contenu::Capture(Capture {
                 origine: Origine::Rangee(entree),
@@ -405,7 +427,7 @@ impl Vignette {
     ) -> Result<Vignette, String> {
         let generation = configuration.generation();
         let sortie = volante.sortie(&configuration.tampon(SortieDeLImage::Enregistrement))?;
-        let (texture, apercu) = Vignette::images(ctx, &sortie)?;
+        let (texture, apercu) = Vignette::images(ctx, &sortie.image)?;
         let mut vignette = Vignette::avec(
             Contenu::Capture(Capture {
                 origine: Origine::Volante(Arc::new(volante)),
@@ -421,6 +443,26 @@ impl Vignette {
         vignette.active = false;
         vignette.focaliser = 0;
         Ok(vignette)
+    }
+
+    /// La carte d'un enregistrement rangé (issue #317).
+    pub fn d_un_enregistrement(
+        ctx: &egui::Context,
+        fini: Fini,
+        ecran: Ecran,
+        voisins: Vec<[f64; 4]>,
+    ) -> Result<Vignette, String> {
+        let (texture, apercu) = Vignette::images(ctx, &fini.affiche)?;
+        Ok(Vignette::avec(
+            Contenu::Enregistrement(Enregistre {
+                fini,
+                texture,
+                apercu,
+                deposee: Arc::default(),
+            }),
+            ecran,
+            voisins,
+        ))
     }
 
     /// La capture faite pour le presse-papiers qu'elle porte, si c'en est une.
@@ -504,15 +546,15 @@ impl Vignette {
     fn capture(&self) -> Option<&Capture> {
         match &self.contenu {
             Contenu::Capture(capture) => Some(capture),
-            Contenu::Lecture(_) => None,
+            Contenu::Lecture(_) | Contenu::Enregistrement(_) => None,
         }
     }
 
     fn images(
         ctx: &egui::Context,
-        sortie: &Sortie,
+        image: &ccraft_coeur::ImageRvba,
     ) -> Result<(egui::TextureHandle, Vec<u8>), String> {
-        let affichee = reduire(&sortie.image, 720);
+        let affichee = reduire(image, 720);
         let texture = ctx.load_texture(
             "vignette",
             egui::ColorImage::from_rgba_unmultiplied(
@@ -521,7 +563,7 @@ impl Vignette {
             ),
             TextureOptions::LINEAR,
         );
-        let apercu = encoder_png(&reduire(&sortie.image, 192)).map_err(|e| e.to_string())?;
+        let apercu = encoder_png(&reduire(image, 192)).map_err(|e| e.to_string())?;
         Ok((texture, apercu))
     }
 
@@ -538,7 +580,7 @@ impl Vignette {
         };
         let generation = configuration.generation();
         capture.sortie = capture.sortir(&configuration.tampon(SortieDeLImage::Enregistrement))?;
-        (capture.texture, capture.apercu) = Vignette::images(ctx, &capture.sortie)?;
+        (capture.texture, capture.apercu) = Vignette::images(ctx, &capture.sortie.image)?;
         capture.generation = generation;
         self.ombre_a_refaire = PASSES_DE_L_OMBRE;
         Ok(())
@@ -566,6 +608,10 @@ impl Vignette {
                 capture.sortie.image.hauteur(),
             ),
             Contenu::Lecture(_) => carte::dimensions_de_la_lecture(),
+            Contenu::Enregistrement(e) => {
+                let [l, h] = e.fini.taille;
+                carte::dimensions(l, h)
+            }
         }
     }
 
@@ -618,6 +664,7 @@ impl Vignette {
                 attente: lecture.attente.take(),
                 sur_une_ligne: lecture.sur_une_ligne,
             }),
+            Contenu::Enregistrement(e) => Rouvrable::Enregistrement(e.fini.fichier.clone()),
         };
         Some(Fermee {
             contenu,
@@ -645,6 +692,14 @@ impl Vignette {
             Action::Ranger => self.demandes.ranger = true,
             Action::Annoter => self.demandes.annoter = true,
             Action::Epingler => self.demandes.epingler = true,
+            Action::Lire => self.demandes.lire = true,
+            Action::Montrer => {
+                if let Contenu::Enregistrement(e) = &self.contenu
+                    && let Err(e) = plateforme::montrer_dans_le_dossier(&e.fini.fichier)
+                {
+                    self.signaler((tr().bibliotheque.dossier_ne_s_ouvre_pas)(&e));
+                }
+            }
             Action::Fermer => self.demandes.fermer = true,
             Action::ToutFermer => self.demandes.tout_fermer = true,
         }
@@ -695,6 +750,19 @@ impl Vignette {
                 ));
                 elements.push(choix(Action::Annoter, c.annoter.into()));
                 elements.push(choix(Action::Epingler, tr().epingle.epingler.into()));
+            }
+            Contenu::Enregistrement(_) => {
+                let b = &tr().bibliotheque;
+                elements.push(choix(Action::Lire, tr().enregistrement.lire.into()));
+                elements.extend(copies());
+                let dossier = if cfg!(target_os = "macos") {
+                    b.afficher_dans_le_finder
+                } else if cfg!(target_os = "windows") {
+                    b.afficher_dans_l_explorateur
+                } else {
+                    b.ouvrir_son_dossier
+                };
+                elements.push(choix(Action::Montrer, dossier.into()));
             }
             Contenu::Lecture(lecture) => {
                 if let EtatDeLaLecture::Lue(lu) = &lecture.etat {
@@ -763,6 +831,12 @@ impl Vignette {
     pub fn copier(&mut self, ctx: &egui::Context, configuration: &configuration::Partage) -> bool {
         let message = match &self.contenu {
             Contenu::Capture(_) => self.copie(ctx, configuration),
+            Contenu::Enregistrement(e) => {
+                match enregistrement::copier(ctx, &e.fini.fichier, configuration) {
+                    Ok(texte) => Message::dire(texte),
+                    Err(e) => Message::signaler((tr().commun.impossible_de_copier)(&e)),
+                }
+            }
             Contenu::Lecture(lecture) => {
                 let EtatDeLaLecture::Lue(lu) = &lecture.etat else {
                     return false;
@@ -848,6 +922,18 @@ impl Vignette {
         if let Err(e) = self.a_jour(ctx, configuration) {
             return Some(Err(e));
         }
+        if let Contenu::Enregistrement(e) = &self.contenu {
+            return Some(enregistrement::verifier(configuration).map(|()| {
+                let fichier = &e.fini.fichier;
+                let absolu = std::fs::canonicalize(fichier).unwrap_or_else(|_| fichier.clone());
+                (
+                    self.titre(),
+                    absolu,
+                    e.apercu.clone(),
+                    Arc::clone(&e.deposee),
+                )
+            }));
+        }
         let capture = self.capture()?;
         // Rien d'une capture faite pour le presse-papiers n'est sur le disque : il n'y a pas
         // de fichier à déposer.
@@ -864,6 +950,15 @@ impl Vignette {
             capture.apercu.clone(),
             Arc::clone(&capture.deposee),
         )))
+    }
+
+    /// Ce qu'un glisser parti d'elle a déposé.
+    fn deposee(&self) -> Option<&AtomicBool> {
+        match &self.contenu {
+            Contenu::Capture(capture) => Some(&capture.deposee),
+            Contenu::Enregistrement(e) => Some(&e.deposee),
+            Contenu::Lecture(_) => None,
+        }
     }
 
     /// Envoie la carte à `fin` : en glissant depuis où elle est, ou, nouvelle, depuis le bord
@@ -930,6 +1025,8 @@ pub struct Suite {
     pub enregistrer: Option<Carte>,
     /// La carte dont la capture faite pour le presse-papiers est à ranger (issue #73).
     pub ranger: Option<Carte>,
+    /// L'enregistrement à lire (issue #317).
+    pub lire: Option<PathBuf>,
     /// Des cartes se sont fermées : la pile est à redisposer, ou vide.
     pub changee: bool,
 }
@@ -1033,18 +1130,19 @@ impl Pile {
     /// Ce que portait la carte fermée en dernier, pour l'accueil : la date, l'heure et
     /// l'application de sa capture, ou « texte lu ». `None` : il n'y a rien à rouvrir.
     pub fn derniere_fermee(&self) -> Option<String> {
+        let libelle = |visible: &Path| {
+            crate::menu_de_l_icone::libelle_de(&bibliotheque::Recente {
+                nom: visible
+                    .file_stem()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned(),
+                visible: visible.to_path_buf(),
+            })
+        };
         Some(match &self.fermees.last()?.contenu {
-            Rouvrable::Capture(entree) => {
-                crate::menu_de_l_icone::libelle_de(&bibliotheque::Recente {
-                    nom: entree
-                        .visible
-                        .file_stem()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .into_owned(),
-                    visible: entree.visible.clone(),
-                })
-            }
+            Rouvrable::Capture(entree) => libelle(&entree.visible),
+            Rouvrable::Enregistrement(fichier) => libelle(fichier),
             Rouvrable::Lecture(_) => tr().vignette.texte_lu.into(),
         })
     }
@@ -1078,6 +1176,14 @@ impl Pile {
             }
             Rouvrable::Lecture(lecture) => {
                 Vignette::avec(Contenu::Lecture(lecture), ecran, voisins)
+            }
+            Rouvrable::Enregistrement(fichier) => {
+                match enregistrement::relire(&fichier)
+                    .and_then(|fini| Vignette::d_un_enregistrement(ctx, fini, ecran, voisins))
+                {
+                    Ok(vignette) => vignette,
+                    Err(e) => return Some(Err(e)),
+                }
             }
         };
         self.poser(vignette);
@@ -1116,8 +1222,8 @@ impl Pile {
             let mut vignette = verrou(carte);
             let demandes = std::mem::take(&mut vignette.demandes);
             let deposee = vignette
-                .capture()
-                .is_some_and(|capture| fermer_apres_le_glisser(&capture.deposee, reglage));
+                .deposee()
+                .is_some_and(|deposee| fermer_apres_le_glisser(deposee, reglage));
             if demandes.fermer || deposee {
                 a_fermer.push(vignette.numero);
             }
@@ -1146,6 +1252,11 @@ impl Pile {
             }
             if demandes.epingler && vignette.a_epingler().is_some() {
                 suite.epingler.push(Arc::clone(carte));
+            }
+            if demandes.lire
+                && let Contenu::Enregistrement(e) = &vignette.contenu
+            {
+                suite.lire = Some(e.fini.fichier.clone());
             }
             tout |= demandes.tout_fermer;
             copier |= demandes.copier;
@@ -1478,6 +1589,19 @@ fn dessiner(
                 sorte,
             )
         }
+        Contenu::Enregistrement(e) => {
+            let duree = enregistrement::commandes::duree_ecrite(e.fini.duree);
+            carte::carte(
+                ui,
+                vignette.numero,
+                e.texture.id(),
+                vignette.dimensions(),
+                message,
+                &enregistrement::legende(&e.fini),
+                empilee,
+                carte::Sorte::Enregistrement { duree: &duree },
+            )
+        }
         Contenu::Lecture(lecture) => {
             let l = &tr().lecture;
             let ecrit;
@@ -1539,6 +1663,7 @@ fn dessiner(
     demandes.tout_fermer |= gestes.tout_fermer;
     demandes.epingler |= gestes.epingler;
     demandes.ranger |= gestes.ranger;
+    demandes.lire |= gestes.lire;
     demandes.copier |= copier_au_clavier;
     demandes.echap |= echap;
     demandes.enregistrer |= enregistrer;
@@ -2245,7 +2370,7 @@ mod tests {
         // La plus récente.
         let etat = |pile: &Pile| match &verrou(pile.cartes.last().unwrap()).contenu {
             Contenu::Lecture(lecture) => lecture.etat.clone(),
-            Contenu::Capture(_) => unreachable!(),
+            _ => unreachable!(),
         };
         assert_eq!(
             etat(&pile),
@@ -2557,6 +2682,106 @@ mod tests {
                 }
                 let _ = std::fs::remove_file(&fichier);
             }
+        }
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// La carte d'un enregistrement (issue #317) : son fichier se lit et se copie, elle se rouvre,
+    /// et ne propose rien de ce qui demande une image.
+    #[test]
+    fn la_carte_d_un_enregistrement_porte_son_fichier() {
+        use enregistrement::{Format, essai::range};
+        let ctx = egui::Context::default();
+        let racine = dossier("enregistrement");
+        let configuration = sans_filigrane(&racine);
+        let reste = ReglageDeLaVignette::default();
+        for format in [Format::Gif, Format::Mp4] {
+            let fichier = range(&Bibliotheque::a(racine.clone()), 2, "Safari", format);
+            let fini = enregistrement::relire(&fichier).unwrap();
+            let mut pile = Pile::default();
+            let carte = Vignette::d_un_enregistrement(&ctx, fini, ecran(0, 0.0), vec![]).unwrap();
+            let carte = pile.poser(carte);
+            let numero = verrou(&carte).numero;
+            // Sous macOS, egui n'a de polices que pendant une passe.
+            let mut menu = Vec::new();
+            ctx.run_ui(egui::RawInput::default(), |_| {
+                menu = verrou(&carte).menu(&ctx, false);
+            })
+            .textures_delta
+            .clear();
+            let menu: Vec<_> = (actions_du_menu(&menu).into_iter())
+                .map(|(_, action)| action)
+                .collect();
+            assert_eq!(
+                menu,
+                [
+                    Action::Lire,
+                    Action::Copier,
+                    Action::CopierEtFermer,
+                    Action::Montrer,
+                    Action::Fermer
+                ]
+            );
+            for sans_effet in [Action::Annoter, Action::Epingler, Action::EnregistrerSous] {
+                pile.agir(&ctx, &configuration, numero, sans_effet);
+            }
+            pile.agir(&ctx, &configuration, numero, Action::Lire);
+            let suite = pile.suivre(reste);
+            assert_eq!(suite.lire.as_ref(), Some(&fichier));
+            assert!(suite.annoter.is_none() && suite.enregistrer.is_none());
+            assert!(suite.epingler.is_empty());
+
+            pile.agir(&ctx, &configuration, numero, Action::Copier);
+            let copie = ctx.output(|o| o.commands.clone());
+            let absolu = std::fs::canonicalize(&fichier).unwrap();
+            assert!(
+                matches!(&copie[..], [egui::OutputCommand::CopyText(t)] if *t == absolu.display().to_string()),
+                "{copie:?}"
+            );
+            ctx.output_mut(|o| o.commands.clear());
+            assert!(!verrou(&carte).message.as_ref().unwrap().erreur);
+            let (_, glisse, apercu, _) = verrou(&carte)
+                .pour_le_glisser(&ctx, &configuration)
+                .unwrap()
+                .unwrap();
+            assert_eq!(glisse, absolu);
+            assert!(!apercu.is_empty());
+
+            pile.agir(&ctx, &configuration, numero, Action::Fermer);
+            assert!(pile.suivre(reste).changee && pile.cartes.is_empty());
+            assert!(fichier.exists(), "fermer la carte ne jette rien");
+            assert!(matches!(
+                pile.rouvrir(&ctx, &configuration, None),
+                Some(Ok(()))
+            ));
+            assert!(matches!(
+                &verrou(&pile.cartes[0]).contenu,
+                Contenu::Enregistrement(e) if e.fini.fichier == fichier
+            ));
+        }
+        let _ = std::fs::remove_dir_all(&racine);
+    }
+
+    /// Un profil qui contrôle ce qui sort ne sait pas lire un film : il ne se copie ni ne se
+    /// glisse, et la carte dit pourquoi.
+    #[test]
+    fn un_enregistrement_ne_sort_pas_sans_controle() {
+        use enregistrement::{Format, essai::range};
+        let ctx = egui::Context::default();
+        let racine = dossier("enregistrement-controle");
+        let fichier = range(&Bibliotheque::a(racine.clone()), 2, "Safari", Format::Mp4);
+        for reglages in profils_a_controle() {
+            let configuration = sans_filigrane(&racine);
+            configuration.appliquer(reglages).unwrap();
+            let fini = enregistrement::relire(&fichier).unwrap();
+            let mut carte =
+                Vignette::d_un_enregistrement(&ctx, fini, ecran(0, 0.0), vec![]).unwrap();
+            let glisse = carte.pour_le_glisser(&ctx, &configuration).unwrap();
+            assert_eq!(glisse.unwrap_err(), tr().enregistrement.sans_controle);
+            assert!(!carte.copier(&ctx, &configuration));
+            assert!(ctx.output(|o| o.commands.is_empty()));
+            let dit = carte.message.as_ref().unwrap();
+            assert!(dit.erreur && dit.texte.contains(tr().enregistrement.sans_controle));
         }
         let _ = std::fs::remove_dir_all(&racine);
     }
@@ -2876,7 +3101,7 @@ mod tests {
         pile.suivre(reste);
         let jetee = match &pile.fermees.last().unwrap().contenu {
             Rouvrable::Capture(entree) => entree.clone(),
-            Rouvrable::Lecture(_) => unreachable!(),
+            _ => unreachable!(),
         };
         std::fs::remove_file(&jetee.document).unwrap();
         assert!(matches!(

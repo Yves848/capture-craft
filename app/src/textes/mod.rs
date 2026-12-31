@@ -38,8 +38,24 @@ pub fn fin_de_phrase(raison: &str) -> String {
     }
 }
 
-/// Le titre d'une fenêtre : son nom, puis celui de l'application.
+/// Le poids d'un fichier — `340 Ko`, `1,2 Mo`, `15 Mo` —, compté en milliers comme le font les
+/// systèmes. `unites` : la première vaut mille octets.
+fn poids(octets: u64, unites: [&str; 3], virgule: char) -> String {
+    let mut valeur = octets as f64 / 1000.0;
+    let mut rang = 0;
+    while valeur >= 999.5 && rang + 1 < unites.len() {
+        valeur /= 1000.0;
+        rang += 1;
+    }
+    let nombre = if rang == 0 || valeur >= 99.95 {
+        format!("{valeur:.0}")
+    } else {
+        format!("{valeur:.1}").replace('.', &virgule.to_string())
+    };
+    format!("{nombre} {}", unites[rang])
+}
 
+/// Le titre d'une fenêtre : son nom, puis celui de l'application.
 pub fn titre_de_fenetre(nom: &str) -> String {
     format!("{nom} — Capture-Craft")
 }
@@ -194,6 +210,67 @@ pub struct DemoCourte {
     pub instant: S,
     pub resultat: S,
     pub reessayer: S,
+}
+
+/// L'enregistrement d'une région en GIF ou en vidéo (issue #317).
+pub struct Enregistrement {
+    pub interrompu: S,
+    pub ecriture_impossible: fn(&str) -> String,
+    pub aucune_image: S,
+    pub region_trop_petite: S,
+    pub ecran_change: S,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub ecran_tourne: S,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub sans_copie_d_ecran: S,
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    pub format_inconnu: S,
+    /// Arrêté sans qu'on l'ait demandé ; ce qui est pris est gardé.
+    pub arrete_par_une_panne: fn(&str) -> String,
+    pub arrete_faute_de_place: S,
+    /// La vidéo est muette à partir d'un moment.
+    pub son_perdu: fn(&str) -> String,
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    pub son_refuse: fn(&str) -> String,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub sans_serveur_de_son: S,
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    pub sans_sortie_de_son: S,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub son_coupe: S,
+    /// La question posée avant de commencer, quand le son demandé ne se capte pas.
+    pub sans_son: fn(&str) -> String,
+    pub sans_le_son: S,
+    /// Dans le panneau, une vidéo qui n'aura pas de son.
+    pub muet: S,
+    pub muet_detail: S,
+    /// Le panneau : ses boutons, ce qu'il dit avant et après, et la question d'un abandon.
+    pub arreter: S,
+    pub abandonner: S,
+    pub tout_perdre: S,
+    pub continuer: S,
+    pub preparation: S,
+    pub finition: S,
+    /// Le poids d'un fichier, compté en milliers comme le font les systèmes.
+    pub poids: fn(u64) -> String,
+    /// Un fichier de la bibliothèque qui n'est pas ce que dit son nom.
+    pub illisible: S,
+    /// Sur la carte et dans la bibliothèque.
+    pub nom: S,
+    pub lire: S,
+    pub copier_le_fichier: S,
+    pub fichier_copie: S,
+    pub glisse_le_fichier: S,
+    pub sans_controle: S,
+    pub aucun: S,
+    pub aucun_detail: S,
+    pub ne_se_lit_pas: fn(&str) -> String,
+    /// Dans le menu de l'icône.
+    pub arreter_l_enregistrement: S,
+    /// Ni panneau, ni icône, ni raccourci : rien ne pourrait l'arrêter.
+    pub sans_arret: S,
+    /// La carte ne s'affiche pas, mais le fichier est là.
+    pub range: fn(&str) -> String,
 }
 
 pub struct Direct {
@@ -675,6 +752,7 @@ pub struct Multizone {
 }
 
 pub struct Textes {
+    pub enregistrement: Enregistrement,
     pub diffusion: Diffusion,
     pub relecture: Relecture,
     pub exemple: Exemple,
@@ -1075,6 +1153,22 @@ pub struct Selection {
     pub imposer: S,
     /// Une taille imposée plus grande que l'écran : celle qu'on avait demandée.
     pub taille_rognee: fn(u32, u32) -> String,
+    /// Les deux modes qui enregistrent (issue #317).
+    pub gif: S,
+    pub video: S,
+    pub consigne_gif: S,
+    pub consigne_video: S,
+    /// Une zone à enregistrer est posée.
+    pub consigne_enregistrer: S,
+    /// Et aucune place ne reste, hors d'elle, au panneau qui arrête l'enregistrement.
+    pub consigne_sans_panneau: S,
+    pub enregistrement_refuse: S,
+    pub enregistrer: S,
+    pub images_par_seconde: fn(u32) -> String,
+    pub largeur_au_plus: fn(u32) -> String,
+    pub largeur_de_la_zone: S,
+    /// Pris, ou non : le bouton le dit en toutes lettres.
+    pub son_du_bureau: fn(bool) -> S,
 }
 
 /// L'annotation sur l'écran figé (issue #83, ADR 0060).
