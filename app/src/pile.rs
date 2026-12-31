@@ -2702,8 +2702,16 @@ mod tests {
             let carte = Vignette::d_un_enregistrement(&ctx, fini, ecran(0, 0.0), vec![]).unwrap();
             let carte = pile.poser(carte);
             let numero = verrou(&carte).numero;
-            let menu = actions_du_menu(&verrou(&carte).menu(&ctx, false));
-            let menu: Vec<_> = menu.into_iter().map(|(_, action)| action).collect();
+            // Sous macOS, egui n'a de polices que pendant une passe.
+            let mut menu = Vec::new();
+            ctx.run_ui(egui::RawInput::default(), |_| {
+                menu = verrou(&carte).menu(&ctx, false);
+            })
+            .textures_delta
+            .clear();
+            let menu: Vec<_> = (actions_du_menu(&menu).into_iter())
+                .map(|(_, action)| action)
+                .collect();
             assert_eq!(
                 menu,
                 [

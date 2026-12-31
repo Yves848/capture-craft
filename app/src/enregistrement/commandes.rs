@@ -107,10 +107,28 @@ pub enum Issue {
 enum Etape {
     /// L'écran figé s'efface, le panneau se pose.
     Attente(Instant),
-    Ouverture(Receiver<Result<Session, Refus>>),
+    Ouverture(Receiver<Result<EnRoute, Refus>>),
     /// Le son ne se capte pas : on demande quoi faire, rien n'est commencé.
     SansSon(String),
     EnCours(Session),
+}
+
+/// Une session que personne n'a encore reçue. On peut abandonner alors qu'elle est déjà lancée :
+/// lâchée ici, elle ne garde rien. Une [`Session`] lâchée, elle, achève son fichier.
+struct EnRoute(Option<Session>);
+
+impl EnRoute {
+    fn recevoir(mut self) -> Option<Session> {
+        self.0.take()
+    }
+}
+
+impl Drop for EnRoute {
+    fn drop(&mut self) {
+        if let Some(session) = &self.0 {
+            session.abandonner();
+        }
+    }
 }
 
 /// Ce que demande un bouton du panneau.
@@ -202,11 +220,12 @@ pub struct Poste {
     contour: Option<Contour>,
     fenetre: Option<Fenetre>,
     contenu: Arc<Mutex<Contenu>>,
-    source: Source,
+    /// Celle du système ; un écran inventé a la sienne.
+    pub source: Source,
 }
 
 /// Ce qui ouvre la source : celle du système, ou celle d'un essai.
-type Source = fn(&Cible, Demande, &Depot) -> Result<source::Flux, Refus>;
+pub type Source = fn(&Cible, Demande, &Depot) -> Result<source::Flux, Refus>;
 
 impl Poste {
     pub fn nouveau(
@@ -299,12 +318,8 @@ impl Poste {
             .name("source".into())
             .spawn(move || {
                 let session = lancer(source, &cible, reglages, rangement, reveiller.clone());
-                // On a abandonné entre-temps : rien ne se garde.
-                if let Err(perdue) = envoi.send(session)
-                    && let Ok(session) = perdue.0
-                {
-                    session.abandonner();
-                }
+                // Si l'on a abandonné entre-temps, l'envoi échoue et la session se lâche.
+                let _ = envoi.send(session.map(|s| EnRoute(Some(s))));
                 reveiller();
             });
         self.etape = Etape::Ouverture(recu);
@@ -367,7 +382,7 @@ impl Poste {
                     None
                 }
                 Ok(Ok(session)) => {
-                    self.etape = Etape::EnCours(session);
+                    self.etape = Etape::EnCours(session.recevoir()?);
                     ctx.request_repaint();
                     None
                 }
@@ -829,15 +844,23 @@ mod tests {
     #[test]
     fn abandonner_ne_laisse_aucun_fichier() {
         type Moment = fn(&Poste) -> bool;
-        let moments: [(&str, Moment); 3] = [
+        let moments: [(&str, Moment); 4] = [
             ("avant", |_| true),
             ("pendant", |p| matches!(p.etape, Etape::Ouverture(_))),
+            ("ouverte", |p| matches!(p.etape, Etape::Ouverture(_))),
             ("apres", |p| duree(p) >= Duration::from_millis(400)),
         ];
         for (nom, moment) in moments {
             let (mut poste, b) = poste(nom, reglages(Format::Mp4));
             let ctx = egui::Context::default();
             assert!(mener(&mut poste, &ctx, moment).is_none());
+            if nom == "ouverte" {
+                // L'enregistrement a commencé, mais le panneau ne le sait pas encore.
+                while fichiers(b.racine()).is_empty() {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                std::thread::sleep(Duration::from_millis(200));
+            }
             verrou(&poste.contenu).geste = Some(Geste::Abandonner);
             let issue = mener(&mut poste, &ctx, |_| false);
             assert!(matches!(issue, Some(Issue::Abandonne)), "{nom} : {issue:?}");

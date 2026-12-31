@@ -105,6 +105,11 @@ pub trait Capteur {
     /// Capture tous les écrans.
     fn capturer_tout(&self) -> Result<Vec<Prise>, String>;
 
+    /// L'écran est inventé : `--factice`, et les essais.
+    fn invente(&self) -> bool {
+        false
+    }
+
     /// Ce système peut-il refuser la capture sans le dire, par des images d'une seule couleur ?
     fn refuse_parfois_sans_le_dire(&self) -> bool {
         true

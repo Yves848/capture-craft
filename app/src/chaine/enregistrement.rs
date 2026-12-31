@@ -11,7 +11,7 @@ use eframe::egui::{self, ViewportCommand};
 
 use super::{Chaine, Etat, fenetre_de_la_zone, provenance_de};
 use crate::enregistrement::commandes::{Issue, Poste, Rangement};
-use crate::enregistrement::source::Cible;
+use crate::enregistrement::source::{self, Cible};
 use crate::enregistrement::{self, Fini, Format};
 use crate::langue::tr;
 use crate::pile::{Message, Vignette};
@@ -67,7 +67,7 @@ impl Chaine {
                 application: provenance_de(&preparation, fenetre).application,
             };
             let reglages = self.preferences_d_enregistrement.pour(format);
-            let poste = Poste::nouveau(
+            let mut poste = Poste::nouveau(
                 cible,
                 voisins,
                 reglages,
@@ -75,6 +75,9 @@ impl Chaine {
                 suite.actions.copier,
                 depuis_l_accueil,
             );
+            if self.capteur.invente() {
+                poste.source = source::factice;
+            }
             let arretable = poste.a_un_panneau()
                 || self.raccourcis.verdict.est_pret()
                 || self.en_tache_de_fond();

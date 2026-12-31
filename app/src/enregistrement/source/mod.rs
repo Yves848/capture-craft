@@ -1,6 +1,5 @@
 //! D'où viennent les images et le son : chaque système a sa source.
 
-#[cfg(any(test, not(any(target_os = "macos", windows))))]
 mod factice;
 #[cfg(target_os = "linux")]
 mod linux;
@@ -59,15 +58,13 @@ impl Flux {
     }
 }
 
-#[cfg(test)]
+/// Un écran inventé : les essais, et l'option `--factice`. Jamais à la place d'un écran réel qui
+/// ne se capte pas.
 pub use factice::ouvrir as factice;
 
 /// Ouvre la source de ce système. Le son d'abord : s'il ne se capte pas, rien n'a commencé.
 #[cfg(target_os = "linux")]
 pub fn ouvrir(cible: &Cible, demande: Demande, depot: &Depot) -> Result<Flux, Refus> {
-    if !crate::linux::hyprland::present() {
-        return factice::ouvrir(cible, demande, depot);
-    }
     let mut parts: Vec<Box<dyn std::any::Any + Send>> = Vec::new();
     if demande.son {
         parts.push(Box::new(linux_son::ouvrir(depot).map_err(Refus::Son)?));
@@ -95,13 +92,11 @@ pub fn ouvrir(cible: &Cible, demande: Demande, depot: &Depot) -> Result<Flux, Re
 }
 
 /// Un fil qui s'arrête quand on le lâche.
-#[cfg(any(test, not(target_os = "macos")))]
 struct Fil {
     arret: std::sync::Arc<std::sync::atomic::AtomicBool>,
     fil: Option<std::thread::JoinHandle<()>>,
 }
 
-#[cfg(any(test, not(target_os = "macos")))]
 impl Fil {
     /// `corps` reçoit de quoi savoir s'il doit s'arrêter ; il le lit au moins dix fois par
     /// seconde.
@@ -123,7 +118,6 @@ impl Fil {
     }
 }
 
-#[cfg(any(test, not(target_os = "macos")))]
 impl Drop for Fil {
     fn drop(&mut self) {
         self.arret.store(true, std::sync::atomic::Ordering::Release);
@@ -133,7 +127,8 @@ impl Drop for Fil {
     }
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
+#[cfg(target_os = "linux")]
 mod tests {
     use super::super::{Format, Reglages, Session};
     use super::*;

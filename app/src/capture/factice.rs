@@ -71,6 +71,10 @@ impl Capteur for Factice {
         crate::langue::tr().capture.factice
     }
 
+    fn invente(&self) -> bool {
+        true
+    }
+
     fn autorisation(&self) -> Autorisation {
         if self.accordee {
             Autorisation {
