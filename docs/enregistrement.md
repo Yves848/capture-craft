@@ -84,21 +84,25 @@ vidéo : préfère la vidéo dès que beaucoup de choses bougent.
   qui précède.
 - Sous Linux, un écran tourné demande Hyprland 0.54 ou plus récent.
 - Un changement de sortie du son en route se suit ; le son peut manquer un instant.
+- Sur un Windows sans carte graphique, la sélection ne s'ouvre pas, donc rien ne s'enregistre
+  (issue #319). La variable d'environnement `WGPU_DX12_PRESENTATION_SYSTEM=Visual` l'évite.
 
 ## Ce qui a été mesuré
 
-Le 31 décembre 2026, avec la version de production, sur Hyprland 0.57 dans une machine virtuelle sans
-carte graphique :
+Le 31 décembre 2026, avec la version de production, dans deux machines virtuelles sans carte
+graphique :
 
-| Mesure | Résultat |
-| --- | --- |
-| Mémoire, vidéo de 10 minutes avec le son, 1 280 × 720 | 276 Mo à la 4ᵉ minute, 278 Mo à la 10ᵉ ; fichier de 267 Mo |
-| Écart entre un éclair et son bip, sur 10 minutes | médiane de −15 à −57 ms, la même au début et à la fin |
-| Le même écart quand la sortie du son change en route | inchangé |
-| Contour et panneau dans le fichier | aucun pixel, en GIF comme en vidéo |
+| Mesure | Hyprland 0.57 | Windows 11 24H2 |
+| --- | --- | --- |
+| Mémoire, vidéo de 10 minutes avec le son | 276 Mo à la 4ᵉ minute, 278 Mo à la 10ᵉ (1 280 × 720) | de 319 à 323 Mo, de la 1ʳᵉ à la 10ᵉ (880 × 600) |
+| Écart entre un éclair et son bip, sur 10 minutes | médiane de −15 à −57 ms, la même au début et à la fin | médiane de 4 ms ; −6 ms la première minute, −4 ms la dernière |
+| Le même écart quand la sortie du son change en route | inchangé | pas mesuré |
+| Contour et panneau dans le fichier | aucun pixel, en GIF comme en vidéo | absents d'une vidéo de tout l'écran, panneau posé dessus |
 
-Un écart négatif veut dire que l'image suit le son. Il a atteint −400 ms pendant une minute où la
-machine hôte était surchargée, puis il est revenu à sa valeur.
+Un écart négatif veut dire que l'image suit le son. Sous Hyprland, il a atteint −400 ms pendant une
+minute où la machine hôte était surchargée, puis il est revenu à sa valeur.
+
+Sur un Mac, le GIF et la vidéo avec le son ont été faits et relus à la main, le même jour.
 
 Le banc sans interface enregistre une vraie région sous Hyprland :
 
