@@ -13,12 +13,12 @@ pub mod factice;
 pub mod geometrie;
 pub mod hdr;
 #[cfg(target_os = "linux")]
-mod linux;
+pub(crate) mod linux;
 #[cfg(target_os = "macos")]
-mod macos;
+pub(crate) mod macos;
 pub mod nos_fenetres;
 #[cfg(target_os = "windows")]
-mod windows;
+pub(crate) mod windows;
 
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::thread::JoinHandle;

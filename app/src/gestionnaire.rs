@@ -166,6 +166,8 @@ enum Vue {
     #[default]
     Toutes,
     Projet(Option<String>),
+    /// Les GIF et les vidéos, de tous les projets (issue #317).
+    Enregistrements,
 }
 
 impl Vue {
@@ -173,6 +175,7 @@ impl Vue {
         match self {
             Vue::Toutes => true,
             Vue::Projet(projet) => &fiche.projet == projet,
+            Vue::Enregistrements => false,
         }
     }
 }
@@ -241,6 +244,7 @@ enum Case {
 }
 
 mod classement;
+mod enregistrements;
 mod retenue;
 use classement::motif;
 pub struct Gestionnaire {
@@ -256,6 +260,7 @@ pub struct Gestionnaire {
     ouverte: Option<PathBuf>,
     /// Le projet que montre la grille de la fenêtre ; le tiroir les montre toutes.
     vue: Vue,
+    etagere: enregistrements::Etagere,
     /// Le nom du projet qu'on tape, tant que son champ est ouvert.
     nom_du_projet: Option<String>,
     focaliser_le_nom: bool,
@@ -352,6 +357,7 @@ impl Gestionnaire {
             titre_hote: titre_hote.to_owned(),
             ouverte: None,
             vue: Vue::Toutes,
+            etagere: Default::default(),
             nom_du_projet: None,
             focaliser_le_nom: false,
             corbeille: Box::new(CorbeilleDuSysteme),
@@ -412,6 +418,9 @@ impl Gestionnaire {
     /// Relit la bibliothèque sur le disque, hors du fil de l'interface. Une lecture déjà en
     /// cours est suivie d'une autre : elle a pu commencer avant ce qu'on veut voir.
     pub fn relire(&mut self) {
+        if self.forme == Forme::Fenetre {
+            self.relire_les_enregistrements();
+        }
         if self.lecture.is_some() {
             self.relire_ensuite = true;
             return;
@@ -1553,15 +1562,24 @@ impl Gestionnaire {
         };
 
         // Ce qu'on a sous les yeux. Le nom d'abord : c'est le détail qui se coupe.
-        let (premier, second) = self.etat_de_la_grille();
+        let enregistrements = self.vue == Vue::Enregistrements;
+        let (premier, second) = if enregistrements {
+            self.etat_des_enregistrements()
+        } else {
+            self.etat_de_la_grille()
+        };
         let nom = ecrit(&premier, apparence::gras(petit), j.texte, rangee.width());
-        let touches = [
-            (
-                ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::A)),
-                b.tout_choisir,
-            ),
-            ("↩".to_owned(), tr().commun.annoter),
-        ];
+        let touches = if enregistrements {
+            vec![("↩".to_owned(), tr().enregistrement.lire)]
+        } else {
+            vec![
+                (
+                    ctx.format_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::A)),
+                    b.tout_choisir,
+                ),
+                ("↩".to_owned(), tr().commun.annoter),
+            ]
+        };
         let touches: Vec<_> = touches
             .iter()
             .map(|(touche, nom)| {
@@ -1773,14 +1791,19 @@ impl Gestionnaire {
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing.y = 2.0;
-                        for (vue, nombre) in self.rangees_des_projets(en_cours.as_deref()) {
+                        let mut rangees = self.rangees_des_projets(en_cours.as_deref());
+                        let apres_toutes = rangees.len().min(1);
+                        let nombre = self.nombre_d_enregistrements();
+                        rangees.insert(apres_toutes, (Vue::Enregistrements, nombre));
+                        for (vue, nombre) in rangees {
                             let projet = match &vue {
-                                Vue::Toutes => None,
+                                Vue::Toutes | Vue::Enregistrements => None,
                                 Vue::Projet(p) => Some(p.clone()),
                             };
                             let ici = projet.as_ref() == Some(&en_cours);
                             let nom = match &vue {
                                 Vue::Toutes => b.toutes_les_captures,
+                                Vue::Enregistrements => tr().enregistrement.nom,
                                 Vue::Projet(None) => b.sans_projet,
                                 Vue::Projet(Some(p)) => p.as_str(),
                             };
@@ -2155,6 +2178,9 @@ impl Gestionnaire {
 
     /// Dessine la page ouverte à la place de la bibliothèque, s'il y en a une.
     fn page(&mut self, ui: &mut egui::Ui) -> Option<()> {
+        if self.page_de_la_lecture(ui) {
+            return Some(());
+        }
         let ctx = ui.ctx().clone();
         if let Some(a) = &mut self.relecture {
             if self.fermer
@@ -2290,17 +2316,31 @@ impl Gestionnaire {
         if chrome::page(ui, |ui| self.page(ui)).is_some() {
             return;
         }
-        self.clavier(&ctx);
+        let enregistrements = self.vue == Vue::Enregistrements;
+        if enregistrements {
+            self.clavier_des_enregistrements(&ctx);
+        } else {
+            self.clavier(&ctx);
+        }
         plateforme::fondre_les_barres_de_titre();
         flottant::poser_la_fenetre(ui.painter(), ui.max_rect());
-        let tete = self.tete(&ctx);
+        let tete = if enregistrements {
+            self.tete_des_enregistrements(&ctx)
+        } else {
+            self.tete(&ctx)
+        };
         let mut evenements = Vec::new();
         egui::Panel::top("tete-de-la-bibliotheque")
             .exact_size(chrome::HAUTEUR_DE_TETE)
             .show_separator_line(false)
             .frame(Frame::new())
             .show(ui, |ui| evenements = chrome::dessiner_tete(ui, &tete));
-        let mut gestes = self.gestes_de_la_tete(evenements);
+        let mut gestes = Vec::new();
+        if enregistrements {
+            self.actes_de_la_tete(evenements);
+        } else {
+            gestes = self.gestes_de_la_tete(evenements);
+        }
         egui::Panel::left("projets-de-la-bibliotheque")
             .exact_size(largeur_des_projets(apparence::mesures()))
             .resizable(false)
@@ -2314,10 +2354,19 @@ impl Gestionnaire {
             .show_separator_line(false)
             .frame(Frame::new())
             .show(ui, |ui| self.pied(ui));
-        self.outils_catalogue(ui);
+        // Le classement et ses outils ne connaissent que les captures.
+        if !enregistrements {
+            self.outils_catalogue(ui);
+        }
         egui::CentralPanel::default()
             .frame(Frame::new())
-            .show(ui, |ui| gestes.extend(self.toile(ui)));
+            .show(ui, |ui| {
+                if enregistrements {
+                    self.toile_des_enregistrements(ui);
+                } else {
+                    gestes.extend(self.toile(ui));
+                }
+            });
         for geste in gestes {
             self.faire(geste);
         }
@@ -2368,6 +2417,7 @@ impl Gestionnaire {
         }
         self.avait_la_main = a_la_main;
         self.recevoir_la_lecture();
+        self.recevoir_les_enregistrements();
         self.filtrer();
         self.apercus.nouvelle_image();
     }
@@ -2417,6 +2467,7 @@ fn touche_de_la_corbeille() -> &'static str {
 fn icone_de_la_vue(vue: &Vue) -> (Icone, Color32) {
     match vue {
         Vue::Toutes => (Icone::Images, flottant::BLEU),
+        Vue::Enregistrements => (Icone::Video, flottant::VIOLET),
         Vue::Projet(None) => (Icone::Archive, flottant::GRIS),
         Vue::Projet(Some(nom)) => (Icone::Dossier, teinte_du_projet(nom)),
     }
@@ -2646,10 +2697,76 @@ fn rangee_de_projet(
 
 /// `19 nov. · 14:02` : quand la capture a été prise, d'après son nom.
 fn quand(fiche: &Fiche) -> Option<String> {
-    let [_, mois, jour, heure, minute, _] = bibliotheque::instant_du_nom(&fiche.nom)?;
+    quand_du_nom(&fiche.nom)
+}
+
+fn quand_du_nom(nom: &str) -> Option<String> {
+    let [_, mois, jour, heure, minute, _] = bibliotheque::instant_du_nom(nom)?;
     (1..=12)
         .contains(&mois)
         .then(|| (tr().commun.date_courte)(jour, mois, heure, minute))
+}
+
+/// L'image d'une case de la grille, son ombre et son anneau. `t` : le survol.
+fn dessiner_l_image(
+    peintre: &egui::Painter,
+    j: &Jetons,
+    ppp: f32,
+    case: Rect,
+    texture: Option<&egui::TextureHandle>,
+    choisie: bool,
+    t: f32,
+) {
+    let coins = CornerRadius::same(ARRONDI_DE_TUILE);
+    let ombre = Shadow {
+        offset: [0, 2],
+        blur: 8,
+        spread: 0,
+        color: Color32::from_black_alpha(120),
+    };
+    peintre.add(ombre.as_shape(case, coins));
+    let pleine = texture.is_some_and(|t| t.size() == apercus::CADRE.map(|c| c as usize));
+    if !pleine {
+        peintre.rect_filled(case, coins, j.bloc);
+    }
+    if let Some(texture) = texture {
+        let toute = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+        if pleine {
+            peintre.add(
+                egui::epaint::RectShape::filled(case, coins, Color32::WHITE)
+                    .with_texture(texture.id(), toute),
+            );
+        } else {
+            // Une petite image, entière au milieu de sa case : jamais plus d'un pixel d'écran par
+            // pixel de l'image, comme dans l'éditeur, et calée sur les pixels.
+            let taille = texture.size_vec2();
+            let s = (case.width() / taille.x)
+                .min(case.height() / taille.y)
+                .min(1.0 / ppp);
+            let taille = (taille * s).max(Vec2::splat(4.0));
+            let coin = case.center() - taille / 2.0;
+            let coin = Pos2::new((coin.x * ppp).round() / ppp, (coin.y * ppp).round() / ppp);
+            let image = Rect::from_min_size(coin, taille);
+            peintre.image(texture.id(), image, toute, Color32::WHITE);
+        }
+    }
+    peintre.rect_stroke(
+        case,
+        coins,
+        Stroke::new(1.0, Color32::from_white_alpha(26)),
+        StrokeKind::Inside,
+    );
+    // Choisie, un anneau l'entoure, séparé d'elle par le fond : il se voit autour de toute image.
+    // Au survol, le même, plus léger.
+    let anneau = if choisie {
+        Stroke::new(2.0, j.bord_du_choisi)
+    } else {
+        Stroke::new(1.0, Color32::from_white_alpha((90.0 * t) as u8))
+    };
+    if choisie || t > 0.0 {
+        let coins = CornerRadius::same(ARRONDI_DE_TUILE + 2);
+        peintre.rect_stroke(case.expand(2.0), coins, anneau, StrokeKind::Outside);
+    }
 }
 
 /// Une capture dans la grille : son aperçu, son application, sa date. `choisie` : mise en
@@ -2695,60 +2812,11 @@ fn tuile(
             image_de_tuile(rect.width())
         },
     );
-    let coins = CornerRadius::same(ARRONDI_DE_TUILE);
-    let ombre = Shadow {
-        offset: [0, 2],
-        blur: 8,
-        spread: 0,
-        color: Color32::from_black_alpha(120),
-    };
-    peintre.add(ombre.as_shape(case, coins));
     let texture = match &apercu {
         Some(Apercu::Pret(texture)) | Some(Apercu::Attente(Some(texture))) => Some(*texture),
         _ => None,
     };
-    let pleine = texture.is_some_and(|t| t.size() == apercus::CADRE.map(|c| c as usize));
-    if !pleine {
-        peintre.rect_filled(case, coins, j.bloc);
-    }
-    if let Some(texture) = texture {
-        let toute = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
-        if pleine {
-            peintre.add(
-                egui::epaint::RectShape::filled(case, coins, Color32::WHITE)
-                    .with_texture(texture.id(), toute),
-            );
-        } else {
-            // Une petite image, entière au milieu de sa case : jamais plus d'un pixel d'écran par
-            // pixel de l'image, comme dans l'éditeur, et calée sur les pixels.
-            let taille = texture.size_vec2();
-            let s = (case.width() / taille.x)
-                .min(case.height() / taille.y)
-                .min(1.0 / ppp);
-            let taille = (taille * s).max(Vec2::splat(4.0));
-            let coin = case.center() - taille / 2.0;
-            let coin = Pos2::new((coin.x * ppp).round() / ppp, (coin.y * ppp).round() / ppp);
-            let image = Rect::from_min_size(coin, taille);
-            peintre.image(texture.id(), image, toute, Color32::WHITE);
-        }
-    }
-    peintre.rect_stroke(
-        case,
-        coins,
-        Stroke::new(1.0, Color32::from_white_alpha(26)),
-        StrokeKind::Inside,
-    );
-    // Choisie, un anneau l'entoure, séparé d'elle par le fond : il se voit autour de toute image.
-    // Au survol, le même, plus léger.
-    let anneau = if choisie {
-        Stroke::new(2.0, j.bord_du_choisi)
-    } else {
-        Stroke::new(1.0, Color32::from_white_alpha((90.0 * t) as u8))
-    };
-    if choisie || t > 0.0 {
-        let coins = CornerRadius::same(ARRONDI_DE_TUILE + 2);
-        peintre.rect_stroke(case.expand(2.0), coins, anneau, StrokeKind::Outside);
-    }
+    dessiner_l_image(peintre, j, ppp, case, texture, choisie, t);
     let mut infobulle = fiche.nom.clone();
     if let Some(fenetre) = fiche.provenance.as_ref().and_then(|p| p.fenetre.as_deref()) {
         infobulle.push('\n');

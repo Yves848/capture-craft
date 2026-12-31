@@ -64,12 +64,14 @@ pub fn fichiers(liste: &[u8]) -> Vec<std::path::PathBuf> {
 /// Ce que pose une copie : l'image d'abord, puis le fichier, sous les deux formes que lisent
 /// les gestionnaires de fichiers.
 fn formats(png: &[u8], fichier: Option<&Path>) -> Vec<(&'static str, Vec<u8>)> {
-    let Some(fichier) = fichier else {
-        return vec![("image/png", png.to_vec())];
-    };
+    let mut formats = vec![("image/png", png.to_vec())];
+    formats.extend(fichier.into_iter().flat_map(formats_du_fichier));
+    formats
+}
+
+fn formats_du_fichier(fichier: &Path) -> Vec<(&'static str, Vec<u8>)> {
     let adresse = adresse(fichier);
     vec![
-        ("image/png", png.to_vec()),
         ("text/uri-list", format!("{adresse}\r\n").into_bytes()),
         (
             "x-special/gnome-copied-files",
@@ -89,11 +91,21 @@ fn refus(e: impl std::fmt::Display) -> String {
 // Sous test, une copie d'image passe par egui.
 #[cfg_attr(test, allow(dead_code))]
 pub fn copier_l_image(png: &[u8], fichier: Option<&Path>) -> Result<(), String> {
+    poser(formats(png, fichier))
+}
+
+/// Pose un fichier seul : un enregistrement (issue #317).
+#[cfg_attr(test, allow(dead_code))]
+pub fn copier_le_fichier(fichier: &Path) -> Result<(), String> {
+    poser(formats_du_fichier(fichier))
+}
+
+fn poser(formats: Vec<(&'static str, Vec<u8>)>) -> Result<(), String> {
     let mut options = Options::new();
     // Sans quoi l'adresse du fichier s'offrirait aussi en texte, et se collerait à la place de
     // l'image dans une messagerie.
     options.omit_additional_text_mime_types(true);
-    let sources = formats(png, fichier)
+    let sources = formats
         .into_iter()
         .map(|(format, octets)| MimeSource {
             source: Source::Bytes(octets.into()),

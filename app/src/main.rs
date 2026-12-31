@@ -51,6 +51,7 @@ mod dialogues;
 mod diffusion;
 #[path = "../../commun/disque.rs"]
 mod disque;
+mod enregistrement;
 mod epingle;
 mod extraction;
 mod fichiers;

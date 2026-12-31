@@ -49,7 +49,7 @@ pub struct ScreenCaptureKit;
 struct Passe<T>(T);
 unsafe impl<T> Send for Passe<T> {}
 
-fn texte_de(erreur: *mut NSError) -> String {
+pub(crate) fn texte_de(erreur: *mut NSError) -> String {
     if erreur.is_null() {
         return tr().capture.erreur_sans_description.into();
     }
@@ -170,7 +170,10 @@ impl Capteur for ScreenCaptureKit {
 /// Nos fenêtres qui entrent dans l'image : l'éditeur, la bibliothèque, les réglages, et la
 /// feuille d'une alerte, qui n'a pas de titre. Au niveau ordinaire seulement : les vignettes,
 /// les épingles et l'icône de la barre des menus sont au-dessus.
-fn nos_fenetres_de_travail(contenu: &SCShareableContent, pid: i32) -> Vec<Retained<SCWindow>> {
+pub(crate) fn nos_fenetres_de_travail(
+    contenu: &SCShareableContent,
+    pid: i32,
+) -> Vec<Retained<SCWindow>> {
     unsafe { contenu.windows() }
         .iter()
         .filter(|f| unsafe {
@@ -181,7 +184,7 @@ fn nos_fenetres_de_travail(contenu: &SCShareableContent, pid: i32) -> Vec<Retain
         .collect()
 }
 
-fn contenu_partageable() -> Result<Retained<SCShareableContent>, String> {
+pub(crate) fn contenu_partageable() -> Result<Retained<SCShareableContent>, String> {
     let (vers, depuis) = mpsc::channel();
     let bloc = RcBlock::new(
         move |contenu: *mut SCShareableContent, erreur: *mut NSError| {

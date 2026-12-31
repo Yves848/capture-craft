@@ -18,6 +18,8 @@ gif = "0.14.2"
 color_quant = "1.1"
 mp4 = "0.14"
 rusty_h264 = { version = "0.19", default-features = false, features = ["std", "global-alloc"] }
+# Le son du bureau d'une vidéo (ADR 0086) : un codeur AAC-LC en Rust, sans dépendance.
+ruaac = "0.2"
 rust_xlsxwriter.workspace = true
 ccraft-coeur = { path = "../coeur" }
 eframe = "0.37"
@@ -56,6 +58,11 @@ winit = { version = "0.30", default-features = false }
 # Le glisser-déposer, sur la connexion même de winit (ADR 0057) — déjà dans l'arbre.
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+# Les images d'un enregistrement, sans lancer un programme pour chacune (ADR 0086) — déjà dans
+# l'arbre, par wl-clipboard-rs.
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+# Le son du bureau (ADR 0086) : le protocole de PulseAudio, que PipeWire parle, en Rust.
+pulseaudio = "0.3"
 wayland-backend = { version = "0.3", features = ["client_system"] }
 raw-window-handle = "0.6"
 # L'image et son fichier au presse-papiers, sous plusieurs formats à la fois. arboard, qui le
@@ -68,7 +75,6 @@ ksni = { version = "0.3", default-features = false, features = ["async-io", "blo
 # La souris et le clavier du banc Linux (scripts/banc-linux/).
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 wayland-protocols-misc = { version = "0.3", features = ["client"] }
-wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 
 # La barre des menus, la zone de notification, et le glisser-déposer : sous Linux, ces deux
 # bibliothèques demandent GTK, que rien d'autre ne lie — l'application s'y passe des deux.
@@ -90,6 +96,11 @@ objc2-core-foundation = "0.3"
 objc2-quartz-core = "0.3"
 objc2-screen-capture-kit = "0.3"
 block2 = "0.6"
+# Les images et le son d'un flux de ScreenCaptureKit (ADR 0086) — déjà dans l'arbre, par lui.
+dispatch2 = "0.3"
+objc2-core-audio-types = "0.3"
+objc2-core-media = "0.3"
+objc2-core-video = "0.3"
 # La reconnaissance du texte, par Vision — ADR 0039. Sans ses fonctions par défaut, qui
 # tireraient Core ML, AVFoundation et Core Image.
 objc2-vision = { version = "0.3", default-features = false, features = [
@@ -121,6 +132,12 @@ windows = { version = "0.62", features = [
   "Win32_Globalization",
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
+  # Le son du bureau, par WASAPI, et sa date — ADR 0086.
+  "Win32_Media_Audio",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Performance",
+  "Win32_System_Variant",
   "Win32_Storage_FileSystem",
   "Win32_UI_Controls",
   "Win32_System_Registry",

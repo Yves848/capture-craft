@@ -42,6 +42,7 @@ const PERMISES: &[&str] = &[
     "hl.window_rule({{name={}, match={{class={}, {critere}={}}}, {effets}}})",
     "float=true, center=true, no_anim=true, render_unfocused=true",
     "float=true, pin=true, rounding={RAYON_DES_CARTES}, {NUE}",
+    "float=true, pin=true, no_initial_focus=true, rounding={RAYON_DES_CARTES}, {NUE}",
     "hl.window_rule({{name={}, enabled=false}})",
     "no_anim=true, render_unfocused=true",
     "window.tag({{tag={}, window={}}})",
@@ -89,6 +90,8 @@ const PERMISES: &[&str] = &[
     // Classes Objective-C déclarées à l'exécution.
     "CaptureCraftCible",
     "CaptureCraftDelegueDeBarre",
+    "CaptureCraftEnregistrement",
+    "CaptureCraftContour",
     // Les noms des touches de la norme W3C, que lit `keyboard-types` : des identifiants.
     "Key{c}",
     "Digit{n}",

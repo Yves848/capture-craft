@@ -206,6 +206,11 @@ impl Bibliotheque {
         &self.racine
     }
 
+    /// Le projet où se rangent les nouvelles captures.
+    pub fn projet(&self) -> Option<&str> {
+        self.projet.as_deref()
+    }
+
     /// Crée les dossiers de la capture `e` : celui de son image visible, et celui de son
     /// original sous `.originaux`, caché s'il vient d'être créé.
     fn preparer_les_dossiers(&self, e: &Emplacement) -> Result<(), String> {

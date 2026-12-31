@@ -616,6 +616,51 @@ pub fn largeur_du_principal(ctx: &egui::Context, nom: &str, raccourci: Option<&s
     (4.0 * AIR_DU_PRINCIPAL + ICONE_DU_PRINCIPAL + nom + touche).ceil()
 }
 
+/// L'action principale d'une barre qui se peint elle-même, hors des contrôles d'egui.
+pub fn dessiner_le_principal(
+    peintre: &Painter,
+    cadre: Rect,
+    icone: Icone,
+    nom: &str,
+    raccourci: Option<&str>,
+    survol: f32,
+) {
+    poser_le_plein(peintre, cadre, ARRONDI, survol, 0.0);
+    let y = cadre.center().y;
+    let gauche = egui::pos2(
+        cadre.left() + AIR_DU_PRINCIPAL + 1.0,
+        y - ICONE_DU_PRINCIPAL / 2.0,
+    );
+    let carre = Rect::from_min_size(gauche, Vec2::splat(ICONE_DU_PRINCIPAL));
+    icones::dessiner(peintre, carre, icone, Color32::WHITE, PRINCIPAL[1]);
+    ecrire_le_nom(
+        peintre,
+        carre.right() + AIR_DU_PRINCIPAL,
+        y,
+        nom,
+        raccourci,
+        Color32::WHITE,
+    );
+}
+
+/// Le nom et la touche de l'action principale, à partir de `x`.
+fn ecrire_le_nom(
+    peintre: &Painter,
+    x: f32,
+    y: f32,
+    nom: &str,
+    raccourci: Option<&str>,
+    encre: Color32,
+) {
+    let nom = ecrire(peintre.ctx(), nom, police_du_principal());
+    let largeur = nom.size().x;
+    peintre.galley(egui::pos2(x, y - nom.size().y / 2.0), nom, encre);
+    if let Some(raccourci) = raccourci {
+        let gauche = egui::pos2(x + largeur + AIR_DU_PRINCIPAL, y);
+        touche(peintre, gauche, raccourci, encre);
+    }
+}
+
 impl<'a> Bouton<'a> {
     pub fn new(icone: Icone, nom: &'a str) -> Bouton<'a> {
         Bouton {
@@ -672,22 +717,11 @@ impl<'a> Bouton<'a> {
         if ecrit {
             place.min.x += AIR_DU_PRINCIPAL + 1.0;
             place.max.x = place.min.x + ICONE_DU_PRINCIPAL;
-            self.ecrire_le_nom(ui, place.right() + AIR_DU_PRINCIPAL, cadre, t.encre);
+            let (x, y) = (place.right() + AIR_DU_PRINCIPAL, cadre.center().y);
+            ecrire_le_nom(ui.painter(), x, y, self.nom, self.raccourci, t.encre);
         }
         composants::dessiner_icone(ui, self.cle, place, cote, self.icone, t.encre, dessous(&t));
         composants::infobulle(reponse, self.detail.unwrap_or(self.nom), self.raccourci)
-    }
-
-    /// Le nom et la touche de l'action principale, à partir de `x`.
-    fn ecrire_le_nom(&self, ui: &Ui, x: f32, cadre: Rect, encre: Color32) {
-        let nom = ecrire(ui.ctx(), self.nom, police_du_principal());
-        let (largeur, y) = (nom.size().x, cadre.center().y);
-        let haut = egui::pos2(x, y - nom.size().y / 2.0);
-        ui.painter().galley(haut, nom, encre);
-        if let Some(raccourci) = self.raccourci {
-            let gauche = egui::pos2(x + largeur + AIR_DU_PRINCIPAL, y);
-            touche(ui.painter(), gauche, raccourci, encre);
-        }
     }
 }
 

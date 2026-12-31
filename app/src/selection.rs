@@ -2,7 +2,7 @@
 //! trace une zone, on y choisit une fenêtre ou l'écran ; `Échap` annule, depuis n'importe
 //! laquelle.
 //!
-//! **Sept modes**, partagés par toutes les fenêtres de sélection (spécification, § 3 et
+//! **Neuf modes**, partagés par toutes les fenêtres de sélection (spécification, § 3 et
 //! § 6 : un seul raccourci global, le mode se choisit dans la sélection). Une lettre fait
 //! passer à chacun, la même ramène à la zone, et la barre des modes la montre sur son
 //! bouton (ADR 0046) :
@@ -17,6 +17,10 @@
 //! - **texte** (issue #35) : on trace une zone, qui devient du texte dans le presse-papiers.
 //!   `T` y fait passer. ⇧ tenue au moment de lâcher met le texte sur une seule ligne : le
 //!   second raccourci de CleanShot X, ici dans le même geste.
+//!
+//! **GIF** (G) et **vidéo** (V) enregistrent la zone (issue #317, ADR 0086). Elle reste posée au
+//! relâché : on la reprend, on règle la cadence et la largeur, ou le son du bureau (S), puis
+//! `Entrée` ou *Enregistrer* rend l'écran et commence.
 //!
 //! En **multizone** (Z), chaque relâchement ajoute une zone. Seule la validation
 //! détache le montage, sans titre de fenêtre ni pixels entre les rectangles.
@@ -84,6 +88,7 @@ use crate::capture::geometrie::{
 };
 use crate::capture::nos_fenetres::Ephemere;
 use crate::capture::{Ecran, Fenetre, Placement};
+use crate::enregistrement::{self, Format};
 use crate::flottant::{self, Prise, curseur_de_la_prise, prise_sous};
 use crate::icones::{self, Icone};
 use crate::langue::tr;
@@ -232,11 +237,14 @@ pub enum Mode {
     Defilement,
     Mesures,
     Multizone,
+    /// Enregistrer la zone, en GIF animé ou en vidéo (issue #317).
+    Gif,
+    Video,
 }
 
 impl Mode {
     /// Dans l'ordre de la barre des modes.
-    const TOUS: [Mode; 7] = [
+    const TOUS: [Mode; 9] = [
         Mode::Zone,
         Mode::Fenetre,
         Mode::Ecran,
@@ -244,6 +252,8 @@ impl Mode {
         Mode::Defilement,
         Mode::Mesures,
         Mode::Multizone,
+        Mode::Gif,
+        Mode::Video,
     ];
 
     /// Le mode où mène sa touche : y passer, ou, si l'on y est déjà, revenir à la zone.
@@ -255,8 +265,18 @@ impl Mode {
     fn trace(self) -> bool {
         matches!(
             self,
-            Mode::Zone | Mode::Texte | Mode::Defilement | Mode::Mesures
+            Mode::Zone | Mode::Texte | Mode::Defilement | Mode::Mesures | Mode::Gif | Mode::Video
         )
+    }
+
+    /// Ce qu'on enregistre dans ce mode. Sa zone reste posée au relâché : on y règle
+    /// l'enregistrement, puis on le lance.
+    fn format(self) -> Option<Format> {
+        match self {
+            Mode::Gif => Some(Format::Gif),
+            Mode::Video => Some(Format::Mp4),
+            _ => None,
+        }
     }
 
     /// La lettre qui y mène, que montre son bouton (ADR 0046) : `F` l'écran, comme chez
@@ -271,6 +291,8 @@ impl Mode {
             Mode::Defilement => Some(Key::D),
             Mode::Mesures => Some(Key::M),
             Mode::Multizone => Some(Key::Z),
+            Mode::Gif => Some(Key::G),
+            Mode::Video => Some(Key::V),
         }
     }
 }
@@ -332,6 +354,11 @@ pub enum Action {
     },
     /// La couleur du pixel sous le pointeur, que `C` copie (issue #66) : rien ne se capture.
     Couleur(Couleur),
+    /// Une zone à enregistrer, écran revenu (issue #317).
+    Enregistrer {
+        zone: RectPx,
+        format: Format,
+    },
 }
 
 impl Action {
@@ -346,7 +373,9 @@ impl Action {
 
 /// Ce que donne une zone prise dans ce mode : une capture, ou du texte à lire.
 fn prendre(mode: Mode, zone: RectPx, maj: bool) -> Action {
-    if mode == Mode::Mesures {
+    if let Some(format) = mode.format() {
+        Action::Enregistrer { zone, format }
+    } else if mode == Mode::Mesures {
         Action::Mesures(zone)
     } else if mode == Mode::Defilement {
         Action::Defilement(zone)
@@ -467,7 +496,12 @@ impl DerniereZone {
         ecrans: &[EcranFige],
     ) -> Option<DerniereZone> {
         match decision {
-            Some((indice, Action::Choisie(zone) | Action::Texte { zone, .. })) => ecrans
+            Some((
+                indice,
+                Action::Choisie(zone)
+                | Action::Texte { zone, .. }
+                | Action::Enregistrer { zone, .. },
+            )) => ecrans
                 .get(indice)
                 .map(|fige| DerniereZone::de(fige, zone))
                 .or(derniere),
@@ -516,8 +550,16 @@ pub struct Commun {
     posee: Option<(usize, RectPx)>,
     /// `L` alors qu'il n'y a pas de dernière zone : la barre le dit, jusqu'au geste suivant.
     sans_derniere: bool,
-    /// Le menu des proportions est ouvert, au-dessus de la barre.
-    menu_ouvert: bool,
+    /// Le menu ouvert sous la barre.
+    menu_ouvert: Option<Volet>,
+    /// Ce qu'on a réglé pour un GIF et pour une vidéo ; la chaîne le reprend d'une sélection à
+    /// l'autre.
+    pub enregistrement: enregistrement::Preferences,
+    /// Le profil n'enregistre pas l'écran : la consigne le dit, et rien ne se lance.
+    pub enregistrement_refuse: bool,
+    /// La zone posée ne laisse aucune place au panneau de l'enregistrement, qui serait filmé :
+    /// Linux n'en exclut aucune fenêtre.
+    sans_panneau: bool,
     /// Ce qu'on tape dans les champs de la taille : la largeur, la hauteur.
     saisie: [String; 2],
     /// La taille de l'image de chaque écran : où une zone posée peut aller.
@@ -576,7 +618,7 @@ impl Commun {
     /// Ouvre le menu des proportions, ses champs remplis de la taille imposée, ou à défaut
     /// de celle de la dernière zone.
     fn ouvrir_le_menu(&mut self) {
-        self.menu_ouvert = true;
+        self.menu_ouvert = Some(Volet::Proportions);
         let taille = match self.contrainte {
             Contrainte::Taille(l, h) => Some([l, h]),
             _ if self.saisie.iter().all(String::is_empty) => {
@@ -590,8 +632,7 @@ impl Commun {
     }
 
     fn fermer_le_menu(&mut self, ctx: &egui::Context) {
-        if self.menu_ouvert {
-            self.menu_ouvert = false;
+        if self.menu_ouvert.take().is_some() {
             // Un champ qui garderait le clavier avalerait les lettres de la sélection.
             ctx.memory_mut(|m| (0..2).for_each(|i| m.surrender_focus(id_champ(i))));
         }
@@ -610,8 +651,16 @@ impl Commun {
     /// ⌃ sous macOS, Ctrl ailleurs.
     fn consigne(&self, ctrl: &str) -> String {
         let s = &tr().selection;
-        if self.sans_derniere {
+        if self.mode.format().is_some() && self.enregistrement_refuse {
+            s.enregistrement_refuse.to_owned()
+        } else if self.sans_derniere {
             s.sans_derniere.to_owned()
+        } else if self.posee.is_some() && self.mode.format().is_some() {
+            if self.sans_panneau {
+                s.consigne_sans_panneau.to_owned()
+            } else {
+                s.consigne_enregistrer.to_owned()
+            }
         } else if self.posee.is_some() && self.mode.trace() {
             s.consigne_posee.to_owned()
         } else {
@@ -626,6 +675,8 @@ impl Commun {
                 Mode::Defilement => tr().defilement.aide.into(),
                 Mode::Mesures => tr().mesures.aide.into(),
                 Mode::Multizone => tr().multizone.aide.into(),
+                Mode::Gif => s.consigne_gif.to_owned(),
+                Mode::Video => s.consigne_video.to_owned(),
             }
         }
     }
@@ -685,27 +736,111 @@ pub fn montrer(ctx: &egui::Context, indice: usize, fige: &Arc<Mutex<EcranFige>>,
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Element {
     Mode(Mode),
-    /// Le bouton qui ouvre le menu des proportions.
-    Proportions,
+    /// Un bouton qui ouvre un menu.
+    Menu(Volet),
     Choix(Contrainte),
+    /// Les images par seconde d'un GIF, et sa largeur au plus ; `None` : celle de la zone.
+    Cadence(u32),
+    Largeur(Option<u32>),
+    /// Le son du bureau, pris ou non.
+    Son,
+    /// Commencer l'enregistrement.
+    Lancer,
     /// Un des champs de la taille : egui y gère le clic.
     Champ,
     Imposer,
+}
+
+/// Un menu de la barre.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Volet {
+    Proportions,
+    Cadence,
+    Largeur,
+}
+
+/// Un réglage du mode en cours, après les modes.
+struct Reglage {
+    element: Element,
+    place: Rect,
+    libelle: String,
 }
 
 /// La barre des modes, telle qu'elle se pose en haut d'un écran ; et en bas, la pastille de
 /// la consigne (issue #83, ADR 0058).
 struct Barre {
     cadre: Rect,
-    modes: [(Mode, Rect); 7],
+    modes: [(Mode, Rect); Mode::TOUS.len()],
     compact: bool,
-    /// Le bouton des proportions et son libellé : en mode zone seulement.
-    proportions: Option<(Rect, String)>,
+    /// Les proportions en mode zone ; ce qui règle et lance un enregistrement.
+    reglages: Vec<Reglage>,
     /// La pastille de la consigne. Elle ne se clique pas : on capture aussi ce qu'elle
     /// couvre, et elle s'efface quand le pointeur s'en approche.
     pastille: Rect,
     consigne: Pos2,
     texte: Arc<egui::Galley>,
+}
+
+impl Barre {
+    fn place(&self, element: Element) -> Option<Rect> {
+        self.reglages
+            .iter()
+            .find(|r| r.element == element)
+            .map(|r| r.place)
+    }
+}
+
+/// Ce qui règle le mode en cours, et ce que chaque bouton en dit.
+fn reglages(c: &Commun) -> Vec<(Element, String)> {
+    let s = &tr().selection;
+    let mut tous = match c.mode {
+        Mode::Zone => vec![(Element::Menu(Volet::Proportions), c.contrainte.libelle())],
+        Mode::Gif => vec![
+            (
+                Element::Menu(Volet::Cadence),
+                (s.images_par_seconde)(c.enregistrement.cadence_du_gif),
+            ),
+            (
+                Element::Menu(Volet::Largeur),
+                largeur_du_gif(c.enregistrement.largeur_du_gif),
+            ),
+        ],
+        Mode::Video => vec![(Element::Son, s.son_du_bureau.to_owned())],
+        _ => Vec::new(),
+    };
+    if c.mode.format().is_some() && c.posee.is_some() && !c.enregistrement_refuse {
+        tous.push((Element::Lancer, s.enregistrer.to_owned()));
+    }
+    tous
+}
+
+fn largeur_du_gif(largeur: Option<u32>) -> String {
+    let s = &tr().selection;
+    largeur.map_or_else(
+        || s.largeur_de_la_zone.to_owned(),
+        |l| (s.largeur_au_plus)(l),
+    )
+}
+
+/// L'icône d'un bouton qui bascule, à côté de son nom.
+const ICONE_DE_BASCULE: f32 = 20.0;
+
+/// La touche du son, que montre son bouton.
+const TOUCHE_DU_SON: Key = Key::S;
+
+fn largeur_du_reglage(ctx: &egui::Context, element: Element, libelle: &str) -> f32 {
+    let texte = largeur_texte(ctx, libelle, apparence::mesures().texte);
+    match element {
+        Element::Lancer => {
+            flottant::largeur_du_principal(ctx, libelle, Some(tr().commun.touche_entree))
+        }
+        Element::Son => {
+            let [avant, entre, apres] = AIR_DU_MODE;
+            let touche = flottant::largeur_de_la_touche(ctx, TOUCHE_DU_SON.symbol_or_name());
+            avant + ICONE_DE_BASCULE + entre + texte + entre + touche + apres
+        }
+        _ => 10.0 + texte + 6.0 + 8.0 + 10.0,
+    }
 }
 
 /// Le haut de la barre. L'encoche d'un MacBook descend à 38 points au plus, au milieu de
@@ -737,6 +872,8 @@ fn libelle(mode: Mode) -> &'static str {
         Mode::Defilement => tr().defilement.titre,
         Mode::Mesures => tr().mesures.titre,
         Mode::Multizone => tr().multizone.titre,
+        Mode::Gif => tr().selection.gif,
+        Mode::Video => tr().selection.video,
     }
 }
 
@@ -765,50 +902,55 @@ fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun, zone: Option<Rect>) -> Ba
         let nom = largeur_texte(ctx, libelle(mode), m.texte);
         avant + flottant::ICONE + entre + nom + touche + apres
     };
-    let proportions = (c.mode == Mode::Zone).then(|| {
-        let libelle = c.contrainte.libelle();
-        (
-            10.0 + largeur_texte(ctx, &libelle, m.texte) + 6.0 + 8.0 + 10.0,
-            libelle,
-        )
-    });
+    let reglages: Vec<_> = reglages(c)
+        .into_iter()
+        .map(|(e, libelle)| (e, largeur_du_reglage(ctx, e, &libelle), libelle))
+        .collect();
+    // Leur largeur, le filet qui les sépare des modes compris.
+    let reserve = reglages
+        .iter()
+        .map(|(_, l, _)| l + flottant::ECART)
+        .sum::<f32>()
+        + if reglages.is_empty() {
+            0.0
+        } else {
+            flottant::ENTRE_GROUPES - flottant::ECART
+        };
     let modes: f32 = Mode::TOUS.iter().map(|m| bouton(*m)).sum::<f32>()
         + flottant::ECART * (Mode::TOUS.len() - 1) as f32;
-    let largeur_complete = modes
-        + proportions
-            .as_ref()
-            .map_or(0.0, |(l, _)| flottant::ENTRE_GROUPES + l)
-        + 2.0 * flottant::AIR_DU_PANNEAU;
+    let largeur_complete = modes + reserve + 2.0 * flottant::AIR_DU_PANNEAU;
     let utile = Rect::from_min_max(
         egui::pos2(cadre.left() + MARGE_BARRE, cadre.top() + HAUT_DE_LA_BARRE),
         egui::pos2(cadre.right() - MARGE_BARRE, cadre.bottom() - MARGE_BARRE),
     );
-    // Les sept boutons conservent leur surface de clic. Quand le texte
+    // Les boutons conservent leur surface de clic. Quand le texte
     // et les touches ne tiennent plus, les icônes passent au premier plan.
-    // Les proportions occupent une seconde rangée si nécessaire.
+    // Les réglages occupent une seconde rangée si nécessaire.
     let compact = largeur_complete > utile.width();
-    let reserve = proportions
-        .as_ref()
-        .map_or(0., |(l, _)| l + flottant::ENTRE_GROUPES);
+    // Sur l'écran le plus étroit, les modes eux-mêmes passent à la ligne.
+    let pas = flottant::COTE + flottant::ECART;
+    let place = utile.width() - 2.0 * flottant::AIR_DU_PANNEAU + flottant::ECART;
+    let par_rangee = if compact {
+        ((place / pas) as usize).clamp(1, Mode::TOUS.len())
+    } else {
+        Mode::TOUS.len()
+    };
+    let rangees = Mode::TOUS.len().div_ceil(par_rangee);
     let largeur_modes = if compact {
-        Mode::TOUS.len() as f32 * (flottant::COTE + flottant::ECART) - flottant::ECART
+        par_rangee as f32 * pas - flottant::ECART
     } else {
         modes
     };
     let retour = compact
         && largeur_modes + reserve + 2. * flottant::AIR_DU_PANNEAU > utile.width()
-        && proportions.is_some();
+        && !reglages.is_empty();
     let largeur = 2. * flottant::AIR_DU_PANNEAU
         + if retour {
             largeur_modes.max(reserve)
         } else {
             largeur_modes + reserve
         };
-    let supplement = if retour {
-        flottant::COTE + flottant::ECART
-    } else {
-        0.
-    };
+    let supplement = (rangees - 1 + usize::from(retour)) as f32 * pas;
     // Au-dessus d'elle, la zone a l'étiquette de sa taille.
     let mut zone = zone.unwrap_or(Rect::NOTHING);
     zone.min.y -= ETIQUETTE_AU_DESSUS - flottant::ECART_DE_LA_ZONE;
@@ -817,22 +959,32 @@ fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun, zone: Option<Rect>) -> Ba
     let dedans = cadre_barre.shrink(flottant::AIR_DU_PANNEAU);
     let mut x = dedans.left();
     let mut modes = Mode::TOUS.map(|m| (m, Rect::NOTHING));
-    for (mode, r) in &mut modes {
+    for (i, (mode, r)) in modes.iter_mut().enumerate() {
+        if i > 0 && i % par_rangee == 0 {
+            x = dedans.left();
+        }
         let l = if compact {
             flottant::COTE
         } else {
             bouton(*mode)
         };
-        *r = Rect::from_min_size(egui::pos2(x, dedans.top()), Vec2::new(l, flottant::COTE));
+        let y = dedans.top() + (i / par_rangee) as f32 * pas;
+        *r = Rect::from_min_size(egui::pos2(x, y), Vec2::new(l, flottant::COTE));
         x += l + flottant::ECART;
     }
-    let proportions = proportions.map(|(l, libelle)| {
-        let coin = egui::pos2(dedans.right() - l, dedans.top() + supplement);
-        (
-            Rect::from_min_size(coin, Vec2::new(l, flottant::COTE)),
-            libelle,
-        )
-    });
+    let mut x = dedans.right() - (reserve - flottant::ENTRE_GROUPES);
+    let reglages = reglages
+        .into_iter()
+        .map(|(element, l, libelle)| {
+            let coin = egui::pos2(x, dedans.top() + supplement);
+            x += l + flottant::ECART;
+            Reglage {
+                element,
+                place: Rect::from_min_size(coin, Vec2::new(l, flottant::COTE)),
+                libelle,
+            }
+        })
+        .collect();
     // Trop longue pour l'écran, la consigne passe à la ligne : elle ne se perd pas.
     const RETRAIT: f32 = 14.0;
     let mut tache = egui::text::LayoutJob::simple(
@@ -853,7 +1005,7 @@ fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun, zone: Option<Rect>) -> Ba
         cadre: cadre_barre,
         modes,
         compact,
-        proportions,
+        reglages,
         consigne: egui::pos2(
             pastille.center().x,
             pastille.center().y - texte.size().y / 2.0,
@@ -863,24 +1015,77 @@ fn barre(ctx: &egui::Context, cadre: Rect, c: &Commun, zone: Option<Rect>) -> Ba
     }
 }
 
-/// Le menu des proportions, ouvert depuis son bouton : les rapports, puis la taille à taper.
+/// Un menu ouvert depuis son bouton : ses choix, celui qui vaut marqué ; et sous les
+/// proportions, la taille à taper.
 struct Menu {
     cadre: Rect,
-    choix: [(Contrainte, Rect); 6],
+    choix: Vec<Choix>,
+    taille: Option<Taille>,
+}
+
+struct Choix {
+    element: Element,
+    libelle: String,
+    en_cours: bool,
+    place: Rect,
+}
+
+/// Où se tape une taille.
+struct Taille {
     champs: [Rect; 2],
     /// Le signe « × » entre les deux champs.
     fois: Pos2,
     imposer: Rect,
 }
 
-/// Où se pose le menu : sous la barre, aligné sur son bouton ; au-dessus si le bas de `ecran`
-/// manque.
-fn menu(ctx: &egui::Context, ecran: Rect, barre: &Barre, bouton: Rect) -> Menu {
+/// Ce qu'un menu propose, et ce qui y vaut.
+fn choix(volet: Volet, c: &Commun) -> Vec<(Element, String, bool)> {
+    match volet {
+        Volet::Proportions => Contrainte::OFFERTES
+            .map(|k| (Element::Choix(k), k.libelle(), k == c.contrainte))
+            .to_vec(),
+        Volet::Cadence => enregistrement::CADENCES_DU_GIF
+            .map(|n| {
+                let texte = (tr().selection.images_par_seconde)(n);
+                (
+                    Element::Cadence(n),
+                    texte,
+                    n == c.enregistrement.cadence_du_gif,
+                )
+            })
+            .to_vec(),
+        Volet::Largeur => enregistrement::LARGEURS_DU_GIF
+            .map(Some)
+            .into_iter()
+            .chain([None])
+            .map(|l| {
+                let vaut = l == c.enregistrement.largeur_du_gif;
+                (Element::Largeur(l), largeur_du_gif(l), vaut)
+            })
+            .collect(),
+    }
+}
+
+/// Où se pose le menu `volet` : sous la barre, aligné sur son bouton ; au-dessus si le bas de
+/// `ecran` manque. `None` : la barre n'a pas ce bouton.
+fn menu(ctx: &egui::Context, ecran: Rect, barre: &Barre, volet: Volet, c: &Commun) -> Option<Menu> {
+    let bouton = barre.place(Element::Menu(volet))?;
     let m = apparence::mesures();
+    let choix = choix(volet, c);
+    let taille = volet == Volet::Proportions;
     let champ = 64.0;
     let imposer = 10.0 + largeur_texte(ctx, tr().selection.imposer, m.texte) + 10.0;
-    let largeur = (8.0 + champ + 18.0 + champ + 8.0 + imposer + 8.0).max(bouton.width() + 8.0);
-    let hauteur = 4.0 + 6.0 * LIGNE_MENU + 9.0 + 26.0 + 8.0;
+    let ligne = choix
+        .iter()
+        .map(|(_, libelle, _)| largeur_texte(ctx, libelle, m.texte) + 28.0)
+        .fold(bouton.width() + 8.0, f32::max);
+    let largeur = if taille {
+        ligne.max(8.0 + champ + 18.0 + champ + 8.0 + imposer + 8.0)
+    } else {
+        ligne
+    };
+    let lignes = 4.0 + choix.len() as f32 * LIGNE_MENU;
+    let hauteur = lignes + if taille { 9.0 + 26.0 + 8.0 } else { 2.0 };
     let dessous = barre.cadre.bottom() + 8.0;
     let haut = if dessous + hauteur > ecran.bottom() {
         barre.cadre.top() - 8.0 - hauteur
@@ -889,48 +1094,59 @@ fn menu(ctx: &egui::Context, ecran: Rect, barre: &Barre, bouton: Rect) -> Menu {
     };
     let gauche = (bouton.left() - 4.0).min(ecran.right() - largeur);
     let cadre = Rect::from_min_size(egui::pos2(gauche, haut), Vec2::new(largeur, hauteur));
-    let choix = std::array::from_fn(|i| {
-        (
-            Contrainte::OFFERTES[i],
-            Rect::from_min_size(
+    let choix = choix
+        .into_iter()
+        .enumerate()
+        .map(|(i, (element, libelle, en_cours))| Choix {
+            element,
+            libelle,
+            en_cours,
+            place: Rect::from_min_size(
                 egui::pos2(
                     cadre.left() + 4.0,
                     cadre.top() + 4.0 + i as f32 * LIGNE_MENU,
                 ),
                 Vec2::new(largeur - 8.0, LIGNE_MENU - 2.0),
             ),
-        )
+        })
+        .collect();
+    let taille = taille.then(|| {
+        let y = cadre.top() + lignes + 9.0;
+        let champs = [0.0, champ + 18.0].map(|dx| {
+            Rect::from_min_size(
+                egui::pos2(cadre.left() + 8.0 + dx, y),
+                Vec2::new(champ, 26.0),
+            )
+        });
+        Taille {
+            fois: egui::pos2(champs[0].right() + 9.0, champs[0].center().y),
+            imposer: Rect::from_min_max(
+                egui::pos2(champs[1].right() + 8.0, y),
+                egui::pos2(cadre.right() - 8.0, y + 26.0),
+            ),
+            champs,
+        }
     });
-    let y = cadre.top() + 4.0 + 6.0 * LIGNE_MENU + 9.0;
-    let champs = [0.0, champ + 18.0].map(|dx| {
-        Rect::from_min_size(
-            egui::pos2(cadre.left() + 8.0 + dx, y),
-            Vec2::new(champ, 26.0),
-        )
-    });
-    Menu {
+    Some(Menu {
         cadre,
         choix,
-        fois: egui::pos2(champs[0].right() + 9.0, champs[0].center().y),
-        imposer: Rect::from_min_max(
-            egui::pos2(champs[1].right() + 8.0, y),
-            egui::pos2(cadre.right() - 8.0, y + 26.0),
-        ),
-        champs,
-    }
+        taille,
+    })
 }
 
 /// Ce qui se clique sous `p`, sur le menu ouvert puis sur la barre.
 fn element_sous(p: Pos2, barre: Option<&Barre>, menu: Option<&Menu>) -> Option<Element> {
     if let Some(m) = menu {
-        if let Some((k, _)) = m.choix.iter().find(|(_, r)| r.contains(p)) {
-            return Some(Element::Choix(*k));
+        if let Some(choix) = m.choix.iter().find(|c| c.place.contains(p)) {
+            return Some(choix.element);
         }
-        if m.imposer.contains(p) {
-            return Some(Element::Imposer);
-        }
-        if m.champs.iter().any(|r| r.contains(p)) {
-            return Some(Element::Champ);
+        if let Some(t) = &m.taille {
+            if t.imposer.contains(p) {
+                return Some(Element::Imposer);
+            }
+            if t.champs.iter().any(|r| r.contains(p)) {
+                return Some(Element::Champ);
+            }
         }
         if m.cadre.contains(p) {
             return None;
@@ -940,10 +1156,10 @@ fn element_sous(p: Pos2, barre: Option<&Barre>, menu: Option<&Menu>) -> Option<E
     if let Some((m, _)) = b.modes.iter().find(|(_, r)| r.contains(p)) {
         return Some(Element::Mode(*m));
     }
-    b.proportions
-        .as_ref()
-        .filter(|(r, _)| r.contains(p))
-        .map(|_| Element::Proportions)
+    b.reglages
+        .iter()
+        .find(|r| r.place.contains(p))
+        .map(|r| r.element)
 }
 
 /// Ce que la passe lit du clavier et du pointeur.
@@ -968,6 +1184,8 @@ struct Entree {
     /// De combien le pointeur a bougé depuis la passe d'avant.
     mouvement: Vec2,
     derniere: bool,
+    /// `S` : prendre le son du bureau, ou non, en mode vidéo.
+    son: bool,
     /// `C` : copier la couleur sous la loupe (issue #66). ⌘C et Ctrl+C arrivent en
     /// `Event::Copy`, pas en touche : seul C copie.
     copier: bool,
@@ -1037,6 +1255,7 @@ impl Entree {
             espace_tenue: clavier && i.key_down(Key::Space),
             mouvement: i.pointer.delta(),
             derniere: presse(Key::L),
+            son: presse(TOUCHE_DU_SON),
             copier: presse(Key::C),
             fleche,
         }
@@ -1139,13 +1358,17 @@ pub fn vue(
         let en_travers = matches!(appui, Some(Appui::Deplacer(..) | Appui::Etirer(..)));
         let la_barre = (montre_la_barre && !en_travers)
             .then(|| barre(&ctx, cadre, c, posee.map(|(_, z)| vers_vue(z))));
-        let le_menu = la_barre.as_ref().filter(|_| c.menu_ouvert).and_then(|b| {
-            b.proportions
-                .as_ref()
-                .map(|(r, _)| menu(&ctx, cadre, b, *r))
-        });
+        let le_menu = la_barre
+            .as_ref()
+            .zip(c.menu_ouvert)
+            .and_then(|(b, volet)| menu(&ctx, cadre, b, volet, c));
         (la_barre, le_menu)
     };
+    c.sans_panneau = cfg!(target_os = "linux")
+        && c.images.len() == 1
+        && c.posee.is_some_and(|(_, z)| {
+            enregistrement::commandes::place(cadre, vers_vue(z), false).is_none()
+        });
     let (la_barre, le_menu) = poser(&c, fige.appui);
     let element = |p: Pos2| element_sous(p, la_barre.as_ref(), le_menu.as_ref());
     let sur_la_barre = |p: Pos2| {
@@ -1217,12 +1440,15 @@ pub fn vue(
     let rien = (indice, Action::Rien);
     let mut decision = rien;
     if entree.echap {
-        if c.menu_ouvert {
+        if c.menu_ouvert.is_some() {
             c.fermer_le_menu(&ctx);
             c.repeindre_tout(&ctx);
         } else {
             decision = (indice, Action::Annulee);
         }
+    } else if entree.son && c.mode == Mode::Video {
+        c.enregistrement.son = !c.enregistrement.son;
+        c.repeindre_tout(&ctx);
     } else if entree.copier
         && let Some(p) = sous_la_loupe
     {
@@ -1256,12 +1482,10 @@ pub fn vue(
         }
         if let Some(maj) = entree.valider {
             decision = match (c.mode, c.posee) {
-                (
-                    Mode::Zone | Mode::Texte | Mode::Defilement | Mode::Mesures,
-                    Some((ecran, zone)),
-                ) => {
+                (mode, Some(_)) if mode.format().is_some() && c.enregistrement_refuse => rien,
+                (mode, Some((ecran, zone))) if mode.trace() => {
                     c.posee = None;
-                    (ecran, prendre(c.mode, zone, maj))
+                    (ecran, prendre(mode, zone, maj))
                 }
                 (Mode::Ecran, _) => (c.ecran_du_pointeur, Action::Ecran),
                 (Mode::Zone, None) => dedans
@@ -1274,7 +1498,7 @@ pub fn vue(
             fige.appui = match entree.pointeur {
                 Some(p) if sur_la_barre(p) => Some(Appui::Barre(element(p))),
                 // Un clic hors du menu le ferme, et ne trace rien.
-                Some(_) if c.menu_ouvert => {
+                Some(_) if c.menu_ouvert.is_some() => {
                     c.fermer_le_menu(&ctx);
                     c.repeindre_tout(&ctx);
                     None
@@ -1293,7 +1517,8 @@ pub fn vue(
                         Some(Appui::Etirer(p, zone, prise))
                     }
                     Some((ecran, zone)) if ecran == indice && vers_vue(zone).contains(p) => {
-                        Some(Appui::Deplacer(p, zone, false))
+                        // Celle qu'on va enregistrer reste posée : un clic ne la lance pas.
+                        Some(Appui::Deplacer(p, zone, c.mode.format().is_some()))
                     }
                     _ => {
                         // Un nouveau tracé remplace la zone posée, sur quelque écran
@@ -1324,11 +1549,13 @@ pub fn vue(
                                 c.changer_de_mode(&ctx, mode);
                             }
                         }
-                        Element::Proportions => {
-                            if c.menu_ouvert {
-                                c.fermer_le_menu(&ctx);
-                            } else {
-                                c.ouvrir_le_menu();
+                        Element::Menu(volet) => {
+                            let ouvert = c.menu_ouvert == Some(volet);
+                            c.fermer_le_menu(&ctx);
+                            match volet {
+                                _ if ouvert => {}
+                                Volet::Proportions => c.ouvrir_le_menu(),
+                                _ => c.menu_ouvert = Some(volet),
                             }
                             c.repeindre_tout(&ctx);
                         }
@@ -1337,15 +1564,39 @@ pub fn vue(
                             c.fermer_le_menu(&ctx);
                             c.repeindre_tout(&ctx);
                         }
+                        Element::Cadence(cadence) => {
+                            c.enregistrement.cadence_du_gif = cadence;
+                            c.fermer_le_menu(&ctx);
+                            c.repeindre_tout(&ctx);
+                        }
+                        Element::Largeur(largeur) => {
+                            c.enregistrement.largeur_du_gif = largeur;
+                            c.fermer_le_menu(&ctx);
+                            c.repeindre_tout(&ctx);
+                        }
+                        Element::Son => {
+                            c.enregistrement.son = !c.enregistrement.son;
+                            c.repeindre_tout(&ctx);
+                        }
+                        Element::Lancer => {
+                            if let Some((ecran, zone)) = c.posee.take() {
+                                decision = (ecran, prendre(c.mode, zone, false));
+                            }
+                        }
                         Element::Imposer => c.imposer(&ctx),
                         Element::Champ => {}
                     }
                 }
-                (Some(Appui::Zone(debut)), Some(fin)) => {
-                    if let Some(zone) = zone_tracee(debut, fin) {
+                (Some(Appui::Zone(debut)), Some(fin)) => match zone_tracee(debut, fin) {
+                    Some(zone) if c.mode.format().is_some() => {
+                        c.posee = Some((indice, zone));
+                        c.repeindre_tout(&ctx);
+                    }
+                    Some(zone) => {
                         decision = (indice, prendre(c.mode, zone, entree.maj));
                     }
-                }
+                    None => {}
+                },
                 (Some(Appui::Deplacer(depart, zone, true)), Some(p)) => {
                     c.posee = Some((indice, deplacee(depart, zone, p)));
                     c.repeindre_tout(&ctx);
@@ -1404,7 +1655,8 @@ pub fn vue(
     // Ce que dit l'étiquette de ce qu'on vise quand ⌃ est tenue : la capture n'ira qu'au
     // presse-papiers. Le mode texte va déjà au presse-papiers, sans capture : rien à dire.
     let pour_le_presse_papiers = |texte: String| {
-        if entree.ctrl && !matches!(c.mode, Mode::Texte | Mode::Defilement | Mode::Mesures) {
+        let capture = !c.mode.trace() || c.mode == Mode::Zone;
+        if entree.ctrl && capture {
             format!(
                 "{texte}{}{}",
                 tr().commun.separateur,
@@ -1445,8 +1697,7 @@ pub fn vue(
         peintre.image(texture.id(), cadre, tout, Color32::WHITE);
 
         match c.mode {
-            Mode::Multizone => ctx.request_repaint(),
-            Mode::Zone | Mode::Texte | Mode::Defilement | Mode::Mesures => {
+            _ if c.mode.trace() => {
                 // Ce qu'on montre : le tracé en cours, la zone posée qu'on déplace ou qui
                 // attend, ou la taille imposée sous le pointeur ; et si elle attend.
                 let (montree, posee) = match (fige.appui, entree.pointeur, entree.enfoncee) {
@@ -1514,7 +1765,7 @@ pub fn vue(
                 }
             },
             // L'écran sous le pointeur s'éclaire tout entier, comme une fenêtre.
-            Mode::Ecran => match pointeur_libre {
+            _ => match pointeur_libre {
                 Some(_) => {
                     peintre.rect_filled(cadre, 0.0, accent.gamma_multiply(0.18));
                     peintre.rect_stroke(cadre, 0.0, Stroke::new(3.0, accent), StrokeKind::Inside);
@@ -1534,7 +1785,7 @@ pub fn vue(
         }
     }
     if let Some(b) = &la_barre {
-        dessiner_la_barre(ui, b, c.mode, c.menu_ouvert, entree.pointeur);
+        dessiner_la_barre(ui, b, &c, entree.pointeur);
         // La consigne se lit avant le geste : pendant, et sous le pointeur, elle laisse voir
         // l'écran qu'elle couvre.
         let au_travail = entree.enfoncee
@@ -1555,8 +1806,8 @@ pub fn vue(
         loupe(&peintre, texture.id(), cadre, p, taille_image, couleur);
     }
     if let Some(m) = &le_menu {
-        let contrainte = c.contrainte;
-        if dessiner_le_menu(ui, m, contrainte, &mut c.saisie, entree.pointeur) {
+        let imposee = matches!(c.contrainte, Contrainte::Taille(..));
+        if dessiner_le_menu(ui, m, imposee, &mut c.saisie, entree.pointeur) {
             c.imposer(&ctx);
         }
     }
@@ -1582,16 +1833,14 @@ pub fn vue(
             {
                 curseur_de_la_prise(prise)
             }
-            (Mode::Zone | Mode::Texte | Mode::Defilement | Mode::Mesures, Some(p))
-                if sur_la_posee(p) || (ici.is_some() && entree.espace_tenue) =>
+            (mode, Some(p))
+                if mode.trace() && (sur_la_posee(p) || (ici.is_some() && entree.espace_tenue)) =>
             {
                 CursorIcon::Grab
             }
-            (Mode::Zone | Mode::Defilement | Mode::Mesures | Mode::Multizone, Some(_)) => {
-                CursorIcon::Crosshair
-            }
             (Mode::Texte, Some(_)) => CursorIcon::Text,
             (Mode::Fenetre | Mode::Ecran, Some(_)) => CursorIcon::PointingHand,
+            (_, Some(_)) => CursorIcon::Crosshair,
         });
     }
     decision
@@ -1662,14 +1911,9 @@ fn etiquette(peintre: &egui::Painter, position: Pos2, texte: &str) {
 }
 
 /// La barre des modes, sur son panneau : un bouton par mode, son icône, son nom et la touche qui
-/// y mène, celui du mode en cours plein ; puis, en mode zone, le bouton des proportions.
-fn dessiner_la_barre(
-    ui: &egui::Ui,
-    b: &Barre,
-    mode: Mode,
-    menu_ouvert: bool,
-    pointeur: Option<Pos2>,
-) {
+/// y mène, celui du mode en cours plein ; puis ce qui règle ce mode.
+fn dessiner_la_barre(ui: &egui::Ui, b: &Barre, c: &Commun, pointeur: Option<Pos2>) {
+    let mode = c.mode;
     let ctx = ui.ctx();
     let peintre = ui.painter();
     let m = apparence::mesures();
@@ -1705,6 +1949,8 @@ fn dessiner_la_barre(
             Mode::Defilement => Icone::Images,
             Mode::Mesures => Icone::Regles,
             Mode::Multizone => Icone::Grille,
+            Mode::Gif => Icone::Gif,
+            Mode::Video => Icone::Video,
         };
         let t = fond(r, mode_ici == mode, survol);
         if b.compact {
@@ -1761,32 +2007,78 @@ fn dessiner_la_barre(
             flottant::touche(peintre, gauche, touche.symbol_or_name(), t.encre);
         }
     }
-    if let Some((r, libelle)) = &b.proportions {
-        let x = r.left() - flottant::ENTRE_GROUPES / 2.0;
-        flottant::filet(peintre, x, r.y_range());
-        let t = fond(*r, menu_ouvert, survol_anime("proportions", *r));
-        peintre.text(
-            egui::pos2(r.left() + 10.0, r.center().y),
-            Align2::LEFT_CENTER,
-            libelle,
-            FontId::proportional(m.texte),
-            t.encre,
-        );
-        flottant::chevron(
-            peintre,
-            egui::pos2(r.right() - 14.0, r.center().y + 0.5),
-            t.encre,
-        );
+    if let Some(premier) = b.reglages.first() {
+        let x = premier.place.left() - flottant::ENTRE_GROUPES / 2.0;
+        flottant::filet(peintre, x, premier.place.y_range());
+    }
+    for Reglage {
+        element,
+        place: r,
+        libelle,
+    } in &b.reglages
+    {
+        let survol = survol_anime(libelle, *r);
+        let y = r.center().y;
+        match element {
+            Element::Lancer => {
+                let touche = Some(tr().commun.touche_entree);
+                flottant::dessiner_le_principal(
+                    peintre,
+                    *r,
+                    Icone::EnregistrerLEcran,
+                    libelle,
+                    touche,
+                    survol,
+                );
+            }
+            Element::Son => {
+                let pris = c.enregistrement.son;
+                // Pris, un voile et des ondes ; le bleu reste au mode et à ce qui commence.
+                let t = flottant::teinte(flottant::Etat {
+                    survol: if pris { 1.0 } else { survol },
+                    presse: if pris { 0.6 + 0.4 * survol } else { 0.0 },
+                    ..Default::default()
+                });
+                flottant::poser(peintre, *r, flottant::ARRONDI, &t);
+                let carre = Rect::from_min_size(
+                    egui::pos2(r.left() + avant, y - ICONE_DE_BASCULE / 2.0),
+                    Vec2::splat(ICONE_DE_BASCULE),
+                );
+                let icone = if pris { Icone::Son } else { Icone::SonCoupe };
+                icones::dessiner(peintre, carre, icone, t.encre, t.fond);
+                let texte = peintre.text(
+                    egui::pos2(carre.right() + entre, y),
+                    Align2::LEFT_CENTER,
+                    libelle,
+                    FontId::proportional(m.texte),
+                    t.encre,
+                );
+                let gauche = egui::pos2(texte.right() + entre, y);
+                flottant::touche(peintre, gauche, TOUCHE_DU_SON.symbol_or_name(), t.encre);
+            }
+            _ => {
+                let ouvert = c.menu_ouvert.is_some_and(|v| Element::Menu(v) == *element);
+                let t = fond(*r, ouvert, survol);
+                peintre.text(
+                    egui::pos2(r.left() + 10.0, y),
+                    Align2::LEFT_CENTER,
+                    libelle,
+                    FontId::proportional(m.texte),
+                    t.encre,
+                );
+                flottant::chevron(peintre, egui::pos2(r.right() - 14.0, y + 0.5), t.encre);
+            }
+        }
     }
 }
 
-/// Le menu des proportions : les rapports, la contrainte en cours sur une pastille, puis les
-/// deux champs de la taille et le bouton qui l'impose. Rend vrai quand on a validé un champ
-/// par `Entrée` : la taille tapée doit s'imposer.
+/// Un menu : ses choix, celui qui vaut sur une pastille ; sous les proportions, les deux champs
+/// de la taille et le bouton qui l'impose, plein si elle est `imposee`. Rend vrai quand on a
+/// validé un champ par `Entrée` : la taille tapée doit s'imposer.
 fn dessiner_le_menu(
     ui: &mut egui::Ui,
     menu: &Menu,
-    contrainte: Contrainte,
+    imposee: bool,
     saisie: &mut [String; 2],
     pointeur: Option<Pos2>,
 ) -> bool {
@@ -1808,17 +2100,21 @@ fn dessiner_le_menu(
             flottant::poser(&peintre, r, 6, &t);
         }
     };
-    for &(k, r) in &menu.choix {
-        ligne(r, k == contrainte, false);
+    for choix in &menu.choix {
+        let r = choix.place;
+        ligne(r, choix.en_cours, false);
         peintre.text(
             egui::pos2(r.left() + 10.0, r.center().y),
             Align2::LEFT_CENTER,
-            k.libelle(),
+            &choix.libelle,
             FontId::proportional(m.texte),
             j.texte,
         );
     }
-    let separation = menu.choix[menu.choix.len() - 1].1.bottom() + 5.0;
+    let Some(taille) = &menu.taille else {
+        return false;
+    };
+    let separation = taille.champs[0].top() - 6.0;
     peintre.hline(
         (menu.cadre.left() + 8.0)..=(menu.cadre.right() - 8.0),
         separation,
@@ -1827,7 +2123,7 @@ fn dessiner_le_menu(
     let mut valide = false;
     ui.scope(|ui| {
         let indices = [tr().selection.largeur, tr().selection.hauteur];
-        for (i, (r, indice)) in menu.champs.iter().zip(indices).enumerate() {
+        for (i, (r, indice)) in taille.champs.iter().zip(indices).enumerate() {
             let reponse = ui.put(
                 *r,
                 egui::TextEdit::singleline(&mut saisie[i])
@@ -1845,19 +2141,15 @@ fn dessiner_le_menu(
         }
     });
     peintre.text(
-        menu.fois,
+        taille.fois,
         Align2::CENTER_CENTER,
         "×",
         FontId::proportional(m.texte),
         j.texte_second,
     );
-    ligne(
-        menu.imposer,
-        matches!(contrainte, Contrainte::Taille(..)),
-        true,
-    );
+    ligne(taille.imposer, imposee, true);
     peintre.text(
-        menu.imposer.center(),
+        taille.imposer.center(),
         Align2::CENTER_CENTER,
         tr().selection.imposer,
         FontId::proportional(m.texte),
@@ -1993,6 +2285,7 @@ mod tests {
     use crate::capture::factice::mire;
     use eframe::egui::{Event, Modifiers, PointerButton, RawInput};
 
+    const PROPORTIONS: Element = Element::Menu(Volet::Proportions);
     const ECRAN: Rect = Rect {
         min: Pos2::ZERO,
         max: Pos2::new(1280.0, 720.0),
@@ -2276,8 +2569,9 @@ mod tests {
         /// Le menu des proportions, tel que la vue le pose.
         fn menu(&mut self) -> Menu {
             let b = self.barre();
-            let (bouton, _) = b.proportions.as_ref().expect("le bouton des proportions");
-            menu(&self.ctx, ECRAN, &b, *bouton)
+            let c = verrou(&self.commun);
+            let volet = c.menu_ouvert.unwrap_or(Volet::Proportions);
+            menu(&self.ctx, ECRAN, &b, volet, &c).expect("le bouton de ce menu")
         }
 
         fn posee(&self) -> Option<(usize, RectPx)> {
@@ -2386,7 +2680,7 @@ mod tests {
         assert_eq!(banc.mode(), Mode::Ecran);
         // La barre a changé : le bouton des proportions n'est qu'en mode zone.
         let b = banc.barre();
-        assert!(b.proportions.is_none());
+        assert!(b.reglages.is_empty());
         assert_eq!(banc.clic(b.modes[3].1.center()), Action::Rien);
         assert_eq!(banc.mode(), Mode::Texte);
         let b = banc.barre();
@@ -2404,12 +2698,103 @@ mod tests {
         assert_eq!(prendre(banc.mode(), z, false), Action::Mesures(z));
     }
 
+    /// L'issue #317 : la zone tracée en mode GIF reste posée, et ne s'enregistre que sur Entrée
+    /// ou par le bouton. Un clic dedans, un nouveau tracé ou une poignée la règlent.
+    #[test]
+    fn une_zone_a_enregistrer_reste_posee_jusqu_a_ce_qu_on_lance() {
+        for (touche, mode, format) in [
+            (Key::G, Mode::Gif, Format::Gif),
+            (Key::V, Mode::Video, Format::Mp4),
+        ] {
+            let mut banc = Banc::new();
+            banc.touche(touche);
+            assert_eq!(banc.mode(), mode);
+            // Rien de posé : rien à lancer.
+            assert_eq!(banc.touche(Key::Enter), Action::Rien);
+            assert_eq!(banc.barre().place(Element::Lancer), None);
+            let trace = |banc: &mut Banc, x: f32| {
+                let de = Pos2::new(x, 200.0);
+                banc.glisser(de, de + Vec2::new(300.0, 180.0), Modifiers::NONE)
+            };
+            assert_eq!(trace(&mut banc, 100.0), Action::Rien);
+            assert_eq!(banc.posee(), Some((0, rect(100, 200, 300, 180))));
+            assert_eq!(banc.clic(Pos2::new(250.0, 300.0)), Action::Rien);
+            assert_eq!(banc.posee(), Some((0, rect(100, 200, 300, 180))));
+            assert_eq!(trace(&mut banc, 600.0), Action::Rien);
+            let zone = rect(600, 200, 300, 180);
+            assert_eq!(banc.posee(), Some((0, zone)));
+            let lance = Action::Enregistrer { zone, format };
+            let bouton = banc.barre().place(Element::Lancer).unwrap();
+            assert_eq!(banc.clic(bouton.center()), lance);
+            // Prise, elle n'est plus posée : la sélection se ferme.
+            assert_eq!(banc.posee(), None);
+            assert_eq!(trace(&mut banc, 600.0), Action::Rien);
+            assert_eq!(banc.touche(Key::Enter), lance);
+        }
+    }
+
+    /// La cadence et la largeur d'un GIF se choisissent dans la barre, et le son d'une vidéo se
+    /// voit avant de commencer.
+    #[test]
+    fn la_barre_regle_l_enregistrement() {
+        let mut banc = Banc::new();
+        banc.touche(Key::G);
+        assert_eq!(banc.barre().place(PROPORTIONS), None);
+        for (volet, voulu) in [
+            (Volet::Cadence, Element::Cadence(5)),
+            (Volet::Largeur, Element::Largeur(None)),
+        ] {
+            let bouton = banc.barre().place(Element::Menu(volet)).unwrap();
+            assert_eq!(banc.clic(bouton.center()), Action::Rien);
+            let m = banc.menu();
+            assert!(ECRAN.contains_rect(m.cadre));
+            assert!(m.taille.is_none());
+            assert_eq!(m.choix.iter().filter(|c| c.en_cours).count(), 1);
+            let choix = m.choix.iter().find(|c| c.element == voulu).unwrap();
+            assert_eq!(banc.clic(choix.place.center()), Action::Rien);
+            assert_eq!(verrou(&banc.commun).menu_ouvert, None);
+        }
+        let pris = verrou(&banc.commun).enregistrement;
+        assert_eq!((pris.cadence_du_gif, pris.largeur_du_gif), (5, None));
+
+        banc.touche(Key::V);
+        assert!(!verrou(&banc.commun).enregistrement.son);
+        let son = banc.barre().place(Element::Son).unwrap();
+        assert_eq!(banc.clic(son.center()), Action::Rien);
+        assert!(verrou(&banc.commun).enregistrement.son);
+        banc.touche(TOUCHE_DU_SON);
+        assert!(!verrou(&banc.commun).enregistrement.son);
+        // Hors du mode vidéo, S ne règle rien.
+        banc.touche(Key::G);
+        banc.touche(TOUCHE_DU_SON);
+        assert!(!verrou(&banc.commun).enregistrement.son);
+    }
+
+    /// Sous le profil Confidentiel, rien ne s'enregistre, et la consigne le dit d'emblée.
+    #[test]
+    fn un_profil_confidentiel_n_enregistre_pas() {
+        let mut banc = Banc::new();
+        verrou(&banc.commun).enregistrement_refuse = true;
+        banc.touche(Key::V);
+        banc.passe(vec![Event::PointerMoved(Pos2::new(640.0, 360.0))]);
+        assert!(
+            (banc.textes.iter()).any(|t| t == tr().selection.enregistrement_refuse),
+            "{:?}",
+            banc.textes
+        );
+        let de = Pos2::new(100.0, 200.0);
+        let action = banc.glisser(de, de + Vec2::new(300.0, 180.0), Modifiers::NONE);
+        assert_eq!(action, Action::Rien);
+        assert_eq!(banc.touche(Key::Enter), Action::Rien);
+        assert_eq!(banc.barre().place(Element::Lancer), None);
+    }
+
     /// Chaque bouton montre la lettre qui y mène : W, F, T ; la zone, aucune.
     #[test]
     fn la_barre_montre_la_lettre_de_chaque_mode() {
         let mut banc = Banc::new();
         banc.passe(vec![Event::PointerMoved(Pos2::new(640.0, 360.0))]);
-        for lettre in ["W", "F", "T", "D", "M", "Z"] {
+        for lettre in ["W", "F", "T", "D", "M", "Z", "G", "V"] {
             assert!(
                 banc.textes.iter().any(|t| t == lettre),
                 "{lettre} : {:?}",
@@ -2419,9 +2804,9 @@ mod tests {
     }
 
     /// Sur un écran étroit, la consigne passe à la ligne plutôt que d'être rognée ou tue ; la
-    /// barre, qui ne la porte plus, garde ses sept modes et le bouton des proportions.
+    /// barre, qui ne la porte plus, garde ses modes et le bouton des proportions.
     #[test]
-    fn les_sept_modes_restent_accessibles_sur_une_capture_etroite() {
+    fn les_neuf_modes_restent_accessibles_sur_un_ecran_etroit() {
         let mut banc = Banc::new();
         banc.passe(vec![]);
         for largeur in [290., 390., 580., 760.] {
@@ -2430,7 +2815,7 @@ mod tests {
             assert!(ecran.contains_rect(b.cadre));
             for (_, r) in b.modes {
                 assert!(b.cadre.contains_rect(r));
-                assert!(!r.intersects(b.proportions.as_ref().unwrap().0));
+                assert!(!r.intersects(b.place(PROPORTIONS).unwrap()));
             }
         }
     }
@@ -2451,7 +2836,7 @@ mod tests {
         for (_, r) in b.modes {
             assert!(b.cadre.contains_rect(r));
         }
-        assert!(b.cadre.contains_rect(b.proportions.unwrap().0));
+        assert!(b.cadre.contains_rect(b.place(PROPORTIONS).unwrap()));
     }
 
     /// Un clic en mode fenêtre prend la fenêtre qu'on voit sous le pointeur — la grande,
@@ -3203,16 +3588,17 @@ mod tests {
     #[test]
     fn le_menu_des_proportions_fixe_un_rapport() {
         let mut banc = Banc::new();
-        let bouton = banc.barre().proportions.unwrap().0;
+        let bouton = banc.barre().place(PROPORTIONS).unwrap();
         assert_eq!(banc.clic(bouton.center()), Action::Rien);
-        assert!(verrou(&banc.commun).menu_ouvert);
+        assert_eq!(verrou(&banc.commun).menu_ouvert, Some(Volet::Proportions));
         let m = banc.menu();
-        let (k, seize_neuviemes) = m.choix[5];
-        assert_eq!(k, Contrainte::Rapport(16, 9));
+        let seize_neuviemes = m.choix[5].place;
+        let k = m.choix[5].element;
+        assert_eq!(k, Element::Choix(Contrainte::Rapport(16, 9)));
         assert_eq!(banc.clic(seize_neuviemes.center()), Action::Rien);
         assert_eq!(verrou(&banc.commun).contrainte, Contrainte::Rapport(16, 9));
-        assert!(!verrou(&banc.commun).menu_ouvert);
-        assert_eq!(banc.barre().proportions.unwrap().1, "16:9");
+        assert_eq!(verrou(&banc.commun).menu_ouvert, None);
+        assert_eq!(banc.barre().reglages[0].libelle, "16:9");
         // Et le tracé le suit.
         let action = banc.glisser(
             Pos2::new(10.0, 20.0),
@@ -3226,10 +3612,10 @@ mod tests {
     #[test]
     fn echap_ferme_le_menu_sans_annuler() {
         let mut banc = Banc::new();
-        let bouton = banc.barre().proportions.unwrap().0;
+        let bouton = banc.barre().place(PROPORTIONS).unwrap();
         banc.clic(bouton.center());
         assert_eq!(banc.touche(Key::Escape), Action::Rien);
-        assert!(!verrou(&banc.commun).menu_ouvert);
+        assert_eq!(verrou(&banc.commun).menu_ouvert, None);
         assert_eq!(banc.touche(Key::Escape), Action::Annulee);
     }
 
@@ -3237,7 +3623,7 @@ mod tests {
     #[test]
     fn un_clic_hors_du_menu_le_ferme_sans_rien_prendre() {
         let mut banc = Banc::new();
-        let bouton = banc.barre().proportions.unwrap().0;
+        let bouton = banc.barre().place(PROPORTIONS).unwrap();
         banc.clic(bouton.center());
         let action = banc.glisser(
             Pos2::new(10.0, 20.0),
@@ -3245,7 +3631,7 @@ mod tests {
             Modifiers::NONE,
         );
         assert_eq!(action, Action::Rien);
-        assert!(!verrou(&banc.commun).menu_ouvert);
+        assert_eq!(verrou(&banc.commun).menu_ouvert, None);
     }
 
     /// La taille se tape dans les deux champs du menu, et s'impose par son bouton ou par
@@ -3270,11 +3656,11 @@ mod tests {
             verrou(&banc.commun).derniere = Some((0, derniere));
             banc.touche(Key::L);
             assert_eq!(banc.posee(), Some((0, derniere)));
-            let bouton = banc.barre().proportions.unwrap().0;
+            let bouton = banc.barre().place(PROPORTIONS).unwrap();
             banc.clic(bouton.center());
             let m = banc.menu();
             assert_eq!(verrou(&banc.commun).saisie, ["100", "50"]);
-            banc.clic(m.champs[0].center());
+            banc.clic(m.taille.as_ref().unwrap().champs[0].center());
             banc.passe(tout_choisir());
             banc.passe(vec![Event::Text("12".into())]);
             banc.passe(vec![
@@ -3289,21 +3675,21 @@ mod tests {
                 Some((0, derniere)),
                 "une flèche tapée dans un champ"
             );
-            banc.clic(m.champs[1].center());
+            banc.clic(m.taille.as_ref().unwrap().champs[1].center());
             banc.passe(tout_choisir());
             banc.passe(vec![Event::Text("720".into())]);
             assert_eq!(verrou(&banc.commun).saisie, ["1280", "720"]);
             let action = if par_entree {
                 banc.touche(Key::Enter)
             } else {
-                banc.clic(m.imposer.center())
+                banc.clic(m.taille.as_ref().unwrap().imposer.center())
             };
             assert_eq!(action, Action::Rien, "Entrée tapée dans un champ");
             assert_eq!(
                 verrou(&banc.commun).contrainte,
                 Contrainte::Taille(1280, 720)
             );
-            assert!(!verrou(&banc.commun).menu_ouvert);
+            assert_eq!(verrou(&banc.commun).menu_ouvert, None);
             assert_eq!(banc.posee(), Some((0, derniere)));
         }
     }
@@ -3400,13 +3786,13 @@ mod tests {
 
     /// L'issue #66 : la loupe écrit la couleur du pixel sous le pointeur, et C la copie, sans
     /// rien capturer. Sur un écran de densité 2, c'est un pixel de l'image entière, pas un
-    /// point de l'écran : le point (100,7 ; 50,2) tombe sur le pixel (201, 100).
+    /// point de l'écran : le point (100,7 ; 150,2) tombe sur le pixel (201, 300).
     #[test]
     fn la_loupe_ecrit_la_couleur_sous_le_pointeur_et_c_la_copie() {
-        for (densite, pixel) in [(1, [100, 50]), (2, [201, 100])] {
+        for (densite, pixel) in [(1, [100, 150]), (2, [201, 300])] {
             let mut banc = Banc::sur(ecran_code(densite));
             let attendue = couleur_du_pixel(&banc.fige, pixel[0], pixel[1]);
-            banc.passe(vec![Event::PointerMoved(Pos2::new(100.7, 50.2))]);
+            banc.passe(vec![Event::PointerMoved(Pos2::new(100.7, 150.2))]);
             assert!(
                 banc.textes.contains(&attendue.to_string()),
                 "densité {densite} : {attendue} attendue dans {:?}",

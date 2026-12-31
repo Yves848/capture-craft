@@ -162,6 +162,15 @@ pub enum Icone {
     /// mosaïque, et l'étincelle de ce que l'outil propose de lui-même. Au survol, l'étincelle
     /// grandit et la mosaïque change de teinte.
     MasquageAssiste,
+    /// L'enregistrement de l'écran (issue #317) : ses deux formats, le son du bureau, pris ou
+    /// non, ce qui le lance et l'arrête ; et la lecture de ce qu'il a donné.
+    Gif,
+    Video,
+    Son,
+    SonCoupe,
+    EnregistrerLEcran,
+    Arreter,
+    Lire,
 }
 
 /// L'épaisseur du trait, en unités de la grille.

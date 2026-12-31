@@ -448,6 +448,7 @@ impl Gestionnaire {
                         let nom = match &self.vue {
                             Vue::Toutes => t.toutes,
                             Vue::Projet(p) => p.as_deref().unwrap_or(t.sans),
+                            Vue::Enregistrements => tr().enregistrement.nom,
                         };
                         ui.strong(format!("{} · {nom}", t.consultation));
                         ui.weak(format!(

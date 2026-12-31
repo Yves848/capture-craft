@@ -231,7 +231,7 @@ fn rect(r: RECT) -> [f64; 4] {
 
 /// Le cadre de l'écran, sa zone hors barre des tâches — en pixels, le processus étant
 /// conscient de la densité de chaque écran — et son nom de périphérique (`\\.\DISPLAY1`).
-fn geometrie_du_moniteur(
+pub(crate) fn geometrie_du_moniteur(
     hmonitor: HMONITOR,
 ) -> (Option<[f64; 4]>, Option<[f64; 4]>, Option<String>) {
     let mut info = MONITORINFOEXW {
@@ -265,7 +265,7 @@ fn densite(hmonitor: HMONITOR) -> f64 {
 
 /// `Ok(Some(blanc))` si l'écran est en HDR, avec la valeur scRGB de son blanc SDR ;
 /// `Ok(None)` s'il ne l'est pas.
-fn blanc_sdr(peripherique: &str) -> Result<Option<f32>, String> {
+pub(crate) fn blanc_sdr(peripherique: &str) -> Result<Option<f32>, String> {
     let (mut chemins, mut modes) = (0u32, 0u32);
     unsafe { GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut chemins, &mut modes) }
         .ok()

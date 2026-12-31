@@ -63,12 +63,14 @@ const FIL: f32 = 3.0;
 
 /// Ce que porte la carte d'une image.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Sorte {
+pub enum Sorte<'a> {
     /// Une capture rangée.
     Rangee,
     /// Une capture faite pour le presse-papiers seulement (issue #73), et ce qu'il lui reste
     /// de son délai, de 1 à 0 — `None` : elle n'a pas de délai, elle reste.
     Volante { reste: Option<f32> },
+    /// Un enregistrement (issue #317), et sa durée : il se lit, il ne s'annote pas.
+    Enregistrement { duree: &'a str },
 }
 
 /// La taille de la carte, et celle de l'image qu'elle porte, en points.
@@ -117,6 +119,8 @@ pub struct Gestes {
     pub menu: bool,
     /// Ranger dans la bibliothèque la capture faite pour le presse-papiers (issue #73).
     pub ranger: bool,
+    /// Lire l'enregistrement (issue #317).
+    pub lire: bool,
 }
 
 /// Un clic droit dans la carte `zone`. Il se lit au pointeur, pas à une réponse d'egui : un
@@ -218,6 +222,7 @@ pub fn carte(
     let peintre = ui.painter().clone();
     let id = Id::unique(("vignette-carte", cle));
     let volante = matches!(sorte, Sorte::Volante { .. });
+    let enregistrement = matches!(sorte, Sorte::Enregistrement { .. });
 
     // La carte entière se glisse ; un double-clic l'annote. Les boutons, posés après, la
     // couvrent : ils prennent aussi les glissers, pour qu'aucun ne parte d'eux. Celle du
@@ -240,7 +245,8 @@ pub fn carte(
     // menu, il n'envoie pas la capture ailleurs.
     let mut gestes = Gestes {
         glisser: fond.drag_started_by(PointerButton::Primary),
-        annoter: fond.double_clicked(),
+        annoter: fond.double_clicked() && !enregistrement,
+        lire: fond.double_clicked() && enregistrement,
         menu: clic_droit(ui, zone),
         ..Gestes::default()
     };
@@ -287,15 +293,12 @@ pub fn carte(
             t,
         )
         .clicked();
-        gestes.annoter |= pilule(
-            ui,
-            id.with("annoter"),
-            places.annoter,
-            tr().commun.annoter,
-            tr().commun.annoter,
-            t,
-        )
-        .clicked();
+        let (nom, demande) = if enregistrement {
+            (tr().enregistrement.lire, &mut gestes.lire)
+        } else {
+            (tr().commun.annoter, &mut gestes.annoter)
+        };
+        *demande |= pilule(ui, id.with("annoter"), places.annoter, nom, nom, t).clicked();
     }
     if survolee {
         gestes.copier_et_fermer = bouton_copier_et_fermer(ui, id, places.copier_et_fermer, t);
@@ -309,7 +312,7 @@ pub fn carte(
             t,
         )
         .clicked();
-        if !volante {
+        if !volante && !enregistrement {
             gestes.epingler = rond(
                 ui,
                 id.with("epingler"),
@@ -339,6 +342,8 @@ pub fn carte(
     // qu'elle dirait est l'étiquette de la carte, pour qui lit l'écran autrement.
     let etiquette = if volante {
         tr().vignette.copiee_seulement
+    } else if enregistrement {
+        tr().enregistrement.glisse_le_fichier
     } else {
         tr().vignette.glisse_l_image
     };
@@ -352,7 +357,29 @@ pub fn carte(
     if let Sorte::Volante { reste: Some(reste) } = sorte {
         fil(&peintre, zone, reste, j.accent);
     }
+    if let Sorte::Enregistrement { duree } = sorte
+        && message.is_none()
+        && t < 1.0
+    {
+        plaque_de_la_duree(&peintre, zone, duree, 1.0 - t);
+    }
     gestes
+}
+
+/// Ce qui dit, dans le coin bas gauche de `image`, qu'elle se lit, et combien de temps : sans
+/// elle, rien ne distinguerait un enregistrement d'une capture.
+pub fn plaque_de_la_duree(peintre: &egui::Painter, image: Rect, duree: &str, opacite: f32) {
+    let blanc = Color32::WHITE.gamma_multiply(opacite);
+    let texte = peintre.layout_no_wrap(duree.to_owned(), FontId::proportional(12.0), blanc);
+    let taille = vec2(6.0 + 16.0 + 4.0 + texte.size().x + 8.0, 22.0);
+    let coin = pos2(image.min.x + RETRAIT, image.max.y - RETRAIT - taille.y);
+    let plaque = Rect::from_min_size(coin, taille);
+    let fond = Color32::from_black_alpha((170.0 * opacite) as u8);
+    peintre.rect_filled(plaque, CornerRadius::same(6), fond);
+    let icone = Rect::from_min_size(coin + vec2(6.0, 3.0), Vec2::splat(16.0));
+    icones::dessiner(peintre, icone, Icone::Lire, blanc, fond);
+    let place = pos2(icone.max.x + 4.0, plaque.center().y - texte.size().y / 2.0);
+    peintre.galley(place, texte, blanc);
 }
 
 /// Le fil de la minuterie, au ras du bas de la carte : sa longueur dit ce qu'il reste du
