@@ -6,6 +6,7 @@
 //! Capture-Craft/
 //!   2026-11/
 //!     2026-11-19 14.02.11 Safari.png       l'image aplatie : ce qu'on voit, ce qui se partage
+//!     2026-11-19 14.05.30 Safari.mp4       un enregistrement, .gif ou .mp4 : lui seul (ADR 0086)
 //!   Client A/                              un projet : rien que des images aplaties
 //!     2026-11/
 //!       2026-11-20 09.15.42 Teams.png

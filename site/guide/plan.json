@@ -178,6 +178,15 @@
         ]
       },
       {
+        "id": "enregistrer",
+        "voir": [
+          "zone",
+          "demo-courte",
+          "bibliotheque"
+        ],
+        "essai": true
+      },
+      {
         "id": "defilement",
         "voir": [
           "pagination",

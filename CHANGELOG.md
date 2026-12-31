@@ -7,6 +7,10 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ### Ajouté
 
+- **Capture** : une région de l’écran s’enregistre en GIF animé (**G**) ou en vidéo MP4 (**V**)
+  depuis la sélection. La vidéo n’a pas de limite de durée et prend, au choix, le son du bureau.
+  Le contour et les commandes restent hors du fichier. La bibliothèque réunit ces fichiers dans
+  sa vue **Enregistrements** ([manuel](docs/enregistrement.md), #317).
 - **Guides** : le titre se traduit dans l’atelier de traduction et sort traduit dans les
   exports. Un titre non traduit est signalé avant l’export, et celui d’origine sert. Une version
   plus ancienne de l’application refuse un guide au titre traduit

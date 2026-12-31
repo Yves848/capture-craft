@@ -93,6 +93,14 @@ mémoire. L'outil doit les deux.
   qu'un clic copie (issue #61,
   [ADR 0043](adr/0043-le-menu-de-l-icone-lance-chaque-capture-et-chaque-prereglage.md)).
 
+- Une région en GIF animé ou en vidéo : **G** et **V** dans la sélection. La zone tracée attend
+  qu'on lance ; un contour et un panneau — durée, poids, **Arrêter**, **Abandonner** — paraissent
+  pendant l'enregistrement, hors du fichier. Le GIF tourne en boucle, sa cadence et sa largeur se
+  règlent. La vidéo, en MP4, n'a pas de limite de durée et prend au choix le son du bureau. Un son
+  qui ne se capte pas se dit avant de commencer. Rien ne se monte ni ne s'annote. Le profil
+  Confidentiel n'enregistre pas (issue #317, [manuel](enregistrement.md),
+  [ADR 0086](adr/0086-un-enregistrement-s-encode-par-nous-et-se-range-en-un-seul-f.md)).
+
 **Après la capture**
 
 - Annotation sur l'écran figé, par défaut : la zone garde sa place et sa taille, huit poignées la
@@ -372,7 +380,7 @@ mémoire. L'outil doit les deux.
 ### 4.4 Hors périmètre
 
 Nuage ou service propre à l'outil, comptes, abonnement, activation ; montage vidéo,
-transcription ; Windows 10.
+micro et webcam dans un enregistrement, transcription ; Windows 10.
 
 ## 5. Exigences qui ne se négocient pas
 
@@ -454,7 +462,9 @@ le tracé fait un carré ; un rapport ou une taille se fixe dans la barre, et la
 comme ce rapport durent le temps de l'application (issue #59,
 [ADR 0050](adr/0050-dans-la-selection-la-souris-prend-au-relache-le-clavier-a-en.md)). Aucune
 lettre de la sélection n'est sur la rangée des chiffres ni sous AltGr. **C** copie la couleur
-sous le pointeur, là où la loupe la montre (issue #66). Les autres lettres ne sont pas
+sous le pointeur, là où la loupe la montre (issue #66). **G** et **V** passent en mode GIF et en mode vidéo, où
+la zone tracée attend Entrée ; en vidéo, **S** prend ou coupe le son du bureau (issue #317). Les
+autres lettres ne sont pas
 arrêtées ; la proposition avance **D** défilement, **P** épingler.
 
 Pendant l'annotation sur l'écran, **Entrée** copie, range et ferme ; **⌘S** — Ctrl+S ailleurs —
@@ -474,7 +484,7 @@ dans son document (issue #42,
 
 | Sujet | Où il se décide |
 |---|---|
-| Les lettres des modes | **Espace** et **W**, **F**, **T**, **L** et **C** sont arrêtées (issues #9, #35, #59 et #66) ; chacune des autres, à la réalisation de son mode. La commande s'appelle `ccraft` |
+| Les lettres des modes | **Espace** et **W**, **F**, **T**, **L**, **C**, **G** et **V** sont arrêtées (issues #9, #35, #59, #66 et #317) ; chacune des autres, à la réalisation de son mode. La commande s'appelle `ccraft` |
 | L'ordre de réalisation à l'intérieur de la première version | à la planification |
 | Où l'outil trouve les identifiants d'une forge pour y téléverser une capture | avec la destination correspondante |
 | Tout ce que range le § 4.3 | quand la première version sera en main |
