@@ -597,6 +597,12 @@ impl Commun {
         self.multi.sortie.take()
     }
 
+    /// La loupe se montre où une zone se trace. Celle d'un enregistrement une fois posée, on le
+    /// règle : la loupe cacherait la barre, qui dit si le son sera pris.
+    fn montre_la_loupe(&self, enfoncee: bool) -> bool {
+        self.mode.trace() && (enfoncee || self.mode.format().is_none() || self.posee.is_none())
+    }
+
     /// Toutes les fenêtres se repeignent : un écran ne se repeint pas de lui-même quand une
     /// autre fenêtre change ce qu'il montre — la barre, la zone posée.
     fn repeindre_tout(&self, ctx: &egui::Context) {
@@ -1442,7 +1448,7 @@ pub fn vue(
 
     // La loupe se montre, et sa couleur se copie, là où une zone se trace, sur l'écran et
     // hors de la barre et du menu.
-    let sous_la_loupe = dedans.filter(|p| c.mode.trace() && !sur_la_barre(*p));
+    let sous_la_loupe = dedans.filter(|p| c.montre_la_loupe(entree.enfoncee) && !sur_la_barre(*p));
 
     // Espace tenue pendant le tracé, la zone suit le pointeur sans changer de taille : c'est le
     // geste de ⇧⌘4 sous macOS (issue #87). Son début va avec lui.
@@ -1822,7 +1828,10 @@ pub fn vue(
     // Par-dessus la barre : sa couleur ne s'y cache pas quand le pointeur est juste au-dessus
     // d'elle (issue #66). Sous le menu des proportions, qu'elle ne doit pas masquer. Sur la
     // barre et sur le menu, il n'y a pas de loupe.
-    if let (Some(texture), Some(p)) = (&fige.texture, pointeur_libre.filter(|_| c.mode.trace())) {
+    if let (Some(texture), Some(p)) = (
+        &fige.texture,
+        pointeur_libre.filter(|_| c.montre_la_loupe(entree.enfoncee)),
+    ) {
         let couleur = couleur_sous(&fige.image, cadre, p);
         loupe(&peintre, texture.id(), cadre, p, taille_image, couleur);
     }
@@ -2753,6 +2762,28 @@ mod tests {
             assert_eq!(banc.posee(), None);
             assert_eq!(trace(&mut banc, 600.0), Action::Rien);
             assert_eq!(banc.touche(Key::Enter), lance);
+        }
+    }
+
+    /// La zone tracée, la barre se pose sous le pointeur : la loupe y cacherait si le son sera
+    /// pris. Elle revient le temps d'ajuster la zone.
+    #[test]
+    fn la_loupe_laisse_lire_les_reglages_d_un_enregistrement() {
+        for touche in [Key::G, Key::V] {
+            let mut banc = Banc::sur(ecran_code(1));
+            let en_couleur = |banc: &Banc| banc.textes.iter().any(|t| t.starts_with('#'));
+            let (de, a) = (Pos2::new(300.0, 200.0), Pos2::new(700.0, 450.0));
+            banc.touche(touche);
+            banc.passe(vec![Event::PointerMoved(de)]);
+            assert!(en_couleur(&banc), "{:?}", banc.textes);
+            banc.glisser(de, a, Modifiers::NONE);
+            banc.passe(vec![]);
+            assert!(!en_couleur(&banc), "{:?}", banc.textes);
+            assert_eq!(banc.touche(Key::C), Action::Rien);
+
+            banc.passe(vec![Banc::bouton(a, true)]);
+            banc.passe(vec![Event::PointerMoved(a + Vec2::new(20.0, 10.0))]);
+            assert!(en_couleur(&banc), "{:?}", banc.textes);
         }
     }
 
