@@ -487,8 +487,21 @@ mod tests {
         }
     }
 
-    #[cfg(target_os = "linux")]
     impl Essai {
+        /// Jusqu'au fait lui-même : sur une machine chargée, l'encodeur tarde.
+        fn nourrir_jusqu_a(&self, son: bool, vu: impl Fn(&Avancement) -> bool) -> Avancement {
+            let debut = Instant::now();
+            loop {
+                nourrir(&self.depot, 1, son);
+                let a = self.session.avancement();
+                if vu(&a) {
+                    return a;
+                }
+                assert!(debut.elapsed() < Duration::from_secs(30), "{a:?}");
+            }
+        }
+
+        #[cfg(target_os = "linux")]
         fn reste(&self) -> Vec<String> {
             std::fs::read_dir(&self.dossier)
                 .unwrap()
@@ -523,7 +536,7 @@ mod tests {
     #[test]
     fn une_panne_garde_ce_qui_est_pris_et_le_dit() {
         let mut essai = lancer("panne", Format::Mp4, |_| {});
-        nourrir(&essai.depot, 8, true);
+        essai.nourrir_jusqu_a(true, |a| a.duree >= Duration::from_millis(300));
         essai.depot.panne("débranché".into());
         let fini = essai.session.attendre().unwrap().unwrap();
         let dit = (tr().enregistrement.arrete_par_une_panne)("débranché");
@@ -536,15 +549,11 @@ mod tests {
     #[test]
     fn un_son_perdu_en_route_se_dit_pendant_et_apres() {
         let mut essai = lancer("muette", Format::Mp4, |_| {});
-        nourrir(&essai.depot, 6, true);
-        assert!(essai.session.avancement().niveau > 0.2);
-        assert_eq!(essai.session.avancement().son_perdu, None);
+        let a = essai.nourrir_jusqu_a(true, |a| a.niveau > 0.2);
+        assert_eq!(a.son_perdu, None);
         essai.depot.panne_du_son("coupé".into());
-        nourrir(&essai.depot, 6, false);
-        assert_eq!(
-            essai.session.avancement().son_perdu.as_deref(),
-            Some("coupé")
-        );
+        let a = essai.nourrir_jusqu_a(false, |a| a.son_perdu.is_some());
+        assert_eq!(a.son_perdu.as_deref(), Some("coupé"));
         essai.session.arreter();
         let fini = essai.session.attendre().unwrap().unwrap();
         assert_eq!(fini.a_dire, Some((tr().enregistrement.son_perdu)("coupé")));
