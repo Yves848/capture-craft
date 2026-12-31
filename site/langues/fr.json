@@ -125,7 +125,7 @@
       "nuage": "Pas de nuage",
       "abonnement": "Pas d’abonnement",
       "video": "Pas de montage vidéo",
-      "note": "Capture-Craft travaille sur votre machine et range des fichiers. Il fait des images ; une démo courte sort en GIF ou en MP4 muet."
+      "note": "Capture-Craft travaille sur votre machine et range des fichiers. Il fait des images et enregistre une région de l’écran en GIF ou en vidéo, avec le son du bureau si vous le voulez."
     },
     "chaine": {
       "titre": "Que fait le raccourci ?",

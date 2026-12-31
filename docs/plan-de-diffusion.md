@@ -27,10 +27,10 @@
 
 | Canal | Décision | Ce qu'il porte | État au 2026-12-13 |
 |---|---|---|---|
-| [Le site](https://capture-craft.yg-devworks.com/) | Retenu | L'entrée des inconnus : télécharger sans compte, le guide, en deux langues | En ligne, 1.1.0 |
+| [Le site](https://capture-craft.yg-devworks.com/) | Retenu | L'entrée des inconnus : télécharger sans compte, le guide, en deux langues | En ligne, 1.2.0 |
 | Le dépôt public | Retenu | La référence : code, docs, issues, le fil des tags | Public depuis le 2026-11-18 ([issue #3](https://gitlab.yg-devworks.com/yves/capture-craft/-/issues/3)) |
 | [Le skill](../skills/capture-craft/SKILL.md) | Retenu | Le canal des agents : la méthode, la boucle, les masques de secrets | Dans chaque archive ; éprouvé par `cli/tests/skill.rs` |
-| Les tags de version | Retenu | Le seul canal qui pousse l'outil chez ceux qui l'ont installé | Jusqu'à la v1.1.0 ; les installations cherchent chaque jour |
+| Les tags de version | Retenu | Le seul canal qui pousse l'outil chez ceux qui l'ont installé | Jusqu'à la v1.2.0 ; les installations cherchent chaque jour |
 | [ArtCraft](https://github.com/storytold/artcraft) | Retenu | Le lanceur de l'écosystème Craft et sa communauté | Premier message posté le 2026-11-20 ; demande au lanceur prête, à envoyer (A-25) |
 | [L'article LinkedIn](article-linkedin/) | Retenu | Le public des profils et des pairs | Prêt, page à copier ; en attente d'Yves |
 | [La vidéo YouTube](presentation/youtube.md) | Retenu | Le geste en 49 secondes, le canal visuel | Kit champ par champ, en français et [en anglais](presentation/youtube.en.md) ; en attente d'Yves |
