@@ -5,6 +5,16 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 
 ## [Non publié]
 
+## [1.2.0] — 2026-12-31
+
+Capture-Craft 1.2.0 enregistre une région de l’écran en GIF animé ou en vidéo, avec le son du
+bureau si tu le veux. Un guide traduit porte aussi son titre dans chaque langue.
+
+Les documents et réglages existants se lisent sans changement. La 1.1.0 refuse un guide au titre
+traduit. Sous Linux, enregistrer demande Hyprland. L’enregistrement a été essayé sur un Mac, et
+sous Windows 11 et Hyprland dans des machines virtuelles. Sur un Windows sans carte graphique, la
+sélection ne s’ouvre pas, comme dans la 1.1.0 (#319). Les exécutables Windows sont non signés.
+
 ### Ajouté
 
 - **Capture** : une région de l’écran s’enregistre en GIF animé (**G**) ou en vidéo MP4 (**V**)
