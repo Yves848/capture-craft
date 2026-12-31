@@ -78,7 +78,7 @@
       "intro": "Show a gesture of a few seconds in a ticket, or film a whole procedure with the computer’s sound.",
       "etapes": [
         "During the selection, press **G** for an animated GIF or **V** for a video. Draw the region to record. It stays in place: move it or drag its handles.",
-        "Set up the recording in the bar. A GIF has a frame rate and a width. A video has the **Desktop sound** button, or the **S** key.",
+        "Set up the recording in the bar. A GIF has a frame rate and a width. For a video, the **Desktop sound** button or the **S** key turns the sound on. The button reads **on** or **off**.",
         "Press **Enter** or click **Record**. A red outline surrounds the region. The panel shows the duration and the file size. Neither appears in the recording.",
         "Click **Stop**, or press the capture shortcut again. The card lets you play the file, copy it or drag it into a message. The bin in the panel gives up without keeping a file."
       ],

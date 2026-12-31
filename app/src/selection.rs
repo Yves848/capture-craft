@@ -805,7 +805,10 @@ fn reglages(c: &Commun) -> Vec<(Element, String)> {
                 largeur_du_gif(c.enregistrement.largeur_du_gif),
             ),
         ],
-        Mode::Video => vec![(Element::Son, s.son_du_bureau.to_owned())],
+        Mode::Video => vec![(
+            Element::Son,
+            (s.son_du_bureau)(c.enregistrement.son).to_owned(),
+        )],
         _ => Vec::new(),
     };
     if c.mode.format().is_some() && c.posee.is_some() && !c.enregistrement_refuse {
@@ -835,6 +838,12 @@ fn largeur_du_reglage(ctx: &egui::Context, element: Element, libelle: &str) -> f
             flottant::largeur_du_principal(ctx, libelle, Some(tr().commun.touche_entree))
         }
         Element::Son => {
+            // La même largeur, pris ou non : la barre ne bouge pas sous le pointeur.
+            let texte = [false, true]
+                .map(|pris| (tr().selection.son_du_bureau)(pris))
+                .map(|l| largeur_texte(ctx, l, apparence::mesures().texte))
+                .into_iter()
+                .fold(0.0, f32::max);
             let [avant, entre, apres] = AIR_DU_MODE;
             let touche = flottant::largeur_de_la_touche(ctx, TOUCHE_DU_SON.symbol_or_name());
             avant + ICONE_DE_BASCULE + entre + texte + entre + touche + apres
@@ -1255,7 +1264,19 @@ impl Entree {
             espace_tenue: clavier && i.key_down(Key::Space),
             mouvement: i.pointer.delta(),
             derniere: presse(Key::L),
-            son: presse(TOUCHE_DU_SON),
+            // Elle bascule : la répétition d'une touche tenue la déferait aussitôt.
+            son: clavier
+                && i.events.iter().any(|e| {
+                    matches!(
+                        e,
+                        egui::Event::Key {
+                            key: TOUCHE_DU_SON,
+                            pressed: true,
+                            repeat: false,
+                            ..
+                        }
+                    )
+                }),
             copier: presse(Key::C),
             fleche,
         }
@@ -2046,15 +2067,17 @@ fn dessiner_la_barre(ui: &egui::Ui, b: &Barre, c: &Commun, pointeur: Option<Pos2
                 );
                 let icone = if pris { Icone::Son } else { Icone::SonCoupe };
                 icones::dessiner(peintre, carre, icone, t.encre, t.fond);
-                let texte = peintre.text(
+                peintre.text(
                     egui::pos2(carre.right() + entre, y),
                     Align2::LEFT_CENTER,
                     libelle,
                     FontId::proportional(m.texte),
                     t.encre,
                 );
-                let gauche = egui::pos2(texte.right() + entre, y);
-                flottant::touche(peintre, gauche, TOUCHE_DU_SON.symbol_or_name(), t.encre);
+                let touche = TOUCHE_DU_SON.symbol_or_name();
+                let gauche =
+                    r.right() - AIR_DU_MODE[2] - flottant::largeur_de_la_touche(ui.ctx(), touche);
+                flottant::touche(peintre, egui::pos2(gauche, y), touche, t.encre);
             }
             _ => {
                 let ouvert = c.menu_ouvert.is_some_and(|v| Element::Menu(v) == *element);
@@ -2759,15 +2782,47 @@ mod tests {
 
         banc.touche(Key::V);
         assert!(!verrou(&banc.commun).enregistrement.son);
+        // L'état se lit, et la barre ne bouge pas quand il change.
+        let dit = |banc: &Banc, pris: bool| {
+            let voulu = (tr().selection.son_du_bureau)(pris);
+            banc.textes.iter().any(|t| t == voulu)
+        };
+        assert!(dit(&banc, false) && !dit(&banc, true), "{:?}", banc.textes);
         let son = banc.barre().place(Element::Son).unwrap();
         assert_eq!(banc.clic(son.center()), Action::Rien);
         assert!(verrou(&banc.commun).enregistrement.son);
+        banc.passe(vec![]);
+        assert!(dit(&banc, true) && !dit(&banc, false), "{:?}", banc.textes);
+        assert_eq!(banc.barre().place(Element::Son), Some(son));
         banc.touche(TOUCHE_DU_SON);
         assert!(!verrou(&banc.commun).enregistrement.son);
         // Hors du mode vidéo, S ne règle rien.
         banc.touche(Key::G);
         banc.touche(TOUCHE_DU_SON);
         assert!(!verrou(&banc.commun).enregistrement.son);
+    }
+
+    /// Une touche tenue se répète : le son ne bascule qu'une fois par appui, sinon son dernier état
+    /// tient au hasard.
+    #[test]
+    fn une_touche_tenue_ne_bascule_le_son_qu_une_fois() {
+        let mut banc = Banc::new();
+        banc.touche(Key::V);
+        let appui = |banc: &mut Banc, pressed| {
+            banc.passe(vec![Event::Key {
+                key: TOUCHE_DU_SON,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            }]);
+            verrou(&banc.commun).enregistrement.son
+        };
+        for _ in 0..4 {
+            assert!(appui(&mut banc, true));
+        }
+        assert!(appui(&mut banc, false));
+        assert!(!appui(&mut banc, true));
     }
 
     /// Sous le profil Confidentiel, rien ne s'enregistre, et la consigne le dit d'emblée.

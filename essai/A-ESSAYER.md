@@ -49,8 +49,8 @@ Chaque ligne dit sur quel système elle se regarde.
 
 - **PC et Mac : un GIF, puis une vidéo.** Lance une musique ou une vidéo. Capture, `G`, trace une
   région qui bouge, `Entrée`, attends cinq secondes, **Arrêter**. Glisse la carte dans une issue :
-  le GIF s'y anime. Recommence avec `V`, puis `S` pour le son : la vidéo se lit avec le son, calé
-  sur l'image. Ni le contour rouge ni le panneau n'y paraissent. Essaie aussi la corbeille du
+  le GIF s'y anime. Recommence avec `V`, puis `S` : le bouton dit **Son du bureau : oui**, et la
+  vidéo se lit avec le son, calé sur l'image. Sans `S`, le panneau dit **Muet**. Ni le contour rouge ni le panneau n'y paraissent. Essaie aussi la corbeille du
   panneau : rien ne reste dans **Bibliothèque**, **Enregistrements**. (#317)
 - **PC et Mac : le titre d'un guide traduit.** Dans un guide enregistré, **Résultats et
   parcours**, **Versions linguistiques** : saisis le titre en `EN`, **Valider le titre**. Exporte

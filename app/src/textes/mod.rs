@@ -241,6 +241,9 @@ pub struct Enregistrement {
     /// La question posée avant de commencer, quand le son demandé ne se capte pas.
     pub sans_son: fn(&str) -> String,
     pub sans_le_son: S,
+    /// Dans le panneau, une vidéo qui n'aura pas de son.
+    pub muet: S,
+    pub muet_detail: S,
     /// Le panneau : ses boutons, ce qu'il dit avant et après, et la question d'un abandon.
     pub arreter: S,
     pub abandonner: S,
@@ -1164,7 +1167,8 @@ pub struct Selection {
     pub images_par_seconde: fn(u32) -> String,
     pub largeur_au_plus: fn(u32) -> String,
     pub largeur_de_la_zone: S,
-    pub son_du_bureau: S,
+    /// Pris, ou non : le bouton le dit en toutes lettres.
+    pub son_du_bureau: fn(bool) -> S,
 }
 
 /// L'annotation sur l'écran figé (issue #83, ADR 0060).

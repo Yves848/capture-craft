@@ -96,7 +96,8 @@ mémoire. L'outil doit les deux.
 - Une région en GIF animé ou en vidéo : **G** et **V** dans la sélection. La zone tracée attend
   qu'on lance ; un contour et un panneau — durée, poids, **Arrêter**, **Abandonner** — paraissent
   pendant l'enregistrement, hors du fichier. Le GIF tourne en boucle, sa cadence et sa largeur se
-  règlent. La vidéo, en MP4, n'a pas de limite de durée et prend au choix le son du bureau. Un son
+  règlent. La vidéo, en MP4, n'a pas de limite de durée et prend au choix le son du bureau ; le bouton
+  dit **oui** ou **non**, et le panneau **Muet** quand la vidéo n'en a pas. Un son
   qui ne se capte pas se dit avant de commencer. Rien ne se monte ni ne s'annote. Le profil
   Confidentiel n'enregistre pas (issue #317, [manuel](enregistrement.md),
   [ADR 0086](adr/0086-un-enregistrement-s-encode-par-nous-et-se-range-en-un-seul-f.md)).

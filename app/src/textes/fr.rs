@@ -24,6 +24,8 @@ pub static TEXTES: Textes = Textes {
         son_coupe: "Le serveur de son s’est arrêté.",
         sans_son: |e| format!("Le son du bureau ne peut pas être enregistré. {e}"),
         sans_le_son: "Enregistrer sans le son",
+        muet: "Muet",
+        muet_detail: "Cette vidéo s’enregistre sans le son du bureau",
         arreter: "Arrêter",
         abandonner: "Abandonner",
         tout_perdre: "Tout effacer ?",
@@ -1369,7 +1371,13 @@ pub static TEXTES: Textes = Textes {
         images_par_seconde: |n| format!("{n} images/s"),
         largeur_au_plus: |l| format!("{l} px au plus"),
         largeur_de_la_zone: "Largeur de la zone",
-        son_du_bureau: "Son du bureau",
+        son_du_bureau: |pris| {
+            if pris {
+                "Son du bureau : oui"
+            } else {
+                "Son du bureau : non"
+            }
+        },
     },
     sur_l_ecran: SurLEcran {
         copier: "Copier l'image annotée, la ranger dans la bibliothèque, et fermer",

@@ -9,7 +9,7 @@
 use super::contour::{Contour, ROUGE};
 use super::depot::Depot;
 use super::source::{self, Cible, Demande, Refus};
-use super::{Avancement, Fini, Reglages, Session, rayon};
+use super::{Avancement, Fini, Format, Reglages, Session, rayon};
 use crate::apparence::{self, Jetons};
 use crate::bibliotheque::Bibliotheque;
 use crate::capture::Ecran;
@@ -151,8 +151,8 @@ enum Montre {
 #[derive(Default)]
 struct Contenu {
     montre: Montre,
-    /// Le son était demandé.
-    son: bool,
+    /// Une vidéo prend-elle le son ? `None` pour un GIF, qui n'en a jamais.
+    son: Option<bool>,
     /// « Abandonner » a été pressé une fois : il reste à le confirmer.
     a_confirmer: bool,
     geste: Option<Geste>,
@@ -237,7 +237,7 @@ impl Poste {
         depuis_l_accueil: bool,
     ) -> Poste {
         let contenu = Contenu {
-            son: reglages.son,
+            son: (reglages.format == Format::Mp4).then_some(reglages.son),
             ..Contenu::default()
         };
         let mut poste = Poste {
@@ -344,7 +344,7 @@ impl Poste {
                 }
                 Geste::SansLeSon => {
                     self.reglages.son = false;
-                    verrou(&self.contenu).son = false;
+                    verrou(&self.contenu).son = Some(false);
                     self.fenetre = self.fenetre_des_commandes();
                     self.etape = Etape::Attente(Instant::now());
                 }
@@ -587,8 +587,10 @@ fn dessiner(ui: &mut egui::Ui, c: &mut Contenu) {
                 j.texte,
             );
             ui.label(second(&(e.poids)(a.octets)));
-            if c.son {
-                son(ui, a);
+            match c.son {
+                Some(true) => son(ui, a),
+                Some(false) => muet(ui),
+                None => {}
             }
         }
         Montre::EnCours(_) => {
@@ -623,6 +625,21 @@ fn dessiner(ui: &mut egui::Ui, c: &mut Contenu) {
     c.geste = geste.or(c.geste);
 }
 
+/// Une vidéo sans son se dit tant qu'on peut encore l'arrêter.
+fn muet(ui: &mut egui::Ui) {
+    let j = Jetons::NUIT;
+    let e = &tr().enregistrement;
+    let (place, reponse) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::hover());
+    icones::dessiner(ui.painter(), place, Icone::SonCoupe, j.icone, j.chrome);
+    reponse.on_hover_text(e.muet_detail);
+    ui.label(
+        RichText::new(e.muet)
+            .size(apparence::mesures().texte)
+            .color(j.texte_second),
+    )
+    .on_hover_text(e.muet_detail);
+}
+
 /// Le son du bureau : ce qu'on en prend, en quatre barres ; ou qu'il s'est perdu.
 fn son(ui: &mut egui::Ui, a: &Avancement) {
     let j = Jetons::NUIT;
@@ -652,7 +669,7 @@ fn son(ui: &mut egui::Ui, a: &Avancement) {
         };
         peintre.rect_filled(barre, 1.0, couleur);
     }
-    reponse.on_hover_text(tr().selection.son_du_bureau);
+    reponse.on_hover_text((tr().selection.son_du_bureau)(true));
 }
 
 fn question(ui: &mut egui::Ui, cadre: Rect, raison: &str) -> Option<Geste> {
@@ -912,7 +929,7 @@ mod tests {
             let issue = mener(&mut poste, &ctx, assez);
             assert_eq!(issue.is_none(), commence, "{issue:?}");
             if commence {
-                assert!(!verrou(&poste.contenu).son);
+                assert_eq!(verrou(&poste.contenu).son, Some(false));
                 let Issue::Fini(fini) = poste.finir() else {
                     panic!("rien de fini");
                 };
@@ -937,7 +954,7 @@ mod tests {
     #[test]
     fn le_panneau_dit_ou_en_est_l_enregistrement() {
         let mut contenu = Contenu {
-            son: true,
+            son: Some(true),
             montre: Montre::EnCours(Avancement {
                 duree: Duration::from_secs(62),
                 octets: 1_240_000,
@@ -972,5 +989,34 @@ mod tests {
         contenu.geste = None;
         vue.cliquer(e.arreter, |ui| dessiner(ui, &mut contenu));
         assert_eq!(contenu.geste, Some(Geste::Arreter));
+    }
+
+    /// Une vidéo sans son le dit pendant qu'elle s'enregistre, même longue et lourde ; un GIF, qui
+    /// n'en a jamais, n'en parle pas.
+    #[test]
+    fn le_panneau_dit_qu_une_video_est_muette() {
+        let e = &tr().enregistrement;
+        let octets = 999_900_000;
+        for (son, dit) in [(Some(false), true), (Some(true), false), (None, false)] {
+            let mut contenu = Contenu {
+                son,
+                montre: Montre::EnCours(Avancement {
+                    duree: Duration::from_secs(3_723),
+                    octets,
+                    ..Avancement::default()
+                }),
+                ..Contenu::default()
+            };
+            let mut vue = Vue::nouvelle();
+            vue.taille = TAILLE;
+            vue.passe(vec![], |ui| dessiner(ui, &mut contenu));
+            assert_eq!(vue.affiche(e.muet), dit, "{son:?}");
+            if dit {
+                let muet = vue.texte(e.muet).place;
+                assert!(muet.left() > vue.texte(&(e.poids)(octets)).place.right());
+                // La corbeille commence là.
+                assert!(muet.right() < vue.texte(e.arreter).place.left() - 78.0);
+            }
+        }
     }
 }

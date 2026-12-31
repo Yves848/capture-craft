@@ -13,9 +13,9 @@ La région reste posée tant que tu n'as pas lancé. Tu peux la déplacer, l'ét
 | --- | --- | --- |
 | Cadence d'un GIF | menu de la barre | 5, 10, 15, 20 ou 25 images par seconde |
 | Largeur d'un GIF | menu de la barre | 480, 640, 960 ou 1 280 pixels au plus, ou celle de la région |
-| Son du bureau d'une vidéo | bouton de la barre, ou **S** | pris ou non |
+| Son du bureau d'une vidéo | bouton de la barre, ou **S** | **oui** ou **non**, écrit sur le bouton |
 
-Ces choix durent tant que l'application tourne. Le son est coupé au départ.
+Ces choix durent tant que l'application tourne. Au départ, le bouton dit **Son du bureau : non**.
 
 Si le son ne peut pas être pris, rien ne commence. L'application dit pourquoi et propose
 d'enregistrer sans le son ou de renoncer.
@@ -23,7 +23,8 @@ d'enregistrer sans le son ou de renoncer.
 ## Pendant
 
 Un contour rouge entoure la région. Un panneau montre la durée, le poids du fichier et, pour une
-vidéo avec son, le niveau du son. Ni l'un ni l'autre n'entre dans le fichier.
+vidéo avec son, le niveau du son. Une vidéo sans son y porte **Muet**. Ni le contour ni le panneau
+n'entrent dans le fichier.
 
 - **Arrêter** garde le fichier. Le raccourci de capture et le menu de l'icône font de même.
 - **La corbeille** abandonne, après une confirmation. Aucun fichier ne reste.

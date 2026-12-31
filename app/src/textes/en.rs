@@ -23,6 +23,8 @@ pub static TEXTES: Textes = Textes {
         son_coupe: "The sound server has stopped.",
         sans_son: |e| format!("The desktop sound cannot be recorded. {e}"),
         sans_le_son: "Record without sound",
+        muet: "Muted",
+        muet_detail: "This video is recorded without the desktop sound",
         arreter: "Stop",
         abandonner: "Discard",
         tout_perdre: "Delete everything?",
@@ -1330,7 +1332,13 @@ pub static TEXTES: Textes = Textes {
         images_par_seconde: |n| format!("{n} fps"),
         largeur_au_plus: |l| format!("{l} px at most"),
         largeur_de_la_zone: "Width of the region",
-        son_du_bureau: "Desktop sound",
+        son_du_bureau: |pris| {
+            if pris {
+                "Desktop sound: on"
+            } else {
+                "Desktop sound: off"
+            }
+        },
     },
     sur_l_ecran: SurLEcran {
         copier: "Copy the annotated image, file it in the library, and close",
