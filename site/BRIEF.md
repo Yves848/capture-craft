@@ -17,9 +17,12 @@ La [charte de Capture-Craft](DESIGN.md) associe le bleu de l’icône à un litt
 2. **Essayer la démo** mène directement à l’exercice sur un écran fictif. La personne trace
    une zone, ajoute des annotations et peut annuler ou recommencer. Le navigateur n’accède
    jamais à son écran.
-3. **Fonctionnalités** propose des entrées par tâche. Les liens mènent à la bonne fiche dans
+3. **Montrez le geste** présente l’enregistrement en GIF et en vidéo, à côté d’un film sorti de
+   l’application. Il se joue quand il est visible, sauf en mouvement réduit. Une annonce en tête
+   de page y mène ; elle change avec la nouveauté du moment.
+4. **Fonctionnalités** propose des entrées par tâche. Les liens mènent à la bonne fiche dans
    la langue courante. Une fonction encore en essai se reconnaît avant de suivre le lien.
-4. Le reste de la page expose les différences de clavier, l’enchaînement des gestes, les
+5. Le reste de la page expose les différences de clavier, l’enchaînement des gestes, les
    outils, les fichiers locaux et les questions fréquentes. Le téléchargement reste accessible
    dans la navigation et à la fin de la présentation.
 

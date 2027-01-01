@@ -666,9 +666,10 @@
       "etapes": [
         "Enregistrez la révision et ouvrez **Versions linguistiques** dans le parcours. Choisissez la langue à travailler. Les textes encore lisibles dans l’image sont signalés.",
         "Saisissez les textes traduits. Examinez les consignes, légendes et images, notamment les phrases qui occupent deux lignes. Si l’écran diffère dans cette langue, donnez-lui le sien avec **Choisir une capture…**.",
+        "Saisissez le titre du guide au-dessus des textes de l’étape, puis cliquez sur **Valider le titre**. Il vaut pour toutes les étapes et sort traduit dans les exports.",
         "Validez chaque langue puis comparez les dossiers exportés. Après une modification, reprenez les validations signalées."
       ],
-      "note": "Corriger une légende locale ne touche que sa variante. Changer une consigne partagée peut demander une nouvelle relecture dans plusieurs langues."
+      "note": "Corriger une légende locale ne touche que sa variante. Changer une consigne partagée peut demander une nouvelle relecture dans plusieurs langues. Un titre non traduit est signalé avant l’export, et le titre d’origine sert. La version 1.1 ne peut pas ouvrir un guide dont le titre est traduit."
     },
     "maquette": {
       "titre": "Retoucher une copie",

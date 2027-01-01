@@ -104,7 +104,23 @@
       "duree": "1 h 56 · Direct",
       "voyageur": "Voyageur",
       "prix": "64,00 €",
-      "voir": "Comparer avec l’original"
+      "voir": "Comparer avec l’original",
+      "annonce": "<b>Nouveau dans la 1.2</b> L’écran s’enregistre en GIF ou en vidéo"
+    },
+    "filmer": {
+      "titre": "Montrez le geste, pas seulement l’écran.",
+      "chapeau": "Un clic qui échoue, un menu qui se referme : tracez la région, lancez, arrêtez. Le fichier est prêt à envoyer.",
+      "gif": "Un GIF",
+      "gif-texte": "Il tourne en boucle dans un ticket ou une page. Vous réglez sa cadence et sa largeur, et le panneau affiche son poids.",
+      "video": "Une vidéo",
+      "video-texte": "Un MP4 sans limite de durée, avec le son de l’ordinateur si vous le voulez.",
+      "rangement": "Le contour et les commandes restent hors du fichier, rangé dans la bibliothèque avec vos captures.",
+      "limites": "Un enregistrement ne se coupe pas et ne se masque pas : relisez-le avant de l’envoyer. Sous Linux, il demande Hyprland.",
+      "lire": "Enregistrer, pas à pas",
+      "film": "{{actif films/enregistrement-fr.mp4}}",
+      "affiche": "{{actif films/enregistrement-fr.jpg}}",
+      "description": "Enregistrement d’une réservation de démonstration : un train est choisi, puis la place est réservée.",
+      "legende": "Filmé avec Capture-Craft 1.2, tel qu’il sort de l’application."
     },
     "editeur": {
       "copier": "Copier",
@@ -125,7 +141,7 @@
       "nuage": "Pas de nuage",
       "abonnement": "Pas d’abonnement",
       "video": "Pas de montage vidéo",
-      "note": "Capture-Craft travaille sur votre machine et range des fichiers. Il fait des images ; une démo courte sort en GIF ou en MP4 muet."
+      "note": "Capture-Craft travaille sur votre machine et range des fichiers. Il fait des images et enregistre une région de l’écran en GIF ou en vidéo, avec le son du bureau si vous le voulez."
     },
     "chaine": {
       "titre": "Que fait le raccourci ?",
@@ -244,6 +260,10 @@
         "q": "Sur quels systèmes ?",
         "r": "macOS 14 ou plus récent, sur processeur Apple. Windows 11, sur processeur Intel ou AMD. Linux, sur processeur Intel ou AMD : la capture demande Hyprland, celui d’Omarchy par exemple ; le reste marche sur tous les bureaux."
       },
+      "enregistrer": {
+        "q": "Peut-on enregistrer l’écran ?",
+        "r": "Oui, une région à la fois. Pendant la sélection, <kbd>G</kbd> donne un GIF et <kbd>V</kbd> une vidéo MP4, avec le son de l’ordinateur si vous le choisissez. Ni micro, ni webcam, ni montage. Sous Linux, il faut Hyprland."
+      },
       "masque": {
         "q": "Le masque cache-t-il vraiment ?",
         "r": "Mosaïque, aplat opaque ou pixelisation, en rectangle, en ellipse, au lasso ou à main levée. Sous la mosaïque et l’aplat, l’image qui sort de l’outil ne contient plus ce qui a été masqué ; la pixelisation en garde l’allure, et un texte court s’y reconstitue."
@@ -283,11 +303,11 @@
     "etat": {
       "capturer": {
         "titre": "Capturer et annoter",
-        "liste": "<li>Figez une zone, une fenêtre ou tout l’écran pour annoter sur place.</li><li>Capturez une page défilante et exportez-la en PNG ou en PDF.</li><li>Retrouvez une alerte dans les dernières secondes d’une session.</li><li>Extrayez le texte ou un tableau d’une image.</li><li>Comparez deux captures et mesurez les écarts.</li><li>Classez les captures par projet, collection ou étiquette.</li>"
+        "liste": "<li>Figez une zone, une fenêtre ou tout l’écran pour annoter sur place.</li><li>Enregistrez une région de l’écran en GIF ou en vidéo.</li><li>Capturez une page défilante et exportez-la en PNG ou en PDF.</li><li>Retrouvez une alerte dans les dernières secondes d’une session.</li><li>Extrayez le texte ou un tableau d’une image.</li><li>Comparez deux captures et mesurez les écarts.</li><li>Classez les captures par projet, collection ou étiquette.</li>"
       },
       "documenter": {
         "titre": "Montrer une manipulation",
-        "texte": "Créez un guide pas à pas, une démo en GIF ou en MP4, ou annotez une fenêtre en direct. Après une modification de l’interface, retrouvez les articles Markdown concernés et choisissez ceux à réviser."
+        "texte": "Créez un guide pas à pas et traduisez-le jusqu’au titre, préparez une démo en GIF ou en MP4, ou annotez une fenêtre en direct. Après une modification de l’interface, retrouvez les articles Markdown concernés et choisissez ceux à réviser."
       },
       "partager": {
         "titre": "Partager",
@@ -309,7 +329,9 @@
       "defilement": "Capturer une page entière",
       "extraire": "Extraire un tableau",
       "recette": "Vérifier une correction",
-      "guide": "Enregistrer une procédure"
+      "guide": "Enregistrer une procédure",
+      "enregistrer": "Enregistrer l’écran",
+      "traduire": "Traduire un guide"
     }
   },
   "guide": {

@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- L'écran que filme enregistrement.py : une réservation inventée, qui se joue seule toutes les
+     huit secondes. Rien n'y est réel. `?langue=en` la donne en anglais. -->
+<html lang="fr">
+<meta charset="utf-8">
+<title>Trajet de démonstration</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html { overflow: hidden; }
+  body { font: 16px/1.4 "Inter", "Noto Sans", sans-serif; color: #172033; background: #e9eff8; }
+  header { display: flex; align-items: center; gap: 30px; height: 60px; padding: 0 36px; background: #0b1730; color: #c4d2ec; }
+  header b { color: #fff; font-size: 19px; }
+  main { width: 720px; margin: 44px auto 0; padding: 26px 34px 30px; background: #fff; border-radius: 16px; box-shadow: 0 12px 34px #1b2c5222; }
+  .haut { display: flex; justify-content: space-between; align-items: baseline; }
+  h1 { font-size: 25px; letter-spacing: -.02em; }
+  .haut span { color: #5d6a82; }
+  ul { margin: 20px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  li { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; padding: 14px 20px; border: 2px solid #dbe3ef; border-radius: 12px; }
+  li b { font-size: 19px; }
+  li span { color: #5d6a82; }
+  li strong { font-size: 19px; }
+  .choisi { animation: choisi 8s infinite; }
+  .bas { position: relative; margin-top: 20px; height: 54px; }
+  .bouton, .fait { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 12px; color: #fff; font-weight: 650; font-size: 18px; }
+  .bouton { background: #0965d9; animation: bouton 8s infinite; }
+  .fait { background: #18794e; opacity: 0; animation: fait 8s infinite; }
+  .doigt { position: absolute; z-index: 2; width: 44px; height: 44px; margin: -22px; border-radius: 50%; background: #0b173059; border: 3px solid #fff; box-shadow: 0 2px 10px #0b173080; animation: doigt 8s infinite; }
+  @keyframes choisi { 0%, 24% { border-color: #dbe3ef; background: #fff; } 28%, 92% { border-color: #0965d9; background: #eaf3ff; } 97%, 100% { border-color: #dbe3ef; background: #fff; } }
+  @keyframes bouton { 0%, 24% { opacity: .35; transform: none; } 28%, 49% { opacity: 1; transform: none; } 51% { opacity: 1; transform: scale(.975); } 54%, 92% { opacity: 1; transform: none; } 97%, 100% { opacity: .35; } }
+  @keyframes fait { 0%, 54% { opacity: 0; } 59%, 92% { opacity: 1; } 97%, 100% { opacity: 0; } }
+  @keyframes doigt {
+    0%, 4% { left: 82%; top: 20%; opacity: 0; transform: none; } 9% { left: 82%; top: 20%; opacity: 1; }
+    22% { left: 46%; top: 46.5%; transform: none; } 25% { left: 46%; top: 46.5%; transform: scale(.7); } 28% { left: 46%; top: 46.5%; transform: none; }
+    46% { left: 62%; top: 86%; transform: none; } 50% { left: 62%; top: 86%; transform: scale(.7); } 54% { left: 62%; top: 86%; transform: none; opacity: 1; }
+    62%, 100% { left: 70%; top: 96%; opacity: 0; }
+  }
+  main { position: relative; }
+</style>
+<header><b>Littoral</b><span data-t="voyages"></span><span data-t="billets"></span></header>
+<main>
+  <i class="doigt"></i>
+  <div class="haut"><h1>Paris → Lyon</h1><span data-t="date"></span></div>
+  <ul>
+    <li><b>06:58 – 08:56</b><span data-t="duree1"></span><strong data-t="prix1"></strong></li>
+    <li class="choisi"><b>08:14 – 10:10</b><span data-t="duree2"></span><strong data-t="prix2"></strong></li>
+    <li><b>10:02 – 12:04</b><span data-t="duree3"></span><strong data-t="prix3"></strong></li>
+  </ul>
+  <div class="bas"><div class="bouton" data-t="reserver"></div><div class="fait" data-t="fait"></div></div>
+</main>
+<script>
+  const T = {
+    fr: { voyages: 'Voyages', billets: 'Mes billets', date: 'Samedi 12 juin', duree1: '1 h 58 · Direct', duree2: '1 h 56 · Direct', duree3: '2 h 02 · Direct', prix1: '71,00 €', prix2: '64,00 €', prix3: '82,00 €', reserver: 'Réserver ce train', fait: '✓  Place réservée' },
+    en: { voyages: 'Trips', billets: 'My tickets', date: 'Saturday 12 June', duree1: '1h 58m · Direct', duree2: '1h 56m · Direct', duree3: '2h 02m · Direct', prix1: '€71.00', prix2: '€64.00', prix3: '€82.00', reserver: 'Book this train', fait: '✓  Seat booked' },
+  };
+  const langue = new URLSearchParams(location.search).get('langue') === 'en' ? 'en' : 'fr';
+  document.documentElement.lang = langue;
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = T[langue][e.dataset.t];
+</script>
+</html>

@@ -666,9 +666,10 @@
       "etapes": [
         "Save the revision and open language versions in the walkthrough. Choose the target language. Text still readable in the image is listed.",
         "Enter translations. Inspect instructions, captions and images, especially phrases that wrap onto two lines. If the screen differs in this language, give it its own with **Choose a capture…**.",
+        "Enter the guide’s title above the step’s text, then click **Confirm the title**. It applies to every step and is exported in that language.",
         "Approve each language and compare the exported folders. After an edit, revisit any approvals flagged for review."
       ],
-      "note": "Editing a local caption affects only its variant. Changing a shared instruction can require review in several languages."
+      "note": "Editing a local caption affects only its variant. Changing a shared instruction can require review in several languages. An untranslated title is flagged before the export, and the original one is used. Version 1.1 can’t open a guide with a translated title."
     },
     "maquette": {
       "titre": "Retouch a copy",

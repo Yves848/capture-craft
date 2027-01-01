@@ -104,7 +104,23 @@
       "duree": "1 hr 56 · Direct",
       "voyageur": "Passenger",
       "prix": "€64.00",
-      "voir": "Compare with the original"
+      "voir": "Compare with the original",
+      "annonce": "<b>New in 1.2</b> Record the screen as a GIF or a video"
+    },
+    "filmer": {
+      "titre": "Show the action, not just the screen.",
+      "chapeau": "A click that fails, a menu that closes too soon: draw the region, start, stop. The file is ready to send.",
+      "gif": "A GIF",
+      "gif-texte": "It loops in a ticket or on a page. You set its frame rate and width, and the panel shows its size.",
+      "video": "A video",
+      "video-texte": "An MP4 with no time limit, with the computer’s sound if you want it.",
+      "rangement": "The outline and the controls stay out of the file, which is kept in the library with your captures.",
+      "limites": "A recording can’t be trimmed or masked, so watch it before you send it. On Linux, it needs Hyprland.",
+      "lire": "Recording, step by step",
+      "film": "{{actif films/enregistrement-en.mp4}}",
+      "affiche": "{{actif films/enregistrement-en.jpg}}",
+      "description": "Recording of a demo booking: a train is chosen, then the seat is booked.",
+      "legende": "Recorded with Capture-Craft 1.2, exactly as the app saved it."
     },
     "editeur": {
       "copier": "Copy",
@@ -125,7 +141,7 @@
       "nuage": "No cloud",
       "abonnement": "No subscription",
       "video": "No video editing",
-      "note": "Capture-Craft works on your machine and files ordinary files. It makes images; a short demo comes out as a GIF or a silent MP4."
+      "note": "Capture-Craft works on your machine and files ordinary files. It makes images and records a region of the screen as a GIF or a video, with the desktop sound if you want it."
     },
     "chaine": {
       "titre": "What does the shortcut do?",
@@ -244,6 +260,10 @@
         "q": "Which systems?",
         "r": "macOS 14 or later, on Apple silicon. Windows 11, on Intel or AMD processors. Linux, on Intel or AMD processors: capture needs Hyprland, such as the one in Omarchy; everything else works on any desktop."
       },
+      "enregistrer": {
+        "q": "Can I record the screen?",
+        "r": "Yes, one region at a time. While selecting, <kbd>G</kbd> gives a GIF and <kbd>V</kbd> an MP4 video, with the computer’s sound if you choose it. No microphone, webcam or editing. On Linux, it needs Hyprland."
+      },
       "masque": {
         "q": "Does the mask really hide?",
         "r": "Mosaic, opaque fill or pixelation, as a rectangle, an ellipse, a lasso or freehand. Under mosaic and fill, the image that leaves the tool no longer contains what was masked; pixelation keeps its look, and short text can be recovered from it."
@@ -283,11 +303,11 @@
     "etat": {
       "capturer": {
         "titre": "Capture and annotate",
-        "liste": "<li>Freeze a region, a window or the entire screen and annotate in place.</li><li>Capture a scrolling page and export a PNG or PDF.</li><li>Recover a brief alert from the last seconds of a session.</li><li>Extract text or a table from a screenshot.</li><li>Compare screenshots and measure differences.</li><li>Organize captures by project, collection or tag.</li>"
+        "liste": "<li>Freeze a region, a window or the entire screen and annotate in place.</li><li>Record a region of the screen as a GIF or a video.</li><li>Capture a scrolling page and export a PNG or PDF.</li><li>Recover a brief alert from the last seconds of a session.</li><li>Extract text or a table from a screenshot.</li><li>Compare screenshots and measure differences.</li><li>Organize captures by project, collection or tag.</li>"
       },
       "documenter": {
         "titre": "Show how it works",
-        "texte": "Build a step-by-step guide, create a short GIF or MP4, or annotate a window live. When the interface changes, find the Markdown articles using a screenshot and choose which ones to revise."
+        "texte": "Build a step-by-step guide and translate it, title included, create a short GIF or MP4, or annotate a window live. When the interface changes, find the Markdown articles using a screenshot and choose which ones to revise."
       },
       "partager": {
         "titre": "Share",
@@ -309,7 +329,9 @@
       "defilement": "Capture a scrolling page",
       "extraire": "Extract a table",
       "recette": "Verify a fix",
-      "guide": "Record a procedure"
+      "guide": "Record a procedure",
+      "enregistrer": "Record the screen",
+      "traduire": "Translate a guide"
     }
   },
   "guide": {
