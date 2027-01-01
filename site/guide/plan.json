@@ -184,7 +184,11 @@
           "demo-courte",
           "bibliotheque"
         ],
-        "essai": false
+        "essai": false,
+        "issues": [
+          317
+        ],
+        "image": "enregistrer"
       },
       {
         "id": "defilement",
@@ -1066,7 +1070,8 @@
         ],
         "issues": [
           120,
-          121
+          121,
+          307
         ],
         "essai": false
       },

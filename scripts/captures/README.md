@@ -56,6 +56,25 @@ Il faut une machine où Hyprland est installé, avec Chromium et ce que demande 
 changement, l'image refaite est identique à l'octet sur la même machine ; sur une autre, la police
 de la page peut différer.
 
+## Un enregistrement
+
+Le film de l'accueil du site et l'image de la fiche **Enregistrer l'écran** se font de même sous
+Hyprland. [`enregistrement.py`](enregistrement.py) ouvre [`enregistrement.html`](enregistrement.html),
+une réservation inventée qui se joue seule, et la filme avec l'application, dans chaque langue.
+
+```sh
+python3 scripts/captures/enregistrement.py
+```
+
+Il demande ce que demande `selection.py`, et une carte graphique : en machine virtuelle,
+`virtio-vga-gl` avec `-display egl-headless`. Dans `target/captures/site/`, par langue :
+
+| Fichier | Ce qu'il devient |
+|---|---|
+| `enregistrement-fr.mp4` | `site/actifs/films/`, tel quel ; son image d'attente en est tirée : `ffmpeg -ss 4.6 -i … -frames:v 1 -q:v 2` |
+| `avant-fr.png` | `site/actifs/images/captures/enregistrer-fr.png`, coupé à 1920 × 860 |
+| `pendant-fr.png` | Le contour et le panneau pendant l'enregistrement ; le site ne le montre pas |
+
 ## L'image d'un lien partagé
 
 Une messagerie ou un réseau montre une image à côté d'un lien vers le site :

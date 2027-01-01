@@ -112,6 +112,23 @@
     if (large.addEventListener) large.addEventListener('change', selonLargeur);
   }
 
+  // ------------------------------------------------------------------ le film --
+  // Il se joue quand il est à l'écran, sauf en mouvement réduit. Une pause du visiteur est gardée.
+  var film = doc.querySelector('[data-film]');
+  if (film && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    var parNous = false;
+    var arrete = false;
+    film.addEventListener('pause', function () { if (!parNous) arrete = true; parNous = false; });
+    film.addEventListener('play', function () { arrete = false; });
+    new IntersectionObserver(function (entrees) {
+      var visible = entrees[entrees.length - 1].isIntersecting;
+      if (visible && film.paused && !arrete) {
+        var lance = film.play();
+        if (lance) lance.catch(function () { /* refusé : les commandes restent */ });
+      } else if (!visible && !film.paused) { parNous = true; film.pause(); }
+    }, { threshold: 0.5 }).observe(film);
+  }
+
   // ------------------------------------------------------------- les outils --
   // Les touches de l'application choisissent l'outil montré, quand le clavier y est.
   var choixOutils = doc.querySelector('[data-outils]');

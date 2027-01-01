@@ -23,7 +23,7 @@ const TAILLE = { width: 1200, height: 630 };
 // Une messagerie réduit l'image à la largeur d'une bulle : le titre tient sur une ligne, en
 // grand, et ce qui ne sert qu'à qui visite la page (boutons, note, bascule) s'en va.
 const STYLE = `
-  body > :not(main), main > :not(.ouverture), .ouverture .lead, .ouvrir-actions, .ouverture__note,
+  body > :not(main), main > :not(.ouverture), .annonce, .ouverture .lead, .ouvrir-actions, .ouverture__note,
   .basculer, .editeur__etat { display: none !important; }
   .ouverture { box-sizing: border-box; height: 630px; padding: 34px 0 0; overflow: hidden; }
   .ouverture .boite { max-width: none; padding: 0; }

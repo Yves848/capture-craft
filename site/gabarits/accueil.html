@@ -2,6 +2,7 @@
 
 <section class="ouverture" aria-labelledby="titre-accueil">
   <div class="boite">
+    <a class="annonce" href="#filmer"><span>{{t accueil.ouverture.annonce}}</span></a>
     <h1 id="titre-accueil">{{t accueil.ouverture.titre}}</h1>
     <p class="lead">{{t accueil.ouverture.phrase}}</p>
     <div class="ouvrir-actions">
@@ -44,17 +45,41 @@
   </div>
 </section>
 
+<section id="filmer" class="section filmer" aria-labelledby="titre-filmer">
+  <div class="boite filmer__grille">
+    <div class="filmer__texte">
+      <h2 id="titre-filmer">{{t accueil.filmer.titre}}</h2>
+      <p class="lead">{{t accueil.filmer.chapeau}}</p>
+      <dl class="filmer__formats">
+        <div><dt>{{icone gif}}{{t accueil.filmer.gif}}<kbd>G</kbd></dt><dd>{{t accueil.filmer.gif-texte}}</dd></div>
+        <div><dt>{{icone video}}{{t accueil.filmer.video}}<kbd>V</kbd></dt><dd>{{t accueil.filmer.video-texte}}</dd></div>
+      </dl>
+      <p>{{t accueil.filmer.rangement}}</p>
+    </div>
+    <figure class="filmer__film">
+      <video controls muted loop playsinline preload="metadata" width="1066" height="618" poster="{{t accueil.filmer.affiche}}" aria-label="{{t accueil.filmer.description}}" data-film><source src="{{t accueil.filmer.film}}" type="video/mp4"></video>
+      <figcaption>{{t accueil.filmer.legende}}</figcaption>
+    </figure>
+    <div class="filmer__pied">
+      <p>{{t accueil.filmer.limites}}</p>
+      <a class="tout-voir" href="{{lien guide#enregistrer}}">{{t accueil.filmer.lire}}{{icone fleche}}</a>
+    </div>
+  </div>
+</section>
+
 <section id="fonctionnalites" class="section decouvrir" aria-labelledby="titre-parcours">
   <div class="boite">
     <h2 id="titre-parcours">{{t accueil.decouvrir.titre}}</h2>
     <div class="parcours">
       <a href="{{lien guide#multizone}}">{{icone viseur}}{{t accueil.decouvrir.multizone}}</a>
+      <a href="{{lien guide#enregistrer}}">{{icone video}}{{t accueil.decouvrir.enregistrer}}</a>
       <a href="{{lien guide#montage-evolutif}}">{{icone cadre}}{{t accueil.decouvrir.montage}}</a>
       <a href="{{lien guide#annoter}}">{{icone crayon}}{{t accueil.decouvrir.annoter}}</a>
       <a href="{{lien guide#masques}}">{{icone masque}}{{t accueil.decouvrir.proteger}}</a>
       <a href="{{lien guide#defilement}}">{{icone ecran}}{{t accueil.decouvrir.defilement}}</a>
       <a href="{{lien guide#tableaux}}">{{icone grille}}{{t accueil.decouvrir.extraire}}</a>
       <a href="{{lien guide#procedure}}">{{icone numero}}{{t accueil.decouvrir.guide}}</a>
+      <a href="{{lien guide#traduire}}">{{icone texte}}{{t accueil.decouvrir.traduire}}</a>
       <a href="{{lien guide#recette}}">{{icone images}}{{t accueil.decouvrir.recette}}</a>
     </div>
     <a class="tout-voir" href="{{lien guide}}">{{t accueil.decouvrir.lire}}{{icone fleche}}</a>
@@ -281,6 +306,7 @@
     <h2 id="titre-questions">{{t accueil.questions.titre}}</h2>
     <div class="questions__liste">
       <details open><summary>{{t accueil.questions.systemes.q}}</summary><div class="reponse"><p>{{t accueil.questions.systemes.r}}</p></div></details>
+      <details><summary>{{t accueil.questions.enregistrer.q}}</summary><div class="reponse"><p>{{t accueil.questions.enregistrer.r}}</p></div></details>
       <details><summary>{{t accueil.questions.masque.q}}</summary><div class="reponse"><p>{{t accueil.questions.masque.r}}</p></div></details>
       <details><summary>{{t accueil.questions.texte.q}}</summary><div class="reponse"><p>{{t accueil.questions.texte.r}}</p></div></details>
       <details><summary>{{t accueil.questions.epingle.q}}</summary><div class="reponse"><p>{{t accueil.questions.epingle.r}}</p></div></details>

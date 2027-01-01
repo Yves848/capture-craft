@@ -42,6 +42,7 @@ l'enfreint casse donc dès l'aperçu, dans la console du navigateur.
 | `actifs/icones/` | Les licences des deux jeux d'icônes, liées depuis le pied de page |
 | `actifs/mode.js` | Le mode clair ou sombre, posé dans `<head>` avant le premier rendu : le système, ou le choix du bouton de l'en-tête |
 | `actifs/images/captures/` | Les vues principales issues de [capturer.mjs](../scripts/captures/README.md) et les captures des ateliers sur des exemples fictifs |
+| `actifs/films/` | Le film de l'accueil dans chaque langue, et son image d'attente. Fait par l'application, avec [enregistrement.py](../scripts/captures/README.md#un-enregistrement) |
 | `actifs/images/partage-fr.jpg`, `partage-en.jpg` | L'image que montre un lien partagé, faite par [partage.mjs](../scripts/captures/README.md#limage-dun-lien-partagé). À refaire quand l'ouverture de l'accueil change |
 | `actifs/polices/` | Inter pour le texte et les titres, JetBrains Mono pour les noms de fichiers et le code. `licences.txt` renvoie aux licences OFL 1.1 |
 | `test/site.test.mjs` | Les contrôles |
@@ -151,6 +152,9 @@ page *Releases* du projet, par une demande de fusion :
 3. Dans `guide/plan.json`, passer à `"essai": false` les seules fiches dont les fonctions sont
    désormais publiées. Conserver leurs numéros de tickets, retirer le repère des liens
    correspondants sur l’accueil et revérifier textes et captures dans les deux langues.
+4. L'annonce en tête de l'accueil (`accueil.ouverture.annonce`) et la légende du film
+   (`accueil.filmer.legende`) nomment leur version en toutes lettres : elles ne suivent pas
+   `version`. Annoncer la nouveauté suivante, ou retirer l'annonce.
 
 Puis republier. Avant d'envoyer quoi que ce soit, la mise en ligne essaie chaque lien vers
 la release : une version portée dans `site.json` avant la fin du pipeline de son tag est
